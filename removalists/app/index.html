@@ -195,7 +195,7 @@ body.cust #tabs,body.cust .demo-note,body.cust .staffonly,body.cust #seeQ,body.c
       <button data-v="book">Quotation appointments</button>
       <button data-v="staff">Run sheet</button>
       <button data-v="quotes">Quotes<span class="cnt" id="qCnt" hidden>0</span></button>
-      <button data-v="crm">Customers</button><button data-v="website">Website editor</button><button data-v="setup">Setup</button>
+      <button data-v="crm">Client CRM</button><button data-v="activity">Website activity</button><button data-v="mail">Mail Studio</button><button data-v="website">Website editor</button><button data-v="setup">Setup</button>
     </div>
   </div>
 </div>
@@ -499,6 +499,8 @@ function qTotals(q){ var sub = 0; (q.lines || []).forEach(function(l){ sub += (+
 var VIEW = "book";
 function go(v){ location.hash = v; }
 function route(){
+  if(LIVE && /^(crm|activity|mail|journeys)$/.test(location.hash.slice(1))){var dxTab={crm:'clients',activity:'website',mail:'mail',journeys:'journeys'}[location.hash.slice(1)];location.replace('../crm.html'+(SLUG?'?b='+encodeURIComponent(SLUG):'')+'#'+dxTab);return;}
+
   updateRemovalistHome();
   if(!LIVE){var demoArgs=hashArgs();var customerDemo=QP0.has("intent")||QP0.get("view")==="customer"||!!demoArgs.quote;document.body.classList.toggle("cust",customerDemo&&!(demoArgs.staff||demoArgs.quotes||demoArgs.setup||demoArgs.crm||demoArgs.website));}
   if (LIVE) { var customerRoute = !(hashArgs().staff || hashArgs().quotes || hashArgs().setup || hashArgs().crm || hashArgs().website); document.body.classList.toggle("cust", customerRoute); }
@@ -726,10 +728,12 @@ function stepDetails(){
     '<label>Email<input type="email" id="dEmail" autocomplete="email" value="' + esc(BK.email) + '"></label>' +
     (BK.job.price === "quote" ? '' : '<label>' + (BK.emerg ? 'What\'s happening?' : 'Anything we should know? <span class="opt-l">(access, pets, parking)</span>') + '<textarea id="dNotes">' + esc(BK.notes) + '</textarea></label>') +
     '<label class="check"><input type="checkbox" id="dOk"> <span>I\'m happy to be contacted about this job by SMS or email.</span></label>' +
+    '<label class="check"><input type="checkbox" id="dxMarketing" '+(BK.dxMarketing?'checked':'')+'> <span>Optional: email me tips, news and offers from this business. I can unsubscribe at any time.</span></label>' +
     '<div class="actions"><button class="btn ghost" id="back">Back</button><button class="btn" id="next">' + (BK.job.price === "quote" ? "Send quote request" : BK.outOfArea ? "Send job request" : due ? "Continue to payment" : "Confirm booking") + '</button></div></div>';
   $("#back").onclick = function(){ BK.step = 3; renderBook(); };
   $("#next").onclick = function(){
     BK.name = $("#dName").value.trim(); BK.phone = $("#dPhone").value.trim(); BK.email = $("#dEmail").value.trim();
+    BK.dxMarketing=!!($("#dxMarketing")&&$("#dxMarketing").checked);
     if ($("#dNotes")) BK.notes = $("#dNotes").value.trim();
     if (!BK.name || !BK.phone) return toast("Please add your name and mobile");
     if (!$("#dOk").checked) return toast("Please tick the box so we can contact you");
@@ -1154,6 +1158,7 @@ function busy(el, on, txt){ if (!el) return; if (on) { el.dataset.t = el.textCon
 function liveBook(){
   var p = BK.pick, plan = BK.every && BK.plan ? BK.plan : null, c = ll(BK.suburb);
   var body = { type_id: BK.job.id, date: BK.date, start: p.t, tech_id: p.tech.id, street: BK.street, suburb: BK.suburb, lat: c.lat, lng: c.lng,
+    dx: Object.assign({},window.DeluxeActivity?window.DeluxeActivity.context():{},{marketing:!!BK.dxMarketing}),
     name: BK.name, phone: BK.phone, email: BK.email, notes: BK.notes, win_from: p.win ? p.win.from : null, win_to: p.win ? p.win.to : null,
     emergency: !!BK.emerg, every: BK.every || 0, staff: !!STAFF,
     visits: plan ? plan.filter(function(v){ return v.t != null; }).map(function(v){ return { date: v.date, start: v.t, tech_id: v.tech.id }; }) : [] };
@@ -1170,7 +1175,7 @@ function liveBook(){
 }
 function liveQuoteRequest(){
   var c = ll(BK.suburb), btn = $("#next"); busy(btn, true, "Sending…");
-  rpc("trd_quote_request", { p_venue: SLUG, p: { type_id: BK.job.id, title: BK.job.name, cat: BK.job.cat, name: BK.name, phone: BK.phone, email: BK.email,
+  rpc("trd_quote_request", { p_venue: SLUG, p: { dx:Object.assign({},window.DeluxeActivity?window.DeluxeActivity.context():{},{marketing:!!BK.dxMarketing}),type_id: BK.job.id, title: BK.job.name, cat: BK.job.cat, name: BK.name, phone: BK.phone, email: BK.email,
     street: BK.street, suburb: BK.suburb, lat: c.lat, lng: c.lng, description: BK.desc || BK.notes || ("(Out-of-area job request — " + BK.job.name + ")"),
     photos: BK.photos, prefer: BK.prefer } }).then(function(r){
     if (!r || !r.ok) { busy(btn, false); return toast((r && r.error) || "Sorry, that didn't send."); }
@@ -1378,6 +1383,8 @@ function updateRemovalistHome(){
 updateRemovalistHome();
 if (LIVE) liveBoot(); else route();
 </script>
+<script src="/deluxe-crm/track.js?v=1"></script>
 </body>
 </html>
+
 

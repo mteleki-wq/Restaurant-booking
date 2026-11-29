@@ -1,0 +1,9 @@
+create index if not exists dx_enrollments_venue_contact on public.dx_enrollments(venue_id,contact_id);
+create index if not exists dx_enrollments_venue_journey on public.dx_enrollments(venue_id,journey_id);
+create index if not exists dx_events_venue_contact on public.dx_events(venue_id,contact_id);
+create index if not exists dx_events_retention on public.dx_events(created_at);
+create index if not exists dx_messages_job on public.dx_messages(job_id);
+create index if not exists dx_messages_venue_campaign on public.dx_messages(venue_id,campaign_id);
+create index if not exists dx_messages_venue_contact on public.dx_messages(venue_id,contact_id);
+create index if not exists dx_messages_venue_enrollment on public.dx_messages(venue_id,enrollment_id);
+create index if not exists dx_messages_venue_journey on public.dx_messages(venue_id,journey_id);

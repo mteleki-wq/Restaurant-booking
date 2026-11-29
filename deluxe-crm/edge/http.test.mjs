@@ -1,0 +1,27 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+let handler,role='owner';const vid='11111111-1111-4111-8111-111111111111',uid='22222222-2222-4222-8222-222222222222';
+globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture-key',RESEND_API_KEY:'fixture-provider',FROM_EMAIL:'mail@example.com'}[k])},serve:h=>handler=h};
+const realFetch=globalThis.fetch;
+globalThis.fetch=async(url,opts={})=>{
+ const u=new URL(String(url)),p=u.pathname;
+ const ok=x=>new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}});
+ if(p==='/auth/v1/user')return opts.headers.Authorization==='Bearer fixture-owner'?ok({id:uid,email:'owner@example.com'}):new Response('{}',{status:401});
+ if(u.host==='api.resend.com'&&p==='/domains')return ok({data:[{name:'example.com',status:'verified'}]});
+ if(p==='/rest/v1/venues')return ok([{id:vid,slug:u.searchParams.get('slug').slice(3),name:'Fixture Co.',active:true,email:'reply@example.com'}]);
+ if(p==='/rest/v1/trd_settings')return ok([{config:{biz:{preset:'painter'}}}]);
+ if(p==='/rest/v1/venue_staff')return ok(role==='none'?[]:[{role}]);
+ if(p==='/rest/v1/platform_admins')return ok([]);
+ if(p==='/rest/v1/dx_settings')return ok([{tracking_enabled:true,address:'Fixture address',reply_to:'reply@example.com'}]);
+ if(p==='/rest/v1/rpc/svc_hook_ok')return ok(false);
+ if(p==='/rest/v1/rpc/dx_report')return ok({visits:0,daily:[],pages:[],events:{},sources:[]});
+ if(p.startsWith('/rest/v1/dx_'))return ok([]);
+ throw Error('Unexpected network call during isolated HTTP test: '+url);
+};
+await import('./index.ts');
+const call=(body,auth=true)=>handler(new Request('https://fixture.supabase.co/functions/v1/deluxe-crm',{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer fixture-owner'}:{})},body:JSON.stringify({slug:'fixture',product:'painter',...body})}));
+test('private API rejects unsigned visitors',async()=>assert.equal((await call({action:'dashboard'},false)).status,401));
+test('members cannot read a different business through the private API',async()=>{role='none';assert.equal((await call({action:'dashboard'})).status,403);role='owner';});
+test('owner dashboard uses the authorised business scope',async()=>{const r=await call({action:'dashboard'});assert.equal(r.status,200);const j=await r.json();assert.equal(j.business.id,vid);assert.equal(j.manager,true);assert.deepEqual(j.contacts,[]);});
+test('ordinary staff can read, but cannot write or send',async()=>{role='staff';const read=await call({action:'dashboard'});assert.equal(read.status,200);assert.equal((await read.json()).manager,false);assert.equal((await call({action:'save_contact',contact:{name:'Forbidden'}})).status,403);role='owner';});
+test('worker cannot be invoked with a client token',async()=>assert.equal((await call({action:'worker'})).status,401));
+test('public analytics rejects unknown events and page paths',async()=>{assert.equal((await call({action:'collect',session:vid,id:uid,event:'read_private_records',page:'/painters/site.html'},false)).status,400);assert.equal((await call({action:'collect',session:vid,id:uid,event:'page_view',page:'/CRM/venue-crm.html'},false)).status,400);});
