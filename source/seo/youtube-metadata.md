@@ -1,10 +1,10 @@
 # YouTube metadata drafts — review in YouTube Studio
 
-These are ready-to-use drafts, not confirmation of changes to YouTube. Use a draft only for the matching video; do not upload a duplicate. Painter and Removalist YouTube IDs have not been verified, so link their existing uploads if already present.
+Both new showcases were published with user approval on 29 November 2026. The six existing showcase descriptions were also updated in Studio; their recorded results are in youtube-updates-2026-11-29.md. This file retains the original planning drafts for reference. Do not upload duplicates.
 
 ## Painter Deluxe
 
-Existing upload: Locate the matching 43-second showcase in your channel.
+Published upload: https://www.youtube.com/watch?v=AwiOV6vAOKk
 
 Title: Painter Deluxe: websites, colour previews and quote bookings
 
@@ -25,7 +25,7 @@ More tutorials: https://www.youtube.com/@webescapadesydney
 
 ## Removalist Deluxe
 
-Existing upload: Locate the matching 43-second showcase in your channel.
+Published upload: https://www.youtube.com/watch?v=rjZgv995-3Q
 
 Title: Removalist Deluxe: moving estimates and quote appointments
 

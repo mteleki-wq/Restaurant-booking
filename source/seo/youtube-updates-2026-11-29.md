@@ -13,11 +13,15 @@ Saved and verified in YouTube Studio:
 
 Descriptions link to the matching product and dedicated watch page. The introduction now links Painter and Removalist Deluxe as additions to the current range, without claiming they appear in the existing footage. The Site Builder description has current Business hub conditions and the approved biography wording.
 
-## Pending new uploads
+## Published new showcases
 - Painter Deluxe: the approved 43-second file at https://webescapade.com/painters/media/showcase.mp4
 - Removalist Deluxe: the approved 43-second file at https://webescapade.com/removalists/media/showcase.mp4
-- Proposed metadata is in youtube-metadata.md. No new upload has started.
-- The upload dialog says submission acknowledges agreement to YouTube's Terms of Service and Community Guidelines. Obtain user confirmation before proceeding.
+- The user explicitly approved both public uploads and YouTube upload terms on 29 November 2026.
+- Painter: https://www.youtube.com/watch?v=AwiOV6vAOKk — Painter Deluxe: Websites, Painting Estimates & Quote Bookings.
+- Removalist: https://www.youtube.com/watch?v=rjZgv995-3Q — Removalist Deluxe: Moving Estimates, Website & Quote Appointments.
+- Both publication dialogs confirmed “Video published”; public playback was verified. YouTube rounded the painter runtime to 0:44 and removalist to 0:43.
+- Both uploads were classified as business demonstrations, not made for kids. YouTube copyright checks reported no issues at publication.
+- Added direct YouTube links and VideoObject embed URLs to both product and watch pages. Both videos are also listed in the main homepage playlist.
 - Studio says external website links require one-time channel verification to become clickable. No verification settings were changed.
 
 Observed channel baseline in Studio: 48 subscribers (+6 in the last 28 days), 278 views and 3.0 watch hours in the last 28 days. These are a dated baseline, not a promised outcome of the metadata changes.
