@@ -10,8 +10,11 @@ All pages are static HTML and editable in GitHub. Existing landing-page editor f
 - Website and video sitemaps advertised in robots.txt.
 - Corrected the homepage Business hub availability and Marc’s biography.
 
-## Account steps still requiring Google access
-1. In Search Console select the verified webescapade.com property. Submit sitemap.xml and video-sitemap.xml under Sitemaps.
+## Google submission completed
+On 29 November, Search Console confirmed Success for sitemap.xml (28 pages after the demo cleanup) and video-sitemap.xml (8 pages, 8 videos). Indexing requests were accepted for /painters/, /removalists/, /videos/painter-deluxe/ and /videos/removalist-deluxe/. See search-console-baseline-2026-11-29.md for the observed baseline. YouTube Studio requires account identity verification before the prepared metadata can be applied.
+
+## Ongoing account checks
+1. The verified webescapade.com property and both submitted sitemaps are available in Search Console. Check them when adding new public pages or videos.
 2. Inspect the homepage, /painters/, /removalists/ and the eight video URLs; request indexing where Google offers it. Submitting a sitemap does not guarantee indexing.
 3. Review Page indexing and Video indexing reports after Google recrawls. Do not use a site: search result count as an indexing total.
 4. Record a baseline from Performance: Search results, 28 days, pages and queries, country Australia. Track impressions, clicks, CTR and position alongside actual quote/demo enquiries. Compare after enough data accumulates (normally several weeks); rankings are not guaranteed.
