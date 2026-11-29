@@ -1,0 +1,26 @@
+# Webescapade SEO update — 29 November 2026
+
+All pages are static HTML and editable in GitHub. Existing landing-page editor fields were retained. The new video pages share /videos/style.css.
+
+## Published
+- Added Painter and Removalist to the sitemap, with accurate modification dates.
+- Clear business-owner headings and metadata, social images, SoftwareApplication and VideoObject data.
+- Eight dedicated watch pages and a video library, linked from the product pages and homepage.
+- Two practical buyer guides, linked to the relevant product and video.
+- Website and video sitemaps advertised in robots.txt.
+- Corrected the homepage Business hub availability and Marc’s biography.
+
+## Account steps still requiring Google access
+1. In Search Console select the verified webescapade.com property. Submit sitemap.xml and video-sitemap.xml under Sitemaps.
+2. Inspect the homepage, /painters/, /removalists/ and the eight video URLs; request indexing where Google offers it. Submitting a sitemap does not guarantee indexing.
+3. Review Page indexing and Video indexing reports after Google recrawls. Do not use a site: search result count as an indexing total.
+4. Record a baseline from Performance: Search results, 28 days, pages and queries, country Australia. Track impressions, clicks, CTR and position alongside actual quote/demo enquiries. Compare after enough data accumulates (normally several weeks); rankings are not guaranteed.
+5. Verify video playback and Google’s live URL test. Structured data is not a promise of a rich result.
+6. Review YouTube titles/descriptions using youtube-metadata.md. Preserve accurate captions; review them against the spoken words. Do not invent chapters or replace spoken content with an inaccurate transcript.
+7. Keep a real, eligible Google Business Profile accurate. Request honest reviews from genuine customers. Do not publish fictional reviews, customers, case studies or performance figures.
+
+## Genuine case-study checklist
+Use a real customer’s permission. Record the business and date, previous process, exact setup used, screenshots approved for publication, measured enquiries/bookings before and after, comparable periods, and a customer quote in their own words. Separate measured results from expectations. Publish only when evidence is available.
+
+## Video maintenance
+Each watch page has one prominent playable video in its initial HTML and VideoObject data. Update the video data and video sitemap if a file, title, thumbnail, or publication date changes. Existing dates for older videos were carried from their product pages; the painter/removalist publication dates reflect their actual showcase release dates. Guide examples describe configured rates and do not promise final service prices.
