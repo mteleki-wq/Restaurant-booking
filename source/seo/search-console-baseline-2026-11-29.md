@@ -19,7 +19,10 @@ Actions completed:
 - Removalist Deluxe was “URL is unknown to Google”; its indexing request was accepted into the priority crawl queue.
 - Both /videos/painter-deluxe/ and /videos/removalist-deluxe/ passed Google's submission checks and their indexing requests were accepted. All eight watch pages and both guides were also submitted through the processed sitemaps. Google recommends sitemaps for submitting many URLs.
 - No published Painter or Removalist showcase appeared among the channel's newest uploads (latest visible video dated 26 November). The two current 43-second MP4 showcases remain available on the website.
-- YouTube Studio displayed “Verify it’s you” before metadata editing. No YouTube changes were made.
+- YouTube's identity verification prompt cleared. Six existing tour/showcase descriptions were updated and saved, with product/watch-page links. Four brief titles were improved; the existing descriptive introduction and Site Builder titles and their chapters were retained.
+- The Site Builder description now uses “extensive experience in business and hospitality” in place of the old years-of-experience wording.
+- Painter and Removalist showcase files were downloaded and the YouTube upload dialog opened. Upload has not started: the dialog explicitly requires agreement to YouTube's Terms of Service and Community Guidelines, so user confirmation is required before proceeding.
+- YouTube also displays a one-time verification requirement for clickable external links. Plain website URLs have been saved in descriptions; the channel verification step remains.
 - Marked six static sample business sites noindex, follow and clearly labelled them as Webescapade demonstrations. They remain crawlable, linked and usable. Downloadable source templates and live customer sites were not altered by this demo cleanup.
 
 The demonstration pages can remain in Google's reports until recrawled. A sitemap submission or accepted indexing request does not guarantee indexing or rankings. Review product-page impressions, relevant business-owner queries and actual enquiries after new data accumulates.
