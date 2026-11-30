@@ -326,6 +326,38 @@
     header .status{display:none}
   }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* Site Builder users */
+  body.sbmode nav.tabs, body.sbmode #banner, body.sbmode section[id^="tab-"]:not(#tab-sb){display:none!important}
+  .prodsw .sbbtn{border-left:1px solid var(--line)!important}
+  .prodsw .sbbtn.on{background:linear-gradient(120deg,#ff7ab6,var(--violet))!important;color:#fff!important}
+  .sbh{font-size:16px;margin:4px 0 12px}
+  .sbsegs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:26px}
+  .sbseg{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+  .sbseg.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
+  .sbseg b{font-size:15px}.sbseg b em{font-style:normal;font-family:var(--fmono);color:var(--cyan);margin-left:6px}
+  .sbseg small{color:var(--muted);font-size:12.5px;line-height:1.45;flex:1}
+  .sbseg .r{display:flex;gap:8px;margin-top:4px}
+  .sbbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+  .sbbar input,.sbbar select{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13.5px}
+  .sbq{min-width:260px}
+  .sbcount{color:var(--faint);font-family:var(--fmono);font-size:12px}
+  .sbtw{overflow-x:auto;border:1px solid var(--line);border-radius:16px}
+  .sbt{width:100%;border-collapse:collapse;font-size:13.5px;min-width:900px}
+  .sbt th{text-align:left;font-family:var(--fmono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .sbt td{padding:12px 14px;border-bottom:1px solid var(--line2);vertical-align:top}
+  .sbt tr.u{cursor:pointer}.sbt tr.u:hover td{background:var(--glass)}
+  .sbt .em{font-weight:600}.sbt .nm{color:var(--muted);font-size:12.5px}
+  .sbp{display:inline-block;font-family:var(--fmono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .sbp.plat{background:linear-gradient(120deg,rgba(139,92,246,.35),rgba(34,211,238,.25));color:#fff;border-color:transparent}
+  .sbp.dlx{color:var(--gold);border-color:rgba(240,205,139,.4)}
+  .sbp.shop{color:var(--teal);border-color:rgba(45,212,191,.4)}
+  .sbt .mut{color:var(--faint)}
+  .sbd dl{display:grid;grid-template-columns:130px 1fr;gap:8px 12px;margin:16px 0;font-size:13.5px}
+  .sbd dt{color:var(--faint)}
+  .sbd .sites a{display:block;color:var(--cyan);margin-bottom:4px}
+  .sbd textarea{width:100%;min-height:90px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px;font:inherit}
+  .sbd .r{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -343,6 +375,7 @@
       <button type="button" data-prod="trade" title="Trade Deluxe">Trade</button>
       <button type="button" data-prod="painter" title="Painter Deluxe">Painter</button>
       <button type="button" data-prod="removalist" title="Removalist Deluxe">Removalist</button>
+      <button type="button" data-sbv="1" class="sbbtn" title="People who use the Site Builder: free or Platinum">Site Builder</button>
     </div>
     <div class="grow"></div>
     <span class="status" id="conn"><span class="d"></span><span id="connLbl">Not connected</span></span>
@@ -365,6 +398,25 @@
   <div id="deluxeAccess" hidden></div>
   <div id="banner"></div>
 
+
+  <!-- ============ SITE BUILDER USERS ============ -->
+  <section id="tab-sb" hidden>
+    <span class="eyebrow">Site Builder</span>
+    <h2>Who uses the Site Builder</h2>
+    <p class="sub">Everyone with a Site Builder account: free or Platinum, their websites and how active they are. Pick a group and send it straight to the Email Studio with a matching email ready to go. New sign-ups are also emailed to you.</p>
+    <div class="kpis" id="sbKpis"></div>
+    <h3 class="sbh">Groups to email</h3>
+    <div class="sbsegs" id="sbSegs"></div>
+    <div class="sbbar">
+      <input class="sbq" id="sbQ" type="search" placeholder="Search email, name or website">
+      <select id="sbPlan"><option value="">All plans</option><option value="free">Free (Starter)</option><option value="platinum">Platinum</option></select>
+      <span class="sbcount" id="sbCount"></span>
+      <span style="flex:1"></span>
+      <button class="btn sm" id="sbEmailShown" type="button">✉️ Email everyone shown</button>
+      <button class="btn sm" id="sbReload" type="button">↻ Refresh</button>
+    </div>
+    <div class="sbtw"><table class="sbt" id="sbTable"></table></div>
+  </section>
   <!-- ============ DEMO ============ -->
   <section id="tab-demo" hidden>
     <span class="eyebrow">Demo with a client</span>
@@ -525,6 +577,7 @@
 <!-- venue drawer -->
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Venue details"></aside>
+<aside class="drawer" id="sbDrawer" aria-label="Site Builder user"></aside>
 
 <!-- settings -->
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
@@ -1839,10 +1892,138 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   $("#btnIdeas").addEventListener("click",suggest);
   $("#ideas").addEventListener("click",function(e){ var b=e.target.closest("[data-idea]"); if(b) useIdea(+b.dataset.idea); });
 
+
+  /* ------------------------------------------------------------ Site Builder users
+     A separate view (not one of the Deluxe products): every Site Builder account from
+     the builder-crm function, free vs Platinum, with groups handed to the Email Studio. */
+  var SBV={on:false, users:null, seg:"all", q:"", plan:"", busy:false};
+  var DAY=864e5;
+  function sbUrl(){ return SET.url.replace(/\/functions\/v1\/.*$/,"/functions/v1/builder-crm"); }
+  function sbCall(action,payload){
+    if(!SET.secret){ openModal(); return Promise.reject(new Error("Add the studio secret first")); }
+    return fetch(sbUrl(),{method:"POST",headers:{"Content-Type":"application/json","x-studio-secret":SET.secret},body:JSON.stringify(Object.assign({action:action},payload||{}))})
+      .then(function(r){ return r.json().catch(function(){ return {error:"Unexpected reply"}; }).then(function(d){ if(!r.ok||d.error) throw new Error(d.error||("HTTP "+r.status)); return d; }); });
+  }
+  function sbActive(u){ var a=Date.parse(u.last_sign_in_at||0)||0, b=Date.parse(u.last_edit||0)||0; return Math.max(a,b)||Date.parse(u.signed_up_at)||0; }
+  function sbAgo(t){ if(!t) return "—"; var d=Math.floor((Date.now()-t)/DAY); return d<=0?"today":d===1?"yesterday":d<31?d+" days ago":new Date(t).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"}); }
+  function sbDeluxe(u){ return (u.deluxe||[]).length>0; }
+  var SB_SEGS=[
+    {k:"all", t:"Everyone", h:"Every Site Builder account.", base:"", f:function(){ return true; }},
+    {k:"new7", t:"New this week", h:"Signed up in the last 7 days. Send a warm welcome.", base:"Welcome to the Site Builder", f:function(u){ return Date.now()-Date.parse(u.signed_up_at)<7*DAY; }},
+    {k:"draft", t:"Free, not published yet", h:"Started building but nothing is live. Help them finish.", base:"Finish and publish your website", f:function(u){ return u.plan!=="platinum" && !(+u.published); }},
+    {k:"live", t:"Free with a live website", h:"Your best upgrade candidates for Platinum.", base:"Take your website further with Platinum", f:function(u){ return u.plan!=="platinum" && +u.published>0; }},
+    {k:"dlx", t:"Deluxe clients on Free", h:"Already on a Deluxe system: Platinum is $29 for them.", base:"Deluxe clients: Platinum for $29", f:function(u){ return u.plan!=="platinum" && sbDeluxe(u); }},
+    {k:"plat", t:"Platinum", h:"Paying customers. Help them get the most from it.", base:"Make the most of Platinum", f:function(u){ return u.plan==="platinum"; }},
+    {k:"quiet", t:"Not seen for 14+ days", h:"Haven’t signed in or edited for two weeks.", base:"We miss you: your website is waiting", f:function(u){ return Date.now()-sbActive(u)>14*DAY; }},
+    {k:"news", t:"Ticked “tips & news”", h:"Asked for tips, new features and offers at sign-up.", base:"", f:function(u){ return !!u.news_ok; }}
+  ];
+  function sbSeg(k){ return SB_SEGS.filter(function(x){ return x.k===k; })[0]||SB_SEGS[0]; }
+  function sbShown(){
+    var q=SBV.q.toLowerCase(), seg=sbSeg(SBV.seg);
+    return (SBV.users||[]).filter(function(u){
+      if(!seg.f(u)) return false;
+      if(SBV.plan==="platinum" && u.plan!=="platinum") return false;
+      if(SBV.plan==="free" && u.plan==="platinum") return false;
+      if(q){ var hay=[u.email,u.name].concat((u.site_list||[]).map(function(x){ return x.name+" "+x.slug; })).join(" ").toLowerCase(); if(hay.indexOf(q)<0) return false; }
+      return true;
+    });
+  }
+  function sbLoad(){
+    if(SBV.busy) return; SBV.busy=true;
+    $("#sbTable").innerHTML='<tr><td class="empty">Loading Site Builder users…</td></tr>';
+    sbCall("users").then(function(d){ SBV.users=d.users||[]; SBV.busy=false; sbRender(); })
+      .catch(function(e){ SBV.busy=false; $("#sbTable").innerHTML='<tr><td class="empty">'+esc(e.message)+'</td></tr>'; });
+  }
+  function sbRender(){
+    var U=SBV.users||[], plat=U.filter(function(u){ return u.plan==="platinum"; }).length;
+    var live=U.reduce(function(n,u){ return n+(+u.published||0); },0);
+    var new7=U.filter(sbSeg("new7").f).length, act7=U.filter(function(u){ return Date.now()-sbActive(u)<7*DAY; }).length;
+    var k=function(l,v,sm,cls){ return '<div class="kpi'+(cls?" "+cls:"")+'"><span>'+l+'</span><b>'+v+'</b><small>'+sm+'</small></div>'; };
+    $("#sbKpis").innerHTML=k("Users",U.length,"Site Builder accounts")+k("Free",U.length-plat,"on Starter")+k("Platinum",plat,"paying",plat?"good":"")+
+      k("Live websites",live,"published")+k("New this week",new7,"sign-ups")+k("Active this week",act7,"signed in or edited");
+    $("#sbSegs").innerHTML=SB_SEGS.map(function(g){ var n=U.filter(g.f).length;
+      return '<div class="sbseg'+(SBV.seg===g.k?" on":"")+'"><b>'+esc(g.t)+'<em>'+n+'</em></b><small>'+esc(g.h)+(g.base?'<br>Email: <i>'+esc(g.base)+'</i>':'')+'</small>'+
+        '<div class="r"><button class="btn sm" type="button" data-sbseg="'+g.k+'">Show</button><button class="btn sm primary" type="button" data-sbmail="'+g.k+'"'+(n?'':' disabled')+'>✉️ Email '+n+'</button></div></div>'; }).join("");
+    var L=sbShown();
+    $("#sbCount").textContent=L.length+" of "+U.length+" shown";
+    if(!U.length){ $("#sbTable").innerHTML='<tr><td class="empty">No Site Builder users yet. They appear here as soon as someone signs up.</td></tr>'; return; }
+    $("#sbTable").innerHTML='<tr><th>Person</th><th>Plan</th><th>Websites</th><th>Last active</th><th>Signed up</th><th>Visits 30d</th><th>Messages</th><th>Shop</th><th>News</th></tr>'+
+      (L.length?L.map(function(u){
+        var sites=(u.site_list||[]);
+        return '<tr class="u" data-sbu="'+esc(u.user_id)+'"><td><div class="em">'+esc(u.email)+'</div>'+(u.name?'<div class="nm">'+esc(u.name)+'</div>':'')+(u.crm_note?'<div class="nm">📝 '+esc(String(u.crm_note).slice(0,60))+'</div>':'')+'</td>'+
+          '<td><span class="sbp'+(u.plan==="platinum"?" plat":"")+'">'+(u.plan==="platinum"?"Platinum":"Free")+'</span>'+(sbDeluxe(u)?' <span class="sbp dlx" title="'+esc((u.deluxe||[]).join(", "))+'">Deluxe</span>':'')+'</td>'+
+          '<td>'+(+u.published||0)+' live / '+(+u.sites||0)+(sites[0]?'<div class="nm">'+esc(sites[0].name)+'</div>':'')+'</td>'+
+          '<td>'+esc(sbAgo(sbActive(u)))+'</td><td class="mut">'+esc(sbAgo(Date.parse(u.signed_up_at)))+'</td>'+
+          '<td>'+(+u.views_30d||0)+'</td><td>'+(+u.messages||0)+'</td>'+
+          '<td>'+(u.shop?'<span class="sbp shop">On</span>'+(+u.orders?'<div class="nm">'+u.orders+' orders · $'+((+u.sales_cents||0)/100).toFixed(0)+'</div>':''):'<span class="mut">—</span>')+'</td>'+
+          '<td>'+(u.news_ok?'✓':'<span class="mut">—</span>')+'</td></tr>';
+      }).join(""):'<tr><td colspan="9" class="empty">Nobody matches these filters.</td></tr>');
+  }
+  function sbHandoff(list,label,base){
+    var to=list.map(function(u){ return lc(u.email); }).filter(Boolean);
+    if(!to.length) return toast("Nobody to email in this group");
+    var h={v:1,at:Date.now(),product:"builder",kind:"group",title:"Site Builder — "+label,base:base||"",to:Array.from(new Set(to)),toLabel:label,audience:"Site Builder users ("+label+")"};
+    store.set(K_HANDOFF,JSON.stringify(h));
+    var w=window.open(STUDIO_URL+"?prod=builder","rd-email-studio"); if(!w) location.href=STUDIO_URL+"?prod=builder";
+    toast(to.length+" Site Builder user"+(to.length>1?"s":"")+" sent to the Email Studio");
+  }
+  function sbOpen(id){
+    var u=(SBV.users||[]).filter(function(x){ return x.user_id===id; })[0]; if(!u) return;
+    var d=$("#sbDrawer");
+    d.innerHTML='<div class="sbd"><button class="btn sm x" type="button" data-sbx>✕</button><span class="eyebrow">Site Builder user</span><h3>'+esc(u.email)+'</h3>'+(u.name?'<p class="sub" style="margin:2px 0">'+esc(u.name)+'</p>':'')+
+      '<dl><dt>Plan</dt><dd>'+(u.plan==="platinum"?"Platinum":"Free (Starter)")+(u.shop?" · Shop on":"")+'</dd>'+
+      '<dt>Deluxe client</dt><dd>'+(sbDeluxe(u)?esc((u.deluxe||[]).join(", ")):"No")+'</dd>'+
+      '<dt>Signed up</dt><dd>'+esc(new Date(u.signed_up_at).toLocaleString("en-AU",{dateStyle:"medium",timeStyle:"short"}))+(u.source&&u.source!=="existing"?' · '+esc(u.source):'')+'</dd>'+
+      '<dt>Last active</dt><dd>'+esc(sbAgo(sbActive(u)))+'</dd>'+
+      '<dt>Websites</dt><dd class="sites">'+((u.site_list||[]).map(function(x){ return x.published?'<a href="https://webescapade.com/sites/?s='+encodeURIComponent(x.slug)+'" target="_blank" rel="noopener">'+esc(x.name)+' ↗</a>':'<span class="mut">'+esc(x.name)+' (not published)</span><br>'; }).join("")||'<span class="mut">None yet</span>')+'</dd>'+
+      '<dt>Visits (30 days)</dt><dd>'+(+u.views_30d||0)+'</dd><dt>Messages</dt><dd>'+(+u.messages||0)+'</dd>'+
+      '<dt>Shop sales</dt><dd>'+(+u.orders||0)+' orders · $'+((+u.sales_cents||0)/100).toFixed(2)+'</dd>'+
+      '<dt>AI builds</dt><dd>'+(+u.ai_builds||0)+'</dd><dt>Tips &amp; news</dt><dd>'+(u.news_ok?"Yes, ticked the box":"Didn’t tick the box")+'</dd></dl>'+
+      '<label class="sub" style="margin:0 0 6px;display:block">Private note (only you see this)</label><textarea id="sbNote">'+esc(u.crm_note||"")+'</textarea>'+
+      '<div class="r"><button class="btn sm" type="button" data-sbsave="'+esc(u.user_id)+'">Save note</button><a class="btn sm" href="mailto:'+esc(u.email)+'">Email from my inbox</a><button class="btn sm primary" type="button" data-sbone="'+esc(u.user_id)+'">✉️ Email in the Studio</button></div></div>';
+    d.classList.add("on"); $("#scrim").classList.add("on");
+  }
+  function sbClose(){ $("#sbDrawer").classList.remove("on"); }
+  function sbEnter(){
+    SBV.on=true; document.body.classList.add("sbmode"); $("#tab-sb").hidden=false; closeAll();
+    document.querySelectorAll("#prodSw [data-prod]").forEach(function(b){ b.classList.remove("on"); b.setAttribute("aria-selected","false"); });
+    var sb=document.querySelector("#prodSw [data-sbv]"); if(sb){ sb.classList.add("on"); sb.setAttribute("aria-selected","true"); }
+    $("#pMark").textContent="SB"; $("#pSub").textContent="Site Builder · users · free & Platinum · Email Studio"; document.title="Site Builder users — Venue CRM";
+    var a=document.getElementById("studioLink"); if(a) a.href=STUDIO_URL+"?prod=builder";
+    store.set("rdcrm.sbmode","1");
+    if(!SBV.users) sbLoad(); else sbRender();
+  }
+  function sbLeave(){
+    SBV.on=false; document.body.classList.remove("sbmode"); $("#tab-sb").hidden=true; sbClose();
+    var sb=document.querySelector("#prodSw [data-sbv]"); if(sb){ sb.classList.remove("on"); sb.setAttribute("aria-selected","false"); }
+    store.del("rdcrm.sbmode"); paintProduct(); studioLinkSync();
+  }
+  document.getElementById("prodSw").addEventListener("click",function(e){
+    if(e.target.closest("[data-sbv]")){ sbEnter(); return; }
+    if(SBV.on && e.target.closest("[data-prod]")) sbLeave();
+  },true);
+  $("#scrim").addEventListener("click",sbClose);
+  $("#sbReload").addEventListener("click",function(){ SBV.users=null; sbLoad(); });
+  $("#sbQ").addEventListener("input",function(){ SBV.q=this.value.trim(); sbRender(); });
+  $("#sbPlan").addEventListener("change",function(){ SBV.plan=this.value; sbRender(); });
+  $("#sbEmailShown").addEventListener("click",function(){ var g=sbSeg(SBV.seg); sbHandoff(sbShown(), SBV.q||SBV.plan ? g.t+" (filtered)" : g.t, g.base); });
+  $("#tab-sb").addEventListener("click",function(e){
+    var b=e.target.closest("[data-sbseg]"); if(b){ SBV.seg=b.dataset.sbseg; sbRender(); $("#sbTable").scrollIntoView({behavior:"smooth",block:"start"}); return; }
+    b=e.target.closest("[data-sbmail]"); if(b){ var g=sbSeg(b.dataset.sbmail); sbHandoff((SBV.users||[]).filter(g.f), g.t, g.base); return; }
+    var r=e.target.closest("[data-sbu]"); if(r) sbOpen(r.dataset.sbu);
+  });
+  $("#sbDrawer").addEventListener("click",function(e){
+    if(e.target.closest("[data-sbx]")){ sbClose(); $("#scrim").classList.remove("on"); return; }
+    var b=e.target.closest("[data-sbsave]"); if(b){ var id=b.dataset.sbsave, note=$("#sbNote").value;
+      b.disabled=true; sbCall("note",{user_id:id,note:note}).then(function(){ (SBV.users||[]).forEach(function(u){ if(u.user_id===id) u.crm_note=note; }); sbRender(); toast("Note saved"); b.disabled=false; }).catch(function(err){ toast(err.message); b.disabled=false; }); return; }
+    b=e.target.closest("[data-sbone]"); if(b){ var u=(SBV.users||[]).filter(function(x){ return x.user_id===b.dataset.sbone; })[0]; if(u) sbHandoff([u], u.email, ""); }
+  });
   /* ------------------------------------------------------------ boot */
   $("#prodSw").addEventListener("click",function(e){ var b=e.target.closest("[data-prod]"); if(b) switchProduct(b.getAttribute("data-prod")); });
   paintProduct(); studioLinkSync();
+  try{ var QSB=new URLSearchParams(location.search).get("prod"); if(QSB==="builder") store.set("rdcrm.sbmode","1"); else if(QSB) store.del("rdcrm.sbmode"); }catch(e){}
   if(SET.secret){ refresh(); calLoad(); } else { setConn("off","Not connected"); openModal(); }
+  if(store.get("rdcrm.sbmode")==="1") sbEnter();
 })();
 </script>
 </body>

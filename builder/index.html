@@ -70,6 +70,8 @@ a{color:var(--ui-a2)}
 .auth-card .row{display:flex;gap:10px;margin-top:6px}
 .auth-card .row .btn{flex:1;justify-content:center}
 .auth-msg{min-height:20px;margin-top:12px;font-size:13px}
+.auth-news{display:flex;gap:9px;align-items:flex-start;margin:2px 0 16px;font-size:12.5px;line-height:1.45;color:var(--ui-m);cursor:pointer}
+.auth-news input{margin-top:2px;accent-color:#7c6cf0;flex:none}
 /* dashboard */
 .dash{min-height:100vh;background:radial-gradient(1000px 500px at 0% 0%,#8b5cf61f,transparent)}
 .dash-top{display:flex;align-items:center;gap:14px;padding:18px 32px;border-bottom:1px solid var(--ui-line)}
@@ -3341,6 +3343,7 @@ WB.AI_DEMO_PLAN = function (a) {
     const v = setView('<div class="auth"><div class="auth-card"><div class="logo"><i></i>Webescapade Site Builder</div><h1>Welcome</h1><p class="muted" style="margin:0 0 20px">' + (storedDest() ? 'Sign in to open the website you asked for.' : 'Sign in to build and edit your website.') + '</p>' +
       '<label class="field"><span>Email</span><input class="inp" type="email" id="au-e" autocomplete="email"></label>' +
       '<label class="field"><span>Password</span><input class="inp" type="password" id="au-p" autocomplete="current-password"></label>' +
+      '<label class="auth-news"><input type="checkbox" id="au-news"><span>New here? Send me tips, new features and offers by email. You can unsubscribe any time.</span></label>' +
       '<div class="row"><button class="btn pri" id="au-in">Sign in</button><button class="btn ghost" id="au-up">Create account</button></div>' +
       '<button class="btn sm ghost" id="au-link" style="margin-top:12px;width:100%;justify-content:center">Email me a sign-in link instead</button><div class="auth-msg" id="au-msg"></div></div></div>');
     const e = $('#au-e', v), p = $('#au-p', v), msg = $('#au-msg', v);
@@ -3352,7 +3355,8 @@ WB.AI_DEMO_PLAN = function (a) {
     };
     $('#au-up', v).onclick = async () => {
       if (p.value.length < 8) return say('Choose a password of at least 8 characters.', true);
-      busy(true); const { data, error } = await sb.auth.signUp({ email: e.value.trim(), password: p.value, options: { emailRedirectTo: location.href.split('#')[0] } }); busy(false);
+      const news = $('#au-news', v).checked; try { localStorage.setItem('wb.signupNews', news ? '1' : '0'); } catch (x) { /* private mode */ }
+      busy(true); const { data, error } = await sb.auth.signUp({ email: e.value.trim(), password: p.value, options: { emailRedirectTo: location.href.split('#')[0], data: { builder: true, news } } }); busy(false);
       if (error) say(error.message, true); else if (!data.session) say('Check your email to confirm your account, then sign in.');
     };
     $('#au-link', v).onclick = async () => {
@@ -5443,7 +5447,22 @@ WB.AI_DEMO_PLAN = function (a) {
     if (!user) rememberDest(linkDest() || storedDest());
     user ? route() : showAuth();
   }
+  // tell Webescapade's CRM this person uses the Site Builder (once per account; also emails Marc for new sign-ups)
+  async function registerBuilderUser() {
+    if (LOCAL || !user) return;
+    const k = 'wb.reg.' + user.id;
+    try { if (localStorage.getItem(k)) return; } catch (x) { /* ignore */ }
+    try {
+      const meta = user.user_metadata || {};
+      let news = meta.news === true;
+      try { if (localStorage.getItem('wb.signupNews') === '1') news = true; } catch (x) { /* ignore */ }
+      const res = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-crm', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await Store.token()) },
+        body: JSON.stringify({ action: 'register', news, source: meta.builder ? 'signup' : 'sign-in' }) });
+      if (res.ok) { try { localStorage.setItem(k, '1'); localStorage.removeItem('wb.signupNews'); } catch (x) { /* ignore */ } }
+    } catch (e) { /* try again next visit */ }
+  }
   function route() {
+    registerBuilderUser();
     const id = linkDest() || storedDest();
     if (location.search.match(/[?&]edit=/)) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]edit=[\w-]+/, '').replace(/^&/, '?') + location.hash);
     if (id) openEditor(id); else showDashboard();

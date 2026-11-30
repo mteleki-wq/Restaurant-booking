@@ -304,12 +304,13 @@
       <button type="button" data-prod="trade">Trade Deluxe</button>
       <button type="button" data-prod="painter">Painter Deluxe</button>
       <button type="button" data-prod="removalist">Removalist Deluxe</button>
+      <button type="button" data-prod="builder" title="People who use the Site Builder (from the Venue CRM)">Site Builder users</button>
     </div>
     <a class="pill" id="salesLink" href="https://webescapade.com/Restaurant/" target="_blank" rel="noopener" title="Open this product's sales page" style="text-decoration:none;color:inherit">Sales page ↗</a>
     <a class="pill navlink" id="crmLink" href="venue-crm.html?prod=restaurant#campaigns" target="rd-venue-crm" title="Open the CRM: campaign results, pipeline and venue health">📊 CRM &amp; results</a>
     <a class="pill navlink" href="../Control-room/" title="Back to the Control Room">Control Room</a>
     <div class="spacer"></div>
-    <span class="pill" id="verPill" title="Which build of the studio this is"><span class="dot"></span><span id="verLbl">v68</span></span>
+    <span class="pill" id="verPill" title="Which build of the studio this is"><span class="dot"></span><span id="verLbl">v69</span></span>
     <span class="pill"><span class="dot"></span><span id="campCount">campaigns</span></span>
   </header>
 
@@ -969,7 +970,7 @@
   /* Buttons are dispatched from one listener on the document, registered
      before anything else can throw. If a handler never registered, the
      click says so instead of doing nothing at all. */
-  var BUILD='v68 \u00b7 Painter + Removalist Deluxe: promos and client access';   /* shown in the header, so the running build is never a guess */
+  var BUILD='v69 \u00b7 Site Builder users list (from the Venue CRM)';   /* shown in the header, so the running build is never a guess */
 
   var ACTIONS={};
   function act(name,fn){ ACTIONS[name]=fn; }
@@ -1588,6 +1589,8 @@
         line:'Insights works on any Platinum website, so you can see how couples and event planners find you. The customer list and Email Studio connect to Restaurant, Service or Trade Deluxe today: if your venue has a restaurant, they work straight away. Talk to Marc about your venue.'},
       trade:{biz:'business', sys:'Trade Deluxe', ok:true, idea:'a seasonal check-up, a new service or booking before the holidays',
         line:'Connect your website to Trade Deluxe and every job booking becomes a customer in your list, automatically. Then remind them about a seasonal check-up or your holiday dates, with photos of your own work.'}
+      ,builder:{biz:'business', sys:'Platinum', ok:true, idea:'your new menu, a special offer or your latest news',
+        line:'Insights works on every Platinum website. Connect your website to Restaurant, Service or Trade Deluxe and every booking also becomes a customer you can email. Already on Platinum? Open “Insights & customers” on your website card.'}
     }[p] || {biz:'business', sys:'Restaurant Deluxe', ok:true, idea:'your latest news', line:''};
     return [preset({
       name:"It’s here: CRM + Email Studio (Business hub video)",
@@ -1621,6 +1624,97 @@
       subject:"It’s here: your CRM and Email Studio", resendSubject:"Have you seen the Business hub yet?",
       preheader:"See who visits, keep every customer in one list, and send beautiful emails. 2-minute video inside."
     })];
+  }
+  /* ---- Site Builder users (v68): emails for people who already have a builder account.
+     The Venue CRM's Site Builder tab picks the group and opens the matching email here. ---- */
+  var SB_BUILDER = "https://webescapade.com/builder/";
+  var SB_PAGE = "https://webescapade.com/site-builder/";
+  var SB_LEARN = "https://webescapade.com/site-builder/#learn";
+  var SB_FILM = "https://youtu.be/qJ_jwJqkQDo";
+  var SB_FILM_THUMB = "https://webescapade.com/site-builder/img/poster-promo.jpg";
+  var SB_PLAT = [{tier:"PLATINUM", price:"$49", per:"/ month + GST", desc:"Bookings on your website, an AI assistant that answers your customers 24/7, the Business hub (insights, customers and Email Studio), no Webescapade badge and up to 10 websites.", hi:true},
+                 {tier:"DELUXE CLIENTS", price:"$29", per:"/ month + GST", desc:"The same Platinum, for businesses already on Restaurant, Service, Trade or Function Deluxe.", hi:false}];
+  function sbUserPresets(){
+    var base={ eyebrow:"Webescapade Site Builder", siteUrl:SB_PAGE, cta2:"Talk to Marc", cta2url:"https://webescapade.com/demo.html",
+      finalSub:"Questions? Reply to this email or call Marc on 0413 872 994. He reads every message." };
+    function P(o){ return preset(Object.assign({}, base, o)); }
+    return [
+      P({ name:"Welcome to the Site Builder", desc:"For people who just signed up. Three steps to a live website, the lessons and the film.",
+        badge:"WELCOME", headline:"Welcome! Let’s get your website live.",
+        intro:"Thanks for joining the Webescapade Site Builder. You can build a professional website yourself, change anything at any time, and publish it free.\n\nHere’s the quickest way to a website you’re proud of. And if you’d rather we build it for you, just reply to this email.",
+        videoUrl:SB_FILM, videoThumb:SB_FILM_THUMB, videoTitle:"See what you can build (3 minutes)", videoPos:"hero",
+        cta1:"Open my website builder", cta1url:SB_BUILDER,
+        featEyebrow:"Three steps", featHeading:"From sign-up\nto live in an afternoon.", featSub:"Take it at your own pace. Everything saves as you go.",
+        cards:[{n:"01",t:"Start smart",d:"Pick a template, or let AI build a first draft from a few questions. You can import your menu or price list too."},
+               {n:"02",t:"Make it yours",d:"Drag text and photos anywhere, change colours and fonts, and check how it looks on a phone."},
+               {n:"03",t:"Press Publish",d:"Your website goes live straight away, and you can update it whenever you like."}],
+        spotOn:true, spotEyebrow:"Free lessons", spotHeading:"Short videos for every step", spotSub:"From your first page to bookings and a shop, each lesson takes a few minutes.",
+        boxes:[{l:"PRICE",v:"Free to start"},{l:"CHANGES",v:"Any time"},{l:"HELP",v:"A real person"}],
+        finalHeading:"Your website is waiting.", finalCta:"Open my website builder", finalUrl:SB_BUILDER,
+        subject:"Welcome! Your website is one afternoon away", resendSubject:"Need a hand getting started?", preheader:"Three steps to a live website, plus free how-to videos." }),
+      P({ name:"Finish and publish your website", desc:"Free users who haven’t published yet: encouragement, quick tips and an offer to help.",
+        badge:"ALMOST THERE", headline:"Your website is nearly ready to go live.",
+        intro:"You’ve started a website with the Webescapade Site Builder. Nice work!\n\nIt isn’t published yet, so your customers can’t see it. A few small steps and it can be live today. Publishing is free, and you can keep changing things afterwards.",
+        cta1:"Finish my website", cta1url:SB_BUILDER,
+        featEyebrow:"Quick wins", featHeading:"Four things that make\na website feel finished.", featSub:"Ten minutes each. No designer needed.",
+        cards:[{n:"01",t:"Your own photos",d:"Swap the sample pictures for photos of your place, your team or your work."},
+               {n:"02",t:"How to reach you",d:"Phone, email, address and opening hours, where people expect them."},
+               {n:"03",t:"Check the phone view",d:"Most visitors are on a phone. Tap Phone view and tidy anything that looks crowded."},
+               {n:"04",t:"Press Publish",d:"Your website goes live straight away. Then share the link."}],
+        spotOn:true, spotEyebrow:"Rather we did it?", spotHeading:"Done for you, from $250 + GST", spotSub:"Send us your words, photos and colours and Marc builds the website for you. You still own it and can change anything later.",
+        boxes:[{l:"PUBLISHING",v:"Free"},{l:"CHANGES",v:"Any time"},{l:"HELP",v:"Just reply"}],
+        finalHeading:"Let’s get it live.", finalCta:"Finish my website", finalUrl:SB_BUILDER,
+        subject:"Your website is nearly ready", resendSubject:"Want a hand publishing your website?", preheader:"A few small steps and your website can be live today." }),
+      P({ name:"Take your website further with Platinum", desc:"Free users with a live website: bookings, AI assistant and the Business hub. Upgrade email with both prices.",
+        badge:"PLATINUM", headline:"Your website is live. Now let it take bookings.",
+        intro:"Congratulations on publishing your website with the Webescapade Site Builder.\n\nPlatinum turns it into a website that works for you: customers can book without leaving your site, an AI assistant answers their questions day and night, and the Business hub shows who visits and helps you bring them back.",
+        videoUrl:HUB_VIDEO, videoThumb:HUB_THUMB, videoTitle:"See the Business hub (2 minutes)", videoPos:"hero",
+        cta1:"See what Platinum adds", cta1url:SB_PAGE+"#platinum",
+        featEyebrow:"What Platinum adds", featHeading:"More bookings.\nLess admin.", featSub:"Everything you’ve built stays exactly as it is.",
+        cards:[{n:"01",t:"Bookings on your website",d:"A Book button that opens your booking system in a side panel: Restaurant, Service or Trade Deluxe, or your own booking link."},
+               {n:"02",t:"AI assistant, 24/7",d:"Learns from your own website and answers customers’ questions, even at midnight. Messages come to you."},
+               {n:"03",t:"The Business hub",d:"See who visits and what they press, keep every customer in one list, and send beautiful emails."},
+               {n:"04",t:"No badge, more websites",d:"Remove the “Made with Webescapade” badge and build up to 10 websites."}],
+        priceOn:true, priceEyebrow:"Simple pricing", priceHeading:"One flat monthly price.", plans:SB_PLAT,
+        priceFoot:"Cancel any time. Your website stays free on Starter if you change your mind.",
+        finalHeading:"Ready when you are.", finalCta:"Upgrade to Platinum", finalUrl:"mailto:marc@webescapade.com?subject=Upgrade%20my%20website%20to%20Platinum",
+        subject:"Your website is live. Want it to take bookings?", resendSubject:"Bookings and an AI assistant for your website", preheader:"Platinum adds bookings, an AI assistant and the Business hub." }),
+      P({ name:"Deluxe clients: Platinum for $29", desc:"For Site Builder users who already use Restaurant, Service, Trade or Function Deluxe.",
+        badge:"FOR DELUXE CLIENTS", headline:"Connect your website to your bookings, for $29 a month.",
+        intro:"Because you already use a Webescapade Deluxe system, Platinum costs you $29 a month + GST instead of $49.\n\nYour Site Builder website then shows your live bookings button, answers customers with an AI assistant, and the Business hub turns every booking into a customer you can email.",
+        videoUrl:HUB_VIDEO, videoThumb:HUB_THUMB, videoTitle:"See the Business hub (2 minutes)", videoPos:"hero",
+        cta1:"Upgrade for $29", cta1url:"mailto:marc@webescapade.com?subject=Platinum%20for%20Deluxe%20clients",
+        featEyebrow:"Works together", featHeading:"Your website and your bookings,\nfinally in one place.", featSub:"",
+        cards:[{n:"01",t:"Book from your website",d:"Your Deluxe booking page opens right on your website, plus a floating Book button."},
+               {n:"02",t:"Every booking becomes a customer",d:"Bookings flow into your customer list automatically, with their history."},
+               {n:"03",t:"Email them in minutes",d:"Ready-made email ideas with your own photos, and AI that writes the whole email."}],
+        priceOn:true, priceEyebrow:"Your price", priceHeading:"Deluxe clients pay less.", plans:[SB_PLAT[1]],
+        priceFoot:"Cancel any time.",
+        finalHeading:"Want us to switch it on?", finalCta:"Reply to upgrade", finalUrl:"mailto:marc@webescapade.com?subject=Platinum%20for%20Deluxe%20clients",
+        subject:"Platinum for $29: your website and bookings together", resendSubject:"Your $29 Platinum price is waiting", preheader:"Because you already use a Webescapade Deluxe system." }),
+      P({ name:"Make the most of Platinum", desc:"For Platinum users: four features worth switching on this week.",
+        badge:"PLATINUM TIPS", headline:"Four things to try in Platinum this week.",
+        intro:"Thank you for being on Platinum. Here are four features worth switching on, and each one takes only a few minutes to set up.",
+        videoUrl:HUB_VIDEO, videoThumb:HUB_THUMB, videoTitle:"The Business hub in 2 minutes", videoPos:"hero",
+        cta1:"Open my dashboard", cta1url:SB_BUILDER,
+        featEyebrow:"Try these", featHeading:"Small changes.\nBig difference.", featSub:"",
+        cards:[{n:"01",t:"Check your Insights",d:"Open Insights & customers on your website card to see visits and booking clicks."},
+               {n:"02",t:"Name your AI assistant",d:"Give it a friendly name, your colours and a welcome message."},
+               {n:"03",t:"Add “Keep me posted”",d:"The contact form tick box builds your email list with permission."},
+               {n:"04",t:"Send your first email",d:"Pick an idea in Email Studio. It arrives filled in with your photos."}],
+        finalHeading:"Need a hand with any of it?", finalCta:"Open my dashboard", finalUrl:SB_BUILDER,
+        subject:"4 things to try in Platinum this week", resendSubject:"Have you tried the Business hub yet?", preheader:"Insights, your AI assistant, and your first email to customers." }),
+      P({ name:"We miss you: your website is waiting", desc:"Users who haven’t been back for a while.",
+        badge:"YOUR WEBSITE", headline:"Your website is right where you left it.",
+        intro:"It’s been a little while since you opened the Webescapade Site Builder. Everything you made is saved, ready for you to carry on.\n\nSince your last visit we’ve added AI that builds a first draft, menu and price-list import, and the Business hub. Come and have a look.",
+        cta1:"Open my website builder", cta1url:SB_BUILDER,
+        featEyebrow:"New since your last visit", featHeading:"A few new things.", featSub:"",
+        cards:[{n:"01",t:"Build it with AI",d:"Answer a few questions and AI writes a first draft of your website."},
+               {n:"02",t:"Import your menu",d:"From a PDF, Word file or pasted text, straight into your website."},
+               {n:"03",t:"The Business hub",d:"Insights, a customer list and Email Studio, with Platinum."}],
+        finalHeading:"Pick up where you left off.", finalCta:"Open my website builder", finalUrl:SB_BUILDER,
+        subject:"Your website is waiting for you", resendSubject:"Anything we can help with?", preheader:"Everything you made is saved, plus a few new things to try." })
+    ].concat(hubPresets('builder'));
   }
   PRESETS = hubPresets('restaurant').concat(meetPresets('restaurant')).concat(bldPresets('restaurant')).concat(PRESETS);
 
@@ -3292,7 +3386,7 @@
      =================================================================== */
   var K_PROD='rdes.product';
   var PRODUCT='restaurant';
-  var PROD_NAME={restaurant:'Restaurant Deluxe', service:'Service Deluxe', 'function':'Function Deluxe', trade:'Trade Deluxe', painter:'Painter Deluxe', removalist:'Removalist Deluxe'};
+  var PROD_NAME={restaurant:'Restaurant Deluxe', service:'Service Deluxe', 'function':'Function Deluxe', trade:'Trade Deluxe', painter:'Painter Deluxe', removalist:'Removalist Deluxe', builder:'Site Builder users'};
   var SVC_SITE  = "https://webescapade.com/service/demo/";   /* demo spa website */
   var SVC_PAGE  = "https://webescapade.com/service/";        /* Service Deluxe sales page */
   var SVC_IMG   = "https://webescapade.com/service/img/email/";   /* email pictures, 1100px wide */
@@ -3316,7 +3410,7 @@
   var SVC_SBOOK = "https://webescapade.com/service/service-booking.html?venue=atelier-hair&accent=A9503A&word=stylist";
   var SVC_SVIDEO = "https://youtu.be/B-1hhWIhQh4";   /* Premium for salons tour */
   var SVC_STHUMB = "https://webescapade.com/service/img/salon-video-thumb.jpg";
-  var SALES_PAGE= {restaurant:"https://webescapade.com/Restaurant/", service:SVC_PAGE, 'function':"https://webescapade.com/Function-centre/", trade:"https://webescapade.com/trades/",painter:"https://webescapade.com/painters/",removalist:"https://webescapade.com/removalists/"};
+  var SALES_PAGE= {restaurant:"https://webescapade.com/Restaurant/", service:SVC_PAGE, 'function':"https://webescapade.com/Function-centre/", trade:"https://webescapade.com/trades/",painter:"https://webescapade.com/painters/",removalist:"https://webescapade.com/removalists/", builder:"https://webescapade.com/site-builder/"};
   var SVC_BOOK  = "https://webescapade.com/service/service-booking.html?venue=serenity-spa";
   var SVC_START = "https://webescapade.com/service/service-start.html?code=ESCAPADE-01AC";   /* same setup code as the sales page */
   var SVC_OFFER = {trial_days:14, gst:true, plans:[
@@ -3812,11 +3906,11 @@
     ];
   }
   function oneProdLabel(){ var el=document.getElementById('oneProd'); if(el) el.textContent=PROD_NAME[PRODUCT]||'Restaurant Deluxe'; }
-  function presetsFor(p){ if(window.WE_DELUXE && WE_DELUXE.get(p)) return WE_DELUXE.presets(p,preset,FIRST,offerFor(p)); return p==='service' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(svcPresets()) : p==='function' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(fnPresets()) : p==='trade' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(trdPresets()) : PRESETS; }
+  function presetsFor(p){ if(p==='builder') return sbUserPresets(); if(window.WE_DELUXE && WE_DELUXE.get(p)) return WE_DELUXE.presets(p,preset,FIRST,offerFor(p)); return p==='service' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(svcPresets()) : p==='function' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(fnPresets()) : p==='trade' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(trdPresets()) : PRESETS; }
   function offerFor(p){ var info=PRODUCTS_INFO[p]||{}; if(window.WE_DELUXE && WE_DELUXE.get(p)) return info.offer||WE_DELUXE.get(p).offer; return p==='service' ? (info.offer||SVC_OFFER) : p==='function' ? (info.offer||FN_OFFER) : p==='trade' ? (info.offer||TRD_OFFER) : null; }
   function setOffer(p,o){ if(!o) return; if(window.WE_DELUXE && WE_DELUXE.get(p)) WE_DELUXE.get(p).offer=o; if(p==='service') SVC_OFFER=o; if(p==='function') FN_OFFER=o; if(p==='trade') TRD_OFFER=o; }
   var OTHER_PRODUCTS=['service','function','trade','painter','removalist'];   /* products with their own offer boxes */
-  function isProd(p){ return p==='restaurant' || OTHER_PRODUCTS.indexOf(p)>=0; }
+  function isProd(p){ return p==='restaurant' || p==='builder' || OTHER_PRODUCTS.indexOf(p)>=0; }
   function curPresets(){ return presetsFor(PRODUCT); }
 
   function paintProduct(){ try{ oneProdLabel(); }catch(e){} if(window.WE_DELUXE) WE_DELUXE.paint(PRODUCT);
