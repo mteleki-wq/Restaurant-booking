@@ -216,7 +216,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -351,8 +351,8 @@ body{min-height:100vh}
     if (cols.length > 1) return [].concat(...cols.map(order));
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
-  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1 };
+  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -694,6 +694,14 @@ body{min-height:100vh}
         lmLoad(0);
         break;
       }
+      case 'booking': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-bkf';
+        c.style.cssText = '--bk-fg:' + color(s.color, 'var(--c-text)') + ';--bk-mut:' + color(s.muted, 'var(--c-muted)') + ';--bk-acc:' + color(s.accent, 'var(--c-accent)') +
+          ';--bk-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--bk-card:' + color(s.bg, 'var(--c-surface)') + ';--bk-field:' + color(s.field, 'var(--c-bg)') + ';--bk-r:' + num(s.radius, 0, 40, 22) + 'px';
+        if (WB.bookForm) WB.bookForm(c, el, ctx, w);
+        break;
+      }
       case 'cart': {
         const cc = el.c && typeof el.c === 'object' ? el.c : {};
         c = document.createElement('a');
@@ -876,7 +884,7 @@ body{min-height:100vh}
     const width = opts.width || mount.clientWidth || window.innerWidth;
     const device = opts.device || (width < BREAK ? 'mobile' : 'desktop');
     const k = opts.k || WB.computeK(width, device);
-    const ctx = { device, k, editor: !!opts.editor || !!opts.thumb, thumb: !!opts.thumb, site, page, pageHref: opts.pageHref, onSubmit: opts.onSubmit, marketing: !!opts.marketing, lazy: !opts.editor, shop: opts.shop || { products: [], enabled: false } };
+    const ctx = { device, k, editor: !!opts.editor || !!opts.thumb, thumb: !!opts.thumb, site, page, pageHref: opts.pageHref, onSubmit: opts.onSubmit, marketing: !!opts.marketing, booking: opts.booking || null, lazy: !opts.editor, shop: opts.shop || { products: [], enabled: false } };
     if (site.header && site.header.overlay && page.sections && page.sections[0]) {
       ctx.topPadFor = page.sections[0].id;
       ctx.topPad = site.header.mcustom ? site.header.mh : 76;
@@ -1565,11 +1573,290 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS; doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
 })(typeof window !== 'undefined' ? window : this);
+
+/* =====================================================================
+   Webescapade Site Builder — built-in booking forms (Platinum).
+   Element t:'booking', c.kind 'restaurant' (seats per time slot, confirmed
+   straight away) or 'trade' (morning / afternoon windows, sent as a request).
+   - In the editor: a still picture of the form.
+   - In Preview: works with the settings you're editing (nothing is saved).
+   - On the live website: real availability (builder_bk_slots) and bookings
+     (builder-booking function, which also sends the emails).
+   - Website connected to a Deluxe booking system: the form hands over to
+     that system's booking page (same panel as the Book button).
+   ===================================================================== */
+(function (global) {
+  'use strict';
+  const WB = global.WB;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const parseD = (s) => { const p = String(s).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], 12); };
+  const hm = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const t12 = (t) => { const v = hm(t); if (v == null) return t || ''; const h = Math.floor(v / 60), m = v % 60; return ((h + 11) % 12 + 1) + ':' + pad(m) + ' ' + (h < 12 ? 'am' : 'pm'); };
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const longDay = (s) => { const d = parseD(s); return d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' }); };
+
+  WB.BK_DEFAULTS = {
+    restaurant: { kind: 'restaurant', services: [
+      { name: 'Lunch', on: true, from: '12:00', to: '14:30', days: [0, 3, 4, 5, 6] },
+      { name: 'Dinner', on: true, from: '17:30', to: '21:00', days: [2, 3, 4, 5, 6] }],
+      slot: 30, seats: 20, maxParty: 8, notice: 2, ahead: 60, closed: '', note: 'For groups larger than 8, please call us.', btn: 'Book a table', optin: true },
+    trade: { kind: 'trade', jobs: 'Repair or fault\nNew installation\nQuote or inspection\nMaintenance or service', days: [1, 2, 3, 4, 5],
+      am: { on: true, from: '07:00', to: '12:00', cap: 2 }, pm: { on: true, from: '12:00', to: '17:00', cap: 2 },
+      notice: 1, ahead: 45, closed: '', area: '', btn: 'Request a booking', optin: true }
+  };
+  WB.bkCfg = function (c) {
+    c = c && typeof c === 'object' ? c : {};
+    const k = c.kind === 'trade' ? 'trade' : 'restaurant';
+    return Object.assign(JSON.parse(JSON.stringify(WB.BK_DEFAULTS[k])), c, { kind: k });
+  };
+  WB.bkJobs = (c) => String(c.jobs || '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 12);
+
+  // the same rules as builder_bk_slots, worked out in the browser (Preview only — nothing is booked)
+  WB.bkLocal = function (c, from, days, party) {
+    c = WB.bkCfg(c);
+    const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    const ahead = Math.min(Math.max(+c.ahead || 60, 1), 180);
+    const last = new Date(today); last.setDate(last.getDate() + ahead);
+    let d0 = from ? parseD(from) : today; if (d0 < today) d0 = today;
+    const out = [];
+    for (let i = 0; i < Math.min(days || 14, 31); i++) {
+      const d = new Date(d0); d.setDate(d.getDate() + i);
+      if (d > last) break;
+      const ds = ymd(d), dow = d.getDay(), closed = String(c.closed || '').indexOf(ds) >= 0;
+      if (c.kind === 'restaurant') {
+        const slots = [], step = Math.min(Math.max(+c.slot || 30, 15), 120), maxp = +c.maxParty || 8;
+        if (!closed && party >= 1 && party <= maxp) (c.services || []).forEach((s) => {
+          if (s.on === false || (s.days || []).indexOf(dow) < 0) return;
+          let t = hm(s.from); const t2 = hm(s.to); if (t == null || t2 == null) return;
+          for (; t <= t2; t += step) {
+            const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(t / 60), t % 60);
+            if (at - now >= (+c.notice || 0) * 3600e3) slots.push({ t: pad(Math.floor(t / 60)) + ':' + pad(t % 60), left: +c.seats || 20 });
+          }
+        });
+        out.push({ date: ds, slots });
+      } else {
+        const wins = [], min = new Date(today); min.setDate(min.getDate() + (+c.notice || 0));
+        if (!closed && (c.days || []).indexOf(dow) >= 0 && d >= min) ['am', 'pm'].forEach((k) => { const w = c[k] || {}; if (w.on !== false) wins.push({ k, from: w.from, to: w.to, left: Math.max(+w.cap || 2, 1) }); });
+        out.push({ date: ds, wins });
+      }
+    }
+    return Promise.resolve({ ok: true, kind: c.kind, today: ymd(today), last: ymd(last), days: out });
+  };
+
+  /* ---------------- the form ---------------- */
+  // ctx.booking: { live, slug, rest, key, fn, plan } on the live website; { preview: true, plan } in Preview
+  WB.bookForm = function (box, el, ctx, w) {
+    const c = WB.bkCfg(el.c), R = c.kind === 'restaurant';
+    const site = ctx.site || {}, B = ctx.booking || {};
+    const grow = () => { if (w && WB.growSection) WB.growSection(w); };
+    const deluxeUrl = WB.bookingUrl && WB.bookingUrl(site.booking || {});
+    const title = R ? 'Book a table' : 'Book a job';
+
+    // still picture in the editor
+    if (ctx.editor || ctx.thumb) {
+      box.innerHTML = head() + (deluxeUrl ? handoverHtml() : (R ? stillRestaurant() : stillTrade())) +
+        '<div class="wb-bkf-tag">' + (deluxeUrl ? 'Uses your connected booking system' : 'Platinum · works in Preview and on your live site') + '</div>';
+      box.querySelectorAll('button,input,select,textarea').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
+      return;
+    }
+    if (B.plan && B.plan !== 'platinum') {
+      box.innerHTML = head() + '<p class="wb-bkf-muted">' + (B.preview ? 'Online booking forms are a Platinum feature. Upgrade to switch this on.' : 'Online booking is not available right now. Please contact us to book.') + '</p>';
+      return grow();
+    }
+    if (deluxeUrl) { box.innerHTML = head() + handoverHtml(); return grow(); }
+
+    const st = { party: Math.min(2, +c.maxParty || 2), from: null, data: null, date: null, time: null, win: null, job: WB.bkJobs(c)[0] || '', step: 'pick', busy: false, err: '' };
+    const api = (from, days) => B.live
+      ? fetch(B.rest + '/rest/v1/rpc/builder_bk_slots', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key },
+          body: JSON.stringify({ p_slug: B.slug, p_el: el.id, p_from: from, p_days: days, p_party: st.party }) }).then((r) => r.json())
+      : WB.bkLocal(c, from, days, st.party);
+
+    function head() { return ''; }
+    function handoverHtml() {
+      return '<div class="wb-bkf-card wb-bkf-hand"><b>' + esc(R ? 'Book your table online' : 'Book your job online') + '</b><p>' +
+        esc(R ? 'See live availability and choose your time in our booking system.' : 'Choose your job and a time that suits you in our booking system.') +
+        '</p><a class="wb-bkf-go" href="#wb-book">' + esc(c.btn || (R ? 'Check availability' : 'Book now')) + ' →</a></div>';
+    }
+    function stillRestaurant() {
+      return '<div class="wb-bkf-card"><div class="wb-bkf-row"><label class="wb-bkf-l">Guests<select><option>2 guests</option></select></label></div>' +
+        '<div class="wb-bkf-l">Date</div><div class="wb-bkf-days">' + [0, 1, 2, 3, 4, 5].map((i) => '<button class="' + (i === 1 ? 'on' : '') + '"><small>' + DOW[(new Date().getDay() + i) % 7] + '</small><b>' + (new Date(Date.now() + i * 864e5).getDate()) + '</b></button>').join('') + '</div>' +
+        '<div class="wb-bkf-l">Time</div><div class="wb-bkf-times">' + ['5:30 pm', '6:00 pm', '6:30 pm', '7:00 pm', '7:30 pm', '8:00 pm'].map((t, i) => '<button class="' + (i === 2 ? 'on' : '') + '">' + t + '</button>').join('') + '</div>' +
+        '<button class="wb-bkf-go">' + esc(c.btn || 'Book a table') + '</button></div>';
+    }
+    function stillTrade() {
+      return '<div class="wb-bkf-card"><div class="wb-bkf-l">What do you need?</div><div class="wb-bkf-chips">' + WB.bkJobs(c).slice(0, 4).map((j, i) => '<button class="' + (i ? '' : 'on') + '">' + esc(j) + '</button>').join('') + '</div>' +
+        '<div class="wb-bkf-l">Day</div><div class="wb-bkf-days">' + [1, 2, 3, 4, 5].map((i) => '<button class="' + (i === 2 ? 'on' : '') + '"><small>' + DOW[(new Date().getDay() + i) % 7] + '</small><b>' + (new Date(Date.now() + i * 864e5).getDate()) + '</b></button>').join('') + '</div>' +
+        '<div class="wb-bkf-wins"><button class="on"><b>Morning</b><small>' + esc((c.am || {}).from + '–' + (c.am || {}).to) + '</small></button><button><b>Afternoon</b><small>' + esc((c.pm || {}).from + '–' + (c.pm || {}).to) + '</small></button></div>' +
+        '<button class="wb-bkf-go">' + esc(c.btn || 'Request a booking') + '</button></div>';
+    }
+
+    function dayStrip() {
+      const days = (st.data && st.data.days) || [];
+      const has = (d) => R ? (d.slots || []).some((s) => s.left >= st.party) : (d.wins || []).some((x) => x.left > 0);
+      const canPrev = st.from && st.data && st.from > st.data.today;
+      const canNext = st.data && days.length && days[days.length - 1].date < st.data.last;
+      return '<div class="wb-bkf-dayhead"><span class="wb-bkf-l">' + (R ? 'Date' : 'Day') + '</span>' + (days[0] ? '<span class="wb-bkf-mon">' + MON[parseD(days[0].date).getMonth()] + '</span>' : '') +
+        '<span class="wb-bkf-nav"><button type="button" data-bk="prev" aria-label="Earlier dates"' + (canPrev ? '' : ' disabled') + '>‹</button><button type="button" data-bk="next" aria-label="Later dates"' + (canNext ? '' : ' disabled') + '>›</button></span></div>' +
+        '<div class="wb-bkf-days">' + days.map((d) => { const dt = parseD(d.date), ok = has(d);
+          return '<button type="button" data-day="' + d.date + '" class="' + (st.date === d.date ? 'on' : '') + (ok ? '' : ' off') + '"' + (ok ? '' : ' disabled') + ' aria-label="' + esc(longDay(d.date)) + (ok ? '' : ', unavailable') + '"><small>' + DOW[dt.getDay()] + '</small><b>' + dt.getDate() + '</b></button>'; }).join('') + '</div>';
+    }
+    function choices() {
+      const d = ((st.data && st.data.days) || []).find((x) => x.date === st.date);
+      if (!d) return '<p class="wb-bkf-muted">Choose a ' + (R ? 'date' : 'day') + ' to see available times.</p>';
+      if (R) {
+        const sl = (d.slots || []);
+        if (!sl.some((s) => s.left >= st.party)) return '<p class="wb-bkf-muted">No tables for ' + st.party + ' on ' + esc(longDay(d.date)) + '. Please try another day.</p>';
+        return '<div class="wb-bkf-l">Time</div><div class="wb-bkf-times">' + sl.map((s) => { const ok = s.left >= st.party;
+          return '<button type="button" data-time="' + s.t + '" class="' + (st.time === s.t ? 'on' : '') + (ok ? '' : ' off') + '"' + (ok ? '' : ' disabled') + '>' + t12(s.t) + '</button>'; }).join('') + '</div>';
+      }
+      const ws = d.wins || [];
+      if (!ws.length) return '<p class="wb-bkf-muted">We’re not taking jobs on ' + esc(longDay(d.date)) + '. Please choose another day.</p>';
+      return '<div class="wb-bkf-l">Time</div><div class="wb-bkf-wins">' + ws.map((x) => { const ok = x.left > 0;
+        return '<button type="button" data-win="' + x.k + '" class="' + (st.win === x.k ? 'on' : '') + (ok ? '' : ' off') + '"' + (ok ? '' : ' disabled') + '><b>' + (x.k === 'am' ? 'Morning' : 'Afternoon') + '</b><small>' + (ok ? esc(t12(x.from) + ' – ' + t12(x.to)) : 'Fully booked') + '</small></button>'; }).join('') + '</div>';
+    }
+    function summary() {
+      return R ? esc(longDay(st.date)) + ' · ' + t12(st.time) + ' · ' + st.party + ' guest' + (st.party === 1 ? '' : 's')
+        : esc(st.job) + ' · ' + esc(longDay(st.date)) + ' · ' + (st.win === 'am' ? 'Morning' : 'Afternoon');
+    }
+    function draw() {
+      let h = '<div class="wb-bkf-card">';
+      if (st.step === 'done') {
+        h += '<div class="wb-bkf-done"><span>✓</span><b>' + (R ? 'You’re booked!' : 'Request sent!') + '</b><p>' + summary() + '</p><p class="wb-bkf-muted">' +
+          (R ? 'A confirmation is on its way to ' + esc(st.email) + '.' : 'We’ll confirm by email shortly. A copy of your request is on its way to ' + esc(st.email) + '.') +
+          (st.ref ? ' Your reference is <b>' + esc(st.ref) + '</b>.' : '') + (B.preview ? '<br><i>Preview only — nothing was booked.</i>' : '') + '</p>' +
+          '<button type="button" class="wb-bkf-link" data-bk="again">Make another booking</button></div></div>';
+        box.innerHTML = h; return grow();
+      }
+      if (st.step === 'details') {
+        h += '<div class="wb-bkf-sum"><span>' + summary() + '</span><button type="button" class="wb-bkf-link" data-bk="back">Change</button></div>' +
+          '<form class="wb-bkf-form" novalidate>' +
+          (R ? '' : '<label class="wb-bkf-l">Address for the job<input name="address" autocomplete="street-address" required placeholder="Street, suburb"></label>' +
+            '<label class="wb-bkf-l">Tell us about the job<textarea name="details" rows="3" placeholder="What’s the problem or what do you need done?"></textarea></label>') +
+          '<div class="wb-bkf-row"><label class="wb-bkf-l">Your name<input name="name" autocomplete="name" required></label><label class="wb-bkf-l">Phone<input name="phone" type="tel" autocomplete="tel" required></label></div>' +
+          '<label class="wb-bkf-l">Email<input name="email" type="email" autocomplete="email" required></label>' +
+          (R ? '<label class="wb-bkf-l">Notes <i>(optional)</i><textarea name="details" rows="2" placeholder="Allergies, high chair, special occasion…"></textarea></label>' : '') +
+          '<input name="company" tabindex="-1" autocomplete="off" class="wb-bkf-hp" aria-hidden="true">' +
+          (c.optin !== false ? '<label class="wb-bkf-opt"><input type="checkbox" name="optin"><span>Keep me posted with news and offers</span></label>' : '') +
+          (st.err ? '<p class="wb-bkf-err" role="alert">' + esc(st.err) + '</p>' : '') +
+          '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Booking…' : esc(c.btn || (R ? 'Book a table' : 'Request a booking'))) + '</button>' +
+          (R ? '' : '<p class="wb-bkf-muted wb-bkf-small">This is a request. We’ll confirm your booking by email.</p>') + '</form></div>';
+        box.innerHTML = h;
+        const f = box.querySelector('form');
+        if (st.form) Object.keys(st.form).forEach((k) => { const n = f.elements[k]; if (n) { if (n.type === 'checkbox') n.checked = !!st.form[k]; else n.value = st.form[k]; } });
+        f.onsubmit = (e) => { e.preventDefault(); submit(f); };
+        return grow();
+      }
+      if (R) h += '<div class="wb-bkf-row"><label class="wb-bkf-l">Guests<select data-bk="party">' + Array.from({ length: Math.min(+c.maxParty || 8, 50) }, (_, i) => '<option value="' + (i + 1) + '"' + (st.party === i + 1 ? ' selected' : '') + '>' + (i + 1) + ' guest' + (i ? 's' : '') + '</option>').join('') + '</select></label></div>';
+      else h += '<div class="wb-bkf-l">What do you need?</div><div class="wb-bkf-chips">' + WB.bkJobs(c).map((j) => '<button type="button" data-job="' + esc(j) + '" class="' + (st.job === j ? 'on' : '') + '">' + esc(j) + '</button>').join('') + '</div>' +
+        (c.area ? '<p class="wb-bkf-muted wb-bkf-small">' + esc(c.area) + '</p>' : '');
+      if (!st.data) h += '<p class="wb-bkf-muted">Checking availability…</p>';
+      else if (!st.data.ok) h += '<p class="wb-bkf-muted">' + (st.data.error === 'not_available' ? 'Online booking is not available right now. Please contact us to book.' : 'We couldn’t load availability. <button type="button" class="wb-bkf-link" data-bk="retry">Try again</button>') + '</p>';
+      else h += dayStrip() + choices();
+      const ready = R ? st.date && st.time : st.date && st.win && st.job;
+      h += '<button type="button" class="wb-bkf-go" data-bk="continue"' + (ready ? '' : ' disabled') + '>Continue</button>' +
+        (R && c.note ? '<p class="wb-bkf-muted wb-bkf-small">' + esc(c.note) + '</p>' : '') + '</div>';
+      box.innerHTML = h;
+      grow();
+    }
+    function load(from) {
+      st.data = null; draw();
+      api(from || null, 14).then((d) => {
+        st.data = d || { ok: false }; st.from = d && d.days && d.days[0] ? d.days[0].date : from;
+        const ok = (x) => R ? (x.slots || []).some((s) => s.left >= st.party) : (x.wins || []).some((v) => v.left > 0);
+        const days = (d && d.days) || [];
+        if (!days.some((x) => x.date === st.date && ok(x))) { const f = days.find(ok); st.date = f ? f.date : null; st.time = null; st.win = null; }
+        if (R && st.time) { const dd = days.find((x) => x.date === st.date); if (!dd || !dd.slots.some((s) => s.t === st.time && s.left >= st.party)) st.time = null; }
+        draw();
+      }).catch(() => { st.data = { ok: false }; draw(); });
+    }
+    function submit(f) {
+      const v = (k) => (f.elements[k] ? (f.elements[k].type === 'checkbox' ? f.elements[k].checked : String(f.elements[k].value || '').trim()) : '');
+      st.form = { name: v('name'), phone: v('phone'), email: v('email'), details: v('details'), address: v('address'), optin: v('optin') };
+      const F = st.form;
+      if (!R && !F.address) { st.err = 'Please enter the address for the job.'; return draw(); }
+      if (!F.name) { st.err = 'Please enter your name.'; return draw(); }
+      if (F.phone.replace(/\D/g, '').length < 8) { st.err = 'Please enter your phone number.'; return draw(); }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(F.email)) { st.err = 'Please enter a valid email address.'; return draw(); }
+      st.err = ''; st.busy = true; draw();
+      const body = { action: 'book', slug: B.slug, el: el.id, date: st.date, time: st.time, win: st.win, party: st.party, job: st.job, name: F.name, email: F.email, phone: F.phone, address: F.address, details: F.details, optin: !!F.optin, company: v('company') };
+      const go = B.live ? fetch(B.fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key }, body: JSON.stringify(body) }).then((r) => r.json())
+        : new Promise((res) => setTimeout(() => res({ ok: true, ref: 'PREVIEW' }), 600));
+      go.then((r) => {
+        st.busy = false;
+        if (r && r.ok) { st.email = F.email; st.ref = r.ref; st.step = 'done'; st.form = null; return draw(); }
+        st.err = (r && r.error) || 'Sorry, that didn’t work. Please try again.';
+        if (r && r.full) { st.step = 'pick'; st.time = null; st.win = null; load(st.from); return; }
+        draw();
+      }).catch(() => { st.busy = false; st.err = 'We couldn’t reach the booking system. Please check your connection and try again.'; draw(); });
+    }
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.day) { st.date = b.dataset.day; st.time = null; st.win = null; st.err = ''; return draw(); }
+      if (b.dataset.time) { st.time = b.dataset.time; return draw(); }
+      if (b.dataset.win) { st.win = b.dataset.win; return draw(); }
+      if (b.dataset.job) { st.job = b.dataset.job; return draw(); }
+      const a = b.dataset.bk;
+      if (a === 'continue') { st.step = 'details'; st.err = ''; return draw(); }
+      if (a === 'back') { st.step = 'pick'; st.err = ''; return draw(); }
+      if (a === 'again') { st.step = 'pick'; st.time = null; st.win = null; st.ref = ''; return load(st.from); }
+      if (a === 'retry') return load(st.from);
+      if (a === 'next' && st.data && st.data.days.length) { const d = parseD(st.data.days[st.data.days.length - 1].date); d.setDate(d.getDate() + 1); return load(ymd(d)); }
+      if (a === 'prev' && st.from) { const d = parseD(st.from); d.setDate(d.getDate() - 14); return load(ymd(d) < st.data.today ? st.data.today : ymd(d)); }
+    });
+    box.addEventListener('change', (e) => { if (e.target.dataset.bk === 'party') { st.party = +e.target.value; load(st.from); } });
+    load(null);
+  };
+
+  WB.BOOKFORM_CSS = `
+.wb-bkf{display:block;color:var(--bk-fg);font-family:var(--f-body)}
+.wb-bkf-card{background:var(--bk-card);border-radius:var(--bk-r);padding:26px;box-shadow:0 18px 50px -24px rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--bk-mut) 22%,transparent)}
+.wb-bkf-l{display:block;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--bk-mut);margin:0 0 8px}
+.wb-bkf-l i{text-transform:none;letter-spacing:0;font-weight:400}
+.wb-bkf-l input,.wb-bkf-l select,.wb-bkf-l textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;font:inherit;font-size:16px;letter-spacing:0;text-transform:none;color:var(--bk-fg);background:var(--bk-field);border:1px solid color-mix(in srgb,var(--bk-mut) 35%,transparent);border-radius:12px;padding:12px 14px;font-weight:400}
+.wb-bkf-l input:focus,.wb-bkf-l select:focus,.wb-bkf-l textarea:focus{outline:2px solid var(--bk-acc);outline-offset:1px}
+.wb-bkf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.wb-bkf-form>.wb-bkf-l{margin-bottom:14px}
+.wb-bkf-dayhead{display:flex;align-items:center;gap:10px;margin-top:4px}.wb-bkf-dayhead .wb-bkf-l{margin:0}
+.wb-bkf-mon{font-size:13px;color:var(--bk-mut)}
+.wb-bkf-nav{margin-left:auto;display:flex;gap:6px}
+.wb-bkf-nav button{width:32px;height:32px;border-radius:50%;border:1px solid color-mix(in srgb,var(--bk-mut) 35%,transparent);background:transparent;color:var(--bk-fg);font-size:18px;line-height:1;cursor:pointer}
+.wb-bkf-nav button:disabled{opacity:.3;cursor:default}
+.wb-bkf-days{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 14px;scrollbar-width:thin}
+.wb-bkf-days button{flex:none;width:56px;padding:8px 0;border-radius:14px;border:1px solid color-mix(in srgb,var(--bk-mut) 30%,transparent);background:var(--bk-field);color:var(--bk-fg);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit}
+.wb-bkf-days small{font-size:11.5px;color:var(--bk-mut)}.wb-bkf-days b{font-size:18px}
+.wb-bkf-days button.on,.wb-bkf-times button.on,.wb-bkf-chips button.on,.wb-bkf-wins button.on{background:var(--bk-acc);border-color:var(--bk-acc);color:var(--bk-on)}
+.wb-bkf-days button.on small,.wb-bkf-wins button.on small{color:inherit;opacity:.85}
+.wb-bkf-days button.off,.wb-bkf-times button.off,.wb-bkf-wins button.off{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.wb-bkf-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:18px}
+.wb-bkf-times button,.wb-bkf-chips button{padding:10px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bk-mut) 30%,transparent);background:var(--bk-field);color:var(--bk-fg);font:inherit;font-size:14.5px;cursor:pointer}
+.wb-bkf-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.wb-bkf-chips button{padding:9px 15px}
+.wb-bkf-wins{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.wb-bkf-wins button{padding:14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--bk-mut) 30%,transparent);background:var(--bk-field);color:var(--bk-fg);font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:3px;text-align:left}
+.wb-bkf-wins b{font-size:16px}.wb-bkf-wins small{font-size:13px;color:var(--bk-mut)}
+.wb-bkf-go{display:block;width:100%;margin-top:6px;padding:15px 20px;border:0;border-radius:999px;background:var(--bk-acc);color:var(--bk-on);font:600 16px var(--f-body);cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box;transition:transform .15s,filter .15s}
+.wb-bkf-go:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06)}
+.wb-bkf-go:disabled{opacity:.45;cursor:not-allowed}
+.wb-bkf-muted{color:var(--bk-mut);font-size:14.5px;margin:6px 0 14px;line-height:1.5}
+.wb-bkf-small{font-size:13px;margin:12px 0 0;text-align:center}
+.wb-bkf-link{border:0;background:none;color:var(--bk-acc);font:inherit;font-weight:600;cursor:pointer;padding:0;text-decoration:underline}
+.wb-bkf-sum{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--bk-field);border-radius:14px;padding:12px 16px;margin-bottom:18px;font-size:15px;font-weight:600}
+.wb-bkf-opt{display:flex;gap:9px;align-items:flex-start;font-size:14px;color:var(--bk-mut);margin:4px 0 14px;cursor:pointer}.wb-bkf-opt input{margin-top:3px;accent-color:var(--bk-acc)}
+.wb-bkf-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.wb-bkf-err{color:#c62828;background:#fdecea;border-radius:10px;padding:10px 14px;font-size:14px;margin:0 0 12px}
+.wb-bkf-done{text-align:center;padding:10px 0}.wb-bkf-done>span{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--bk-acc);color:var(--bk-on);font-size:28px;margin-bottom:12px}
+.wb-bkf-done>b{display:block;font:600 26px var(--f-head);margin-bottom:6px}.wb-bkf-done p{margin:0 0 10px;font-size:15.5px}
+.wb-bkf-hand{text-align:center}.wb-bkf-hand b{display:block;font:600 24px var(--f-head);margin-bottom:8px}.wb-bkf-hand p{color:var(--bk-mut);margin:0 0 18px}
+.wb-bkf-tag{margin-top:10px;text-align:center;font-size:12px;color:var(--bk-mut);opacity:.8}
+`;
+})(window);
 
 </script>
 <script>
@@ -1668,6 +1955,7 @@ body{min-height:100vh}
       pageHref: (s) => base + (s ? '&p=' + encodeURIComponent(s) : ''),
       onSubmit: submit,
       marketing: state.plan === 'platinum',
+      booking: localId ? { preview: true, plan: state.plan } : { live: true, slug: state.slug, plan: state.plan, rest: CFG.supabaseUrl.replace(/\/+$/, ''), key: CFG.supabaseKey, fn: CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking' },
       shop: state.shop
     });
     stop = WB.activate(mount.firstElementChild, {});

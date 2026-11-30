@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Your booking</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f2f7;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#2b2b33;padding:16px;box-sizing:border-box}
+.c{background:#fff;border-radius:18px;max-width:480px;width:100%;padding:32px 28px;box-shadow:0 20px 50px -30px rgba(30,20,80,.4);text-align:center}
+small.k{display:block;font-size:12px;letter-spacing:.16em;color:#5b4bd6;font-weight:700;text-transform:uppercase;margin-bottom:6px}
+h1{font-size:24px;margin:0 0 14px;color:#17142b}p{margin:0 0 16px;color:#55536a}
+.d{background:#f6f4fb;border-radius:14px;padding:14px 18px;text-align:left;margin:0 0 20px}.d div{margin:4px 0}.d span{color:#8a879c;display:inline-block;min-width:92px}
+.s{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:#e9f8f1;color:#1d8a5a}
+.s.off{background:#f1f0f4;color:#77748a}.s.req{background:#fff6e0;color:#9a6a00}
+button{font:600 16px inherit;font-family:inherit;border:0;border-radius:999px;padding:13px 26px;background:#c62828;color:#fff;cursor:pointer}
+button.g{background:#eeecf5;color:#2b2b33;margin-left:8px}button[disabled]{opacity:.6}
+a{color:#5b4bd6}
+</style></head><body><div class="c" id="c"><p>Loading your booking…</p></div>
+<script>
+(function(){
+  var F='https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/builder-booking', KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+  var t=new URLSearchParams(location.search).get('t')||'', c=document.getElementById('c');
+  var esc=function(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(x){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]; }); };
+  var ST={confirmed:['Confirmed',''],requested:['Waiting for confirmation','req'],declined:['Declined','off'],cancelled:['Cancelled','off']};
+  function post(b){ return fetch(F,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(b)}).then(function(r){ return r.json(); }); }
+  function show(j, msg){
+    var b=j.booking, st=ST[b.status]||[b.status,''], live=b.status==='confirmed'||b.status==='requested';
+    var site='https://webescapade.com/sites/?s='+encodeURIComponent(j.site_slug||'');
+    c.innerHTML='<small class="k">'+esc(j.site_name)+'</small><h1>'+(msg||'Your booking')+'</h1>'+
+      '<div class="d"><div><span>Status</span><b class="s '+st[1]+'">'+st[0]+'</b></div><div><span>When</span><b>'+esc(j.when)+'</b></div>'+
+      (b.kind==='restaurant'?'<div><span>Guests</span><b>'+esc(b.party)+'</b></div>':'<div><span>Job</span><b>'+esc(b.job||'')+'</b></div>')+
+      '<div><span>Name</span><b>'+esc(b.name)+'</b></div><div><span>Reference</span><b>'+esc(b.ref)+'</b></div></div>'+
+      (live?'<p>Can’t make it? Please let us know by cancelling below — it frees the spot for someone else.</p><button id="x" type="button">Cancel my booking</button>'
+           :'<p><a href="'+site+'">Visit '+esc(j.site_name)+'’s website</a> to book again.</p>');
+    var x=document.getElementById('x'); if(!x) return;
+    x.onclick=function(){
+      c.querySelector('p').innerHTML='Are you sure? <b>This can’t be undone.</b>';
+      x.textContent='Yes, cancel it'; x.onclick=function(){
+        x.disabled=true; x.textContent='Cancelling…';
+        post({action:'cancel',token:t}).then(function(r){ if(!r.ok) throw new Error(r.error); return post({action:'view',token:t}); })
+          .then(function(j2){ show(j2,'Your booking is cancelled'); })
+          .catch(function(e){ x.disabled=false; x.textContent='Try again'; c.querySelector('p').textContent=e.message||'Something went wrong. Please try again or contact the business.'; });
+      };
+    };
+  }
+  if(!/^[0-9a-f]{32}$/.test(t)){ c.innerHTML='<h1>Link not recognised</h1><p>This booking link looks incomplete. Please use the link in your confirmation email, or reply to that email.</p>'; return; }
+  post({action:'view',token:t}).then(function(j){ if(!j.ok) throw new Error(j.error); show(j); })
+    .catch(function(e){ c.innerHTML='<h1>We couldn’t find that booking</h1><p>'+esc(e.message||'Please use the link in your confirmation email, or reply to that email.')+'</p>'; });
+})();
+</script></body></html>
