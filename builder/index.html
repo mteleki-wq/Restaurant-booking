@@ -349,6 +349,8 @@ a{color:var(--ui-a2)}
 .i-item-h b{flex:1;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tpl-new{display:inline-block;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;background:linear-gradient(90deg,#7c5cff,#22d3ee);color:#fff;padding:3px 7px;border-radius:99px;margin-right:6px;vertical-align:1px}
 
+.tpl .pv .tpv-img{display:block;width:100%;height:auto}
+
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
 .hub{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -4852,10 +4854,25 @@ WB.AI_DEMO_PLAN = function (a) {
       '<div class="i-2"><label class="field"><span>Website name</span><input class="inp" id="n-name" placeholder="e.g. Serenity Day Spa"></label>' +
       '<label class="field"><span>Web address</span><input class="inp" id="n-slug" placeholder="serenity-day-spa"></label></div>' +
       '<div class="muted" id="n-url" style="font-size:12.5px;margin-top:-6px"></div><div class="acts"><button class="btn pri ai-btn" id="n-ai">✨ Build it with AI</button><button class="btn" id="n-cv" style="margin-right:auto">' + I('pages') + 'Start from my resume <em class="plat-tag">PLATINUM</em></button><button class="btn ghost" data-x>Cancel</button><button class="btn pri" id="n-go">Create website</button></div>', { wide: true });
+    // Previews: a light picture of each template (loads as you scroll the list) instead of drawing
+    // twenty live mini-websites at once; falls back to a live drawing if the picture is missing.
+    const pvBase = CFG.tplPreviews || new URL('../site-builder/img/', location.href).href;
     $$('.tpl', m).forEach((b) => {
-      const site = WB.buildTemplate(b.dataset.k, WB.TEMPLATES[b.dataset.k].label);
+      const k = b.dataset.k;
       const pvb = $('.pv', b); pvb.innerHTML = '<div class="tpv"></div>';
-      thumbInto(pvb, site);
+      const live = () => { pvb.innerHTML = '<div class="tpv"></div>'; thumbInto(pvb, WB.buildTemplate(k, WB.TEMPLATES[k].label)); };
+      if (k === 'blank') live();
+      else {
+        const tpv = $('.tpv', pvb), img = document.createElement('img');
+        img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.className = 'tpv-img';
+        img.onload = () => {
+          const h = pvb.clientWidth * img.naturalHeight / img.naturalWidth, over = h - pvb.clientHeight;
+          if (over > 10) { tpv.style.setProperty('--sc', -over + 'px'); tpv.style.setProperty('--dur', Math.min(9, Math.max(3, over / 120)) + 's'); }
+        };
+        img.onerror = live;
+        img.src = pvBase + 'tpl-' + k.replace(/_/g, '-') + '-long.jpg';
+        tpv.appendChild(img);
+      }
       b.onclick = () => { chosen = b.dataset.k; $$('.tpl', m).forEach((x) => x.classList.toggle('on', x === b)); if (m.__ai) { m.__ai = null; $('#n-ai', m).textContent = '✨ Build it with AI'; $('#n-go', m).textContent = 'Create website'; } };
     });
     const nm = $('#n-name', m), sl = $('#n-slug', m), url = $('#n-url', m);
