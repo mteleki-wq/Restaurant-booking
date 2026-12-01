@@ -4737,6 +4737,59 @@ WB.AI_DEMO_PLAN = function (a) {
     }
   };
 
+  /* ---------- 3D turn ----------
+   * The dish is treated like a flat card in space: tilt it back/forward (rx) and turn it left/right (ry),
+   * seen through a lens (wide = strong perspective, long = flat). Drawn as a fine mesh of triangles,
+   * with a little light and shade as it turns. */
+  WB.studioWarp3D = function (src, rx, ry, lens) {
+    const w = src.width, h = src.height, f = Math.max(w, h) * (lens || 1.4);
+    const cX = Math.cos(rx), sX = Math.sin(rx), cY = Math.cos(ry), sY = Math.sin(ry);
+    const proj = (u, v) => {
+      const x = (u - 0.5) * w, y = (v - 0.5) * h;
+      const y1 = y * cX, z1 = -y * sX;
+      const x2 = x * cY + z1 * sY, z2 = -x * sY + z1 * cY;
+      const k = f / Math.max(f * 0.2, f + z2);
+      return [x2 * k, y1 * k];
+    };
+    const N = 16, G = [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const p = proj(i / N, j / N); G.push(p); if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+    const out = document.createElement('canvas'); out.width = Math.max(1, Math.ceil(x1 - x0) + 2); out.height = Math.max(1, Math.ceil(y1 - y0) + 2);
+    const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
+    const tri = (s0, s1, s2, d0, d1, d2) => {
+      // grow the triangle a hair so neighbours overlap (no hairline seams)
+      const mx = (d0[0] + d1[0] + d2[0]) / 3, my = (d0[1] + d1[1] + d2[1]) / 3, gr = (p) => { const dx = p[0] - mx, dy = p[1] - my, l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * 0.7, p[1] + dy / l * 0.7]; };
+      const D0 = gr(d0), D1 = gr(d1), D2 = gr(d2);
+      const den = s0[0] * (s1[1] - s2[1]) + s1[0] * (s2[1] - s0[1]) + s2[0] * (s0[1] - s1[1]);
+      if (!den) return;
+      const a = (d0[0] * (s1[1] - s2[1]) + d1[0] * (s2[1] - s0[1]) + d2[0] * (s0[1] - s1[1])) / den;
+      const b = (d0[1] * (s1[1] - s2[1]) + d1[1] * (s2[1] - s0[1]) + d2[1] * (s0[1] - s1[1])) / den;
+      const c = (d0[0] * (s2[0] - s1[0]) + d1[0] * (s0[0] - s2[0]) + d2[0] * (s1[0] - s0[0])) / den;
+      const d = (d0[1] * (s2[0] - s1[0]) + d1[1] * (s0[0] - s2[0]) + d2[1] * (s1[0] - s0[0])) / den;
+      const e = (d0[0] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[0] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[0] * (s0[0] * s1[1] - s1[0] * s0[1])) / den;
+      const ff = (d0[1] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[1] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[1] * (s0[0] * s1[1] - s1[0] * s0[1])) / den;
+      g.save(); g.beginPath(); g.moveTo(D0[0], D0[1]); g.lineTo(D1[0], D1[1]); g.lineTo(D2[0], D2[1]); g.closePath(); g.clip();
+      g.setTransform(a, b, c, d, e, ff); g.drawImage(src, 0, 0); g.restore();
+    };
+    const ox = -x0 + 1, oy = -y0 + 1;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * (N + 1) + i, p00 = G[k], p10 = G[k + 1], p01 = G[k + N + 1], p11 = G[k + N + 2];
+      const d00 = [p00[0] + ox, p00[1] + oy], d10 = [p10[0] + ox, p10[1] + oy], d01 = [p01[0] + ox, p01[1] + oy], d11 = [p11[0] + ox, p11[1] + oy];
+      const s00 = [i / N * w, j / N * h], s10 = [(i + 1) / N * w, j / N * h], s01 = [i / N * w, (j + 1) / N * h], s11 = [(i + 1) / N * w, (j + 1) / N * h];
+      tri(s00, s10, s11, d00, d10, d11); tri(s00, s11, s01, d00, d11, d01);
+    }
+    // light and shade: the side turned away from the light gets a little darker
+    const shade = (x0a, y0a, x1a, y1a, amt) => {
+      if (Math.abs(amt) < 0.01) return;
+      const gr = g.createLinearGradient(x0a, y0a, x1a, y1a);
+      gr.addColorStop(0, 'rgba(255,255,255,' + Math.max(0, -amt).toFixed(3) + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,' + Math.max(0, amt).toFixed(3) + ')');
+      g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, out.width, out.height); g.restore();
+    };
+    shade(0, 0, out.width, 0, Math.sin(ry) * 0.35);
+    shade(0, out.height, 0, 0, Math.sin(rx) * 0.25);
+    return out;
+  };
+
   /* ---------- depth of field ---------- */
   // a copy with the edges stretched outwards, so blurring doesn't pull dark borders in
   function padded(src, W, H, p) {
@@ -4913,8 +4966,9 @@ WB.AI_DEMO_PLAN = function (a) {
         }
       } else px.drawImage(sub, 0, 0, sub.width, ph);
     }
-    const pw = P.width, top2 = bottom - ph, pcy = bottom - ph / 2;
-    const place = (c) => { c.translate(cx, pcy); c.rotate(rot); if (s.flip) c.scale(-1, 1); c.drawImage(P, -pw / 2, -ph / 2); };
+    if (Math.abs(s.rx || 0) > 0.3 || Math.abs(s.ry || 0) > 0.3) P = WB.studioWarp3D(P, (s.rx || 0) * Math.PI / 180, (s.ry || 0) * Math.PI / 180, s.lens || 1.4);
+    const pw = P.width, ph2 = P.height, pcy = bottom - ph2 / 2;
+    const place = (c) => { c.translate(cx, pcy); c.rotate(rot); if (s.flip) c.scale(-1, 1); c.drawImage(P, -pw / 2, -ph2 / 2); };
     // shadows: strength, softness and the side the light comes from
     const shS = s.shStr == null ? 1 : s.shStr, shB = s.shSoft || 1, shD = s.shDir || 0;
     if (s.shadow && shS > 0.01) {
@@ -6519,7 +6573,9 @@ WB.AI_DEMO_PLAN = function (a) {
           '<div class="pst-pane" data-pane="light">' + range('bright', 'Exposure', 0.6, 1.6, 0.01) + range('contrast', 'Contrast', 0.7, 1.5, 0.01) + rangeG('hl', 'Highlights', -1, 1, 0.02) + rangeG('shd', 'Shadows', -1, 1, 0.02) + '</div>' +
           '<div class="pst-pane" data-pane="colour">' + range('warm', 'Warmth', -1, 1, 0.02) + rangeG('tint', 'Tint', -1, 1, 0.02) + range('sat', 'Saturation', 0.5, 1.8, 0.01) + '</div>' +
           '<div class="pst-pane" data-pane="detail">' + rangeG('clarity', 'Clarity', 0, 1, 0.01) + rangeG('sharpen', 'Sharpen', 0, 1, 0.01) + rangeG('fade', 'Fade', 0, 1, 0.01) + rangeG('grain', 'Grain', 0, 1, 0.01) + '</div>' +
-          '<div class="pst-pane" data-pane="pos"><div class="pst-g2">Your dish</div>' + range('size', 'Size', 0.2, 1.4, 0.01) + range('rot', 'Rotate', -45, 45, 0.5) + range('tilt', 'Table angle', 0.5, 1.4, 0.01) + '<div class="pst-scale"><span>flatter</span><span>taller</span></div>' + range('persp', 'Perspective', -0.4, 0.6, 0.01) + '<div class="pst-scale"><span>far side bigger</span><span>far side smaller</span></div>' +
+          '<div class="pst-pane" data-pane="pos"><div class="pst-g2">3D angle</div>' + range('rx', 'Tilt back', -50, 50, 0.5) + '<div class="pst-scale"><span>top towards you</span><span>top away</span></div>' + range('ry', 'Turn', -50, 50, 0.5) + '<div class="pst-scale"><span>left side away</span><span>right side away</span></div>' + range('lens', 'Lens', 0.7, 4, 0.02) + '<div class="pst-scale"><span>close-up, strong depth</span><span>far, flat</span></div>' +
+            '<div class="pst-row"><button class="btn sm" id="pst-3d">🧊 Drag in 3D</button></div>' +
+            '<div class="pst-g2">Your dish</div>' + range('size', 'Size', 0.2, 1.4, 0.01) + range('rot', 'Rotate', -45, 45, 0.5) + range('tilt', 'Table angle', 0.5, 1.4, 0.01) + '<div class="pst-scale"><span>flatter</span><span>taller</span></div>' + range('persp', 'Perspective', -0.4, 0.6, 0.01) + '<div class="pst-scale"><span>far side bigger</span><span>far side smaller</span></div>' +
             '<div class="pst-row"><button class="btn sm" id="pst-flip">⇋ Flip</button><button class="btn sm ghost" id="pst-reset">↺ Reset position</button></div>' +
             '<div class="pst-g2">Table</div>' + range('bgZoom', 'Zoom', 1, 2.2, 0.01) + range('bgX', 'Left / right', -1, 1, 0.01) + range('bgY', 'Up / down', -1, 1, 0.01) +
             '<div class="pst-g2">Shadow</div><div class="pst-row"><label class="i-chk">Shadow<input type="checkbox" id="pst-shadow" checked></label></div>' + range('shStr', 'Strength', 0, 2, 0.02) + range('shSoft', 'Softness', 0.3, 3, 0.02) + range('shDir', 'Light from', -1, 1, 0.02) + '<div class="pst-scale"><span>left</span><span>right</span></div>' +
@@ -6551,7 +6607,7 @@ WB.AI_DEMO_PLAN = function (a) {
       $('[data-x]', m).onclick = () => { closed = true; m.close(); };
       const cv = $('#pst-cv', m);
       const st = { mode: 'original', keep: 'whole', aspect: 'orig', size: 0.62, x: 0.5, y: 0.86, shadow: true, match: true, bright: 1, contrast: 1, sat: 1, warm: 0, blur: 1.6, dark: 0.35, brush: null, bsize: 4, tol: 0.45, tab: 'look', cursor: null,
-        focus: null, range: 0.25, bokeh: 0, bgblur: 0, rot: 0, tilt: 1, persp: 0, flip: false, bgZoom: 1, bgX: 0, bgY: 0, shStr: 1, shSoft: 1, shDir: 0,
+        focus: null, range: 0.25, bokeh: 0, bgblur: 0, rot: 0, tilt: 1, persp: 0, flip: false, rx: 0, ry: 0, lens: 1.4, d3: false, bgZoom: 1, bgX: 0, bgY: 0, shStr: 1, shSoft: 1, shDir: 0,
         grade: { look: 'none', k: 1, hl: 0, shd: 0, tint: 0, clarity: 0, sharpen: 0, fade: 0, vig: 0, grain: 0, bars: false } };
       try { st.orig = await WB.studioImage(src); } catch (e) { $('.pst-view', m).innerHTML = '<div class="bgx-wait"><b>Sorry</b><span>' + esc(e.message) + '</span></div>'; return; }
       const origStats = WB.studioStats(st.orig);
@@ -6602,6 +6658,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (st.tab === 'layout' && (st.mode === 'original' || st.mode === 'none')) st.tab = 'look';
         if (st.tab === 'pos' && (st.mode === 'original' || st.mode === 'none' || st.mode === 'blur')) st.tab = 'look';
         $('#pst-flip', m).classList.toggle('pri', !!st.flip);
+        $('#pst-3d', m).classList.toggle('pri', !!st.d3);
         $$('.pst-pane', m).forEach((p) => { p.style.display = p.dataset.pane === st.tab ? '' : 'none'; });
         $$('[data-sel]', m).forEach((n) => { n.style.display = (n.dataset.sel === 'brush' && /^(add|erase|refine)$/.test(st.brush || '')) || (n.dataset.sel === 'wand' && /^wand/.test(st.brush || '')) ? '' : 'none'; });
         $('#pst-done', m).hidden = !st.brush;
@@ -6616,7 +6673,7 @@ WB.AI_DEMO_PLAN = function (a) {
         $('#pst-bgs', m).hidden = st.keep === 'whole'; $('#pst-whole', m).hidden = st.keep !== 'whole'; $('#pst-brush', m).hidden = st.keep === 'whole';
         const hint = $('#pst-hint', m);
         hint.hidden = !(st.brush || bd || st.mode === 'blur');
-        hint.textContent = st.brush ? ({ refine: 'Brush along the edge of your dish: it sorts dish from background for you', add: 'Paint over anything that should stay', erase: 'Paint over anything that should go', 'wand-add': 'Tap an area to keep it (e.g. the plate rim)', 'wand-erase': 'Tap an area to remove it', show: 'Bright = kept · dark = replaced' }[st.brush]) : st.mode === 'blur' ? 'Tap the picture where it should be sharpest' : 'Drag to move it · scroll to resize';
+        hint.textContent = st.brush ? ({ refine: 'Brush along the edge of your dish: it sorts dish from background for you', add: 'Paint over anything that should stay', erase: 'Paint over anything that should go', 'wand-add': 'Tap an area to keep it (e.g. the plate rim)', 'wand-erase': 'Tap an area to remove it', show: 'Bright = kept · dark = replaced' }[st.brush]) : st.mode === 'blur' ? 'Tap the picture where it should be sharpest' : st.d3 ? 'Drag to turn it in 3D' : 'Drag to move it · scroll to resize';
       };
       sync(); draw();
       // ---- the AI cut-out (once per photo) ----
@@ -6756,15 +6813,16 @@ WB.AI_DEMO_PLAN = function (a) {
         }
         if (st.mode === 'blur') { const r = cv.getBoundingClientRect(); st.focus = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); return draw(); }
         if (st.mode === 'original' || st.mode === 'none') return;
-        const r = cv.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, sx: st.x, sy: st.y, w: r.width, h: r.height }; cv.setPointerCapture(e.pointerId);
+        const r = cv.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, sx: st.x, sy: st.y, rx: st.rx, ry: st.ry, w: r.width, h: r.height, d3: st.d3 }; cv.setPointerCapture(e.pointerId);
       });
       cv.addEventListener('pointermove', (e) => {
         if (/^(add|erase|refine)$/.test(st.brush || '')) { const r = cv.getBoundingClientRect(); st.cursor = [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; if (!drag) draw(); }
         if (!drag) return;
         if (drag.paint) { drag.last = paint(e, drag.last); return; }
+        if (drag.d3) { st.ry = Math.max(-50, Math.min(50, drag.ry + (e.clientX - drag.x) / drag.w * 110)); st.rx = Math.max(-50, Math.min(50, drag.rx - (e.clientY - drag.y) / drag.h * 110)); draw(); return; }
         st.x = Math.max(0.02, Math.min(0.98, drag.sx + (e.clientX - drag.x) / drag.w)); st.y = Math.max(0.1, Math.min(1.3, drag.sy + (e.clientY - drag.y) / drag.h)); draw();
       });
-      cv.addEventListener('pointerup', () => { drag = null; });
+      cv.addEventListener('pointerup', () => { if (drag && drag.d3) sync(); drag = null; });
       cv.addEventListener('pointerleave', () => { if (st.cursor) { st.cursor = null; draw(); } });
       cv.addEventListener('wheel', (e) => { if (st.mode === 'original' || st.mode === 'blur' || st.mode === 'none' || st.brush) return; e.preventDefault(); st.size = Math.max(0.2, Math.min(1.2, st.size * (e.deltaY < 0 ? 1.04 : 0.96))); sync(); draw(); }, { passive: false });
       $$('[data-k]', m).forEach((r) => r.oninput = () => { st[r.dataset.k] = +r.value; draw(); });
@@ -6774,7 +6832,8 @@ WB.AI_DEMO_PLAN = function (a) {
       $$('.pst-look', m).forEach((b) => b.onclick = () => { st.grade.look = b.dataset.look; if (st.grade.look !== 'none' && !st.grade.k) st.grade.k = 1; sync(); draw(); });
       $('#pst-shadow', m).onchange = (e) => { st.shadow = e.target.checked; draw(); };
       $('#pst-flip', m).onclick = () => { st.flip = !st.flip; sync(); draw(); };
-      $('#pst-reset', m).onclick = () => { Object.assign(st, { rot: 0, tilt: 1, persp: 0, flip: false, bgZoom: 1, bgX: 0, bgY: 0, shStr: 1, shSoft: 1, shDir: 0 }); placeDefault(); sync(); draw(); };
+      $('#pst-3d', m).onclick = () => { st.d3 = !st.d3; sync(); draw(); };
+      $('#pst-reset', m).onclick = () => { Object.assign(st, { rot: 0, rx: 0, ry: 0, lens: 1.4, tilt: 1, persp: 0, flip: false, bgZoom: 1, bgX: 0, bgY: 0, shStr: 1, shSoft: 1, shDir: 0 }); placeDefault(); sync(); draw(); };
       $('#pst-match', m).onchange = (e) => { st.match = e.target.checked; draw(); };
       $$('[data-asp]', m).forEach((b) => b.onclick = () => { st.aspect = b.dataset.asp === 'orig' ? 'orig' : b.dataset.asp.split(':').map(Number); sync(); draw(); });
       $('#pst-auto', m).onclick = () => { Object.assign(st, WB.studioAuto(st.mode === 'original' || st.mode === 'blur' || st.mode === 'none' ? origStats : st.cutStats)); Object.assign(st.grade, { shd: 0.25, hl: -0.25, clarity: 0.25, sharpen: 0.2 }); sync(); draw(); };
