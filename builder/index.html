@@ -4351,7 +4351,7 @@ WB.AI_DEMO_PLAN = function (a) {
         const i = y * w + x;
         if (inner[i]) { if (started) { miss = 0; last = [x, y]; } continue; }
         if (dist[i] < T) { started = true; miss = 0; last = [fx + dx * t, fy + dy * t]; }
-        else if (started) { if (++miss >= 5) break; }
+        else if (started) { if (++miss >= 3) break; }
       }
       if (out) { outs++; rays.push(started ? { p: [Math.max(0, Math.min(w, fx + dx * R)), 0], an, frame: true } : null); if (started) { const tt = Math.min(dx > 0 ? (w - fx) / dx : dx < 0 ? -fx / dx : 1e9, dy > 0 ? (h - fy) / dy : dy < 0 ? -fy / dy : 1e9); rays[rays.length - 1].p = [fx + dx * tt, fy + dy * tt]; } continue; }
       rays.push(started && last ? { p: last, an } : null);
@@ -4427,6 +4427,119 @@ WB.AI_DEMO_PLAN = function (a) {
     if (foodIn < fn / 3 * 0.85) return shapeHull();
     return g;
   }
+  // is the oval a real rim? Just inside and just outside it should look clearly different along most of it
+  function rimContrast(o, lum, w, h, inner) {
+    let n = 0, ok = 0, onFood = 0;
+    const c = Math.cos(o.th), sn = Math.sin(o.th), d = Math.max(2, Math.min(w, h) * 0.015);
+    for (let k = 0; k < 180; k++) {
+      const t = k / 180 * Math.PI * 2, ex = o.a * Math.cos(t), ey = o.b * Math.sin(t);
+      const x = o.cx + ex * c - ey * sn, y = o.cy + ex * sn + ey * c;
+      // outward normal
+      let nx = (ex / (o.a * o.a)) * c - (ey / (o.b * o.b)) * sn, ny = (ex / (o.a * o.a)) * sn + (ey / (o.b * o.b)) * c; const L = Math.hypot(nx, ny) || 1; nx /= L; ny /= L;
+      const xi = Math.round(x - nx * d), yi = Math.round(y - ny * d), xo = Math.round(x + nx * d), yo = Math.round(y + ny * d);
+      if (xi < 0 || yi < 0 || xo < 0 || yo < 0 || xi >= w || xo >= w || yi >= h || yo >= h) continue;
+      n++;
+      // a plate's rim has plate inside it, not food: an oval hugging the food isn't the plate
+      if (inner[yi * w + xi] || inner[Math.round(y) * w + Math.round(x)]) { onFood++; continue; }
+      if (Math.abs(lum[yi * w + xi] - lum[yo * w + xo]) > 22) ok++;
+    }
+    return n >= 50 && onFood / n <= 0.22 && ok / n >= 0.55;
+  }
+  function ovalPoly(o, s) {
+    const poly = [];
+    for (let k = 0; k < 120; k++) { const t = k / 120 * Math.PI * 2; poly.push([(o.cx + o.a * Math.cos(t) * Math.cos(o.th) - o.b * Math.sin(t) * Math.sin(o.th)) / s, (o.cy + o.a * Math.cos(t) * Math.sin(o.th) + o.b * Math.sin(t) * Math.cos(o.th)) / s]); }
+    return poly;
+  }
+  /* Edge finder: plates almost always have a clear outline against the table (white plate on dark wood,
+   * dark plate on marble). Rays from the food outwards note the strongest outlines they cross; a robust
+   * oval fit keeps the oval that the most rays agree on and that goes round the food. */
+  function fitPlateEdges(lum, inner, ai, w, h) {
+    let fx = 0, fy = 0, fn = 0;
+    for (let i = 0; i < w * h; i++) if (ai[i]) { fx += i % w; fy += (i / w) | 0; fn++; }
+    if (fn < 20) return null;
+    fx /= fn; fy /= fn;
+    const G = new Float32Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = lum[i - w + 1] + 2 * lum[i + 1] + lum[i + w + 1] - lum[i - w - 1] - 2 * lum[i - 1] - lum[i + w - 1];
+      const gy = lum[i + w - 1] + 2 * lum[i + w] + lum[i + w + 1] - lum[i - w - 1] - 2 * lum[i - w] - lum[i - w + 1];
+      G[i] = Math.hypot(gx, gy);
+    }
+    const RAYS = 160, R = Math.hypot(w, h), cand = [];
+    for (let k = 0; k < RAYS; k++) {
+      const an = k / RAYS * Math.PI * 2, dx = Math.cos(an), dy = Math.sin(an), prof = [];
+      let past = false;
+      for (let t = 1; t < R; t += 0.5) {
+        const x = Math.round(fx + dx * t), y = Math.round(fy + dy * t);
+        if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) break;
+        const i = y * w + x;
+        if (inner[i]) { past = false; continue; }
+        past = true; prof.push([t, G[i]]);
+      }
+      // local peaks, strongest three
+      const pk = [];
+      for (let j = 2; j < prof.length - 2; j++) { const g = prof[j][1]; if (g > 90 && g >= prof[j - 1][1] && g >= prof[j + 1][1] && g >= prof[j - 2][1] && g >= prof[j + 2][1]) pk.push(prof[j]); }
+      pk.sort((p, q) => q[1] - p[1]);
+      pk.slice(0, 4).forEach((p) => cand.push({ r: k, p: [fx + dx * p[0], fy + dy * p[0]], g: p[1] }));
+    }
+    const rayN = new Set(cand.map((c) => c.r)).size;
+    if (rayN < 16) return null;
+    const solve = (P) => {
+      const M = [], v = [];
+      for (let r = 0; r < 5; r++) { M.push([0, 0, 0, 0, 0]); v.push(0); }
+      for (const p of P) { const x = p[0] - fx, y = p[1] - fy, row = [x * x, x * y, y * y, x, y]; for (let r = 0; r < 5; r++) { v[r] += row[r]; for (let c = 0; c < 5; c++) M[r][c] += row[r] * row[c]; } }
+      for (let c = 0; c < 5; c++) {
+        let pv = c; for (let r = c + 1; r < 5; r++) if (Math.abs(M[r][c]) > Math.abs(M[pv][c])) pv = r;
+        if (Math.abs(M[pv][c]) < 1e-12) return null;
+        [M[c], M[pv]] = [M[pv], M[c]]; [v[c], v[pv]] = [v[pv], v[c]];
+        for (let r = 0; r < 5; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k < 5; k++) M[r][k] -= f * M[c][k]; v[r] -= f * v[c]; }
+      }
+      return v.map((x, i) => x / M[i][i]);
+    };
+    const geom = (q) => {
+      if (!q) return null;
+      const [A, B, C, D, E] = q, den = B * B - 4 * A * C;
+      if (den >= 0) return null;
+      const x0 = (2 * C * D - B * E) / den, y0 = (2 * A * E - B * D) / den;
+      const k = -(A * x0 * x0 + B * x0 * y0 + C * y0 * y0 + D * x0 + E * y0 - 1);
+      if (k <= 0) return null;
+      const th = 0.5 * Math.atan2(B, A - C), c = Math.cos(th), s2 = Math.sin(th);
+      const a1 = A * c * c + B * c * s2 + C * s2 * s2, b1 = A * s2 * s2 - B * c * s2 + C * c * c;
+      if (a1 <= 0 || b1 <= 0) return null;
+      return { cx: x0 + fx, cy: y0 + fy, a: Math.sqrt(k / a1), b: Math.sqrt(k / b1), th };
+    };
+    const sd = (q, p) => { const [A, B, C, D, E] = q, x = p[0] - fx, y = p[1] - fy, f = A * x * x + B * x * y + C * y * y + D * x + E * y - 1; return Math.abs(f) / (Math.hypot(2 * A * x + B * y + D, B * x + 2 * C * y + E) || 1e-9); };
+    const tol = Math.max(1.5, Math.min(w, h) * 0.01);
+    const inside = (g, x, y) => { const c = Math.cos(g.th), s2 = Math.sin(g.th), u = ((x - g.cx) * c + (y - g.cy) * s2) / g.a, v = (-(x - g.cx) * s2 + (y - g.cy) * c) / g.b; return u * u + v * v <= 1; };
+    // food pixels (sampled) for the "goes round the food" check
+    const food = []; for (let i = 0; i < w * h; i += 5) if (ai[i]) food.push([i % w, (i / w) | 0]);
+    const score = (q) => {
+      // one vote per ray (its closest candidate), weighted by how strong the outline is
+      const best = new Map();
+      for (const c of cand) { const d = sd(q, c.p); if (d < tol) { const o = best.get(c.r); if (!o || d < o.d) best.set(c.r, { d, c }); } }
+      let sc = 0; best.forEach((b) => { sc += Math.min(1, b.c.g / 300) + 0.5; });
+      return { sc, pts: [...best.values()].map((b) => b.c.p), n: best.size };
+    };
+    let seed = 777; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    let bestQ = null, bestS = { sc: 0, n: 0, pts: [] };
+    for (let it = 0; it < 900; it++) {
+      const pick = [], used = new Set();
+      while (pick.length < 5) { const c = cand[Math.floor(rnd() * cand.length)]; if (!used.has(c.r)) { used.add(c.r); pick.push(c.p); } }
+      const q = solve(pick), g = geom(q);
+      if (!g || g.a > R * 0.8 || g.b > R * 0.8 || Math.min(g.a, g.b) < Math.min(w, h) * 0.08) continue;
+      if (!inside(g, fx, fy)) continue;
+      const S = score(q);
+      if (S.sc <= bestS.sc) continue;
+      let fin = 0; for (const p of food) if (inside(g, p[0], p[1])) fin++;
+      if (fin < food.length * 0.9) continue;
+      bestQ = q; bestS = S;
+    }
+    if (!bestQ || bestS.n < Math.max(14, rayN * 0.3)) return null;
+    const q2 = solve(bestS.pts), g2 = geom(q2);
+    if (!g2 || !inside(g2, fx, fy)) return geom(bestQ);
+    let fin = 0; for (const p of food) if (inside(g2, p[0], p[1])) fin++;
+    return fin >= food.length * 0.9 ? g2 : geom(bestQ);
+  }
   /* Find the plate (or board / bowl) the food sits on.
    * Looks at the colour just below the food, grows over similar colour without crossing strong edges,
    * then takes the outline's natural round shape. Returns a polygon in full-size pixels, or null. */
@@ -4443,6 +4556,14 @@ WB.AI_DEMO_PLAN = function (a) {
     cy /= cnt;
     const r = Math.max(3, Math.round(Math.min(w, h) * 0.04));
     const outer = dilate(ai, w, h, r), inner = dilate(ai, w, h, 2);
+    // 1) the plate's outline (works whatever colour the plate is); then 2) where the plate's colour ends
+    const lc = document.createElement('canvas'); lc.width = w; lc.height = h;
+    const lx = lc.getContext('2d', { willReadFrequently: true }); lx.filter = 'blur(0.8px)'; lx.drawImage(orig, 0, 0, w, h);
+    const lp = lx.getImageData(0, 0, w, h).data, lum = new Float32Array(N);
+    for (let i = 0; i < N; i++) lum[i] = 0.3 * lp[i * 4] + 0.59 * lp[i * 4 + 1] + 0.11 * lp[i * 4 + 2];
+    let eo = fitPlateEdges(lum, inner, ai, w, h);
+    if (eo && !rimContrast(eo, lum, w, h, inner)) eo = null;
+    if (eo) return ovalPoly(eo, s);
     const ring = [];
     for (let i = 0; i < N; i++) if (outer[i] && !inner[i] && Math.floor(i / w) > cy) ring.push(i);
     if (ring.length < 20) return null;
@@ -4475,11 +4596,7 @@ WB.AI_DEMO_PLAN = function (a) {
     // similar-coloured table (e.g. light reflecting on a steel bench). Falls back to the outline below.
     const oval = fitPlateOval(dist, T, inner, ai, w, h);
     if (oval && oval.hull) return oval.hull.map((p) => [p[0] / s, p[1] / s]);
-    if (oval) {
-      const poly = [];
-      for (let k = 0; k < 96; k++) { const t = k / 96 * Math.PI * 2; poly.push([(oval.cx + oval.a * Math.cos(t) * Math.cos(oval.th) - oval.b * Math.sin(t) * Math.sin(oval.th)) / s, (oval.cy + oval.a * Math.cos(t) * Math.sin(oval.th) + oval.b * Math.sin(t) * Math.cos(oval.th)) / s]); }
-      return poly;
-    }
+    if (oval) return ovalPoly(oval, s);
     const pts = [];
     for (let i = 0; i < N; i++) if (lab[i] === best) {
       const xx = i % w, yy = (i / w) | 0;
