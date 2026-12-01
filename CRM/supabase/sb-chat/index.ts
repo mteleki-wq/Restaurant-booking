@@ -70,7 +70,7 @@ WHO: Webescapade, Sydney. Marc can build the website for them, or walk them thro
 
 const LINKS = `LINKS you may share (use these exact URLs as markdown links, never invent others):
 - Start building (sign up): https://webescapade.com/builder/
-- On this page: how-to lessons #learn · videos #tour · features #features · Showcase animations #showcase · Platinum #platinum · Business hub (insights, customers, Email Studio) #hub · Shop #shop · plans #plans · FAQ #faq
+- On this page: how-to lessons #learn · videos #tour · features #features · Showcase animations #showcase · templates #templates · Platinum #platinum · Business hub (insights, customers, Email Studio) #hub · Shop #shop · plans #plans · FAQ #faq
 - Book a free Zoom demo with Marc: https://webescapade.com/Restaurant/demo.html
 - Restaurant Deluxe: https://webescapade.com/Restaurant/ · Service Deluxe: https://webescapade.com/service/ · Trade Deluxe: https://webescapade.com/trades/
 - YouTube: https://www.youtube.com/@webescapadesydney
