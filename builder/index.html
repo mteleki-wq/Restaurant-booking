@@ -391,6 +391,26 @@ a{color:var(--ui-a2)}
 .pst-note{font-size:12px;color:var(--ui-mut,#9a9ab0);margin:4px 0 8px;line-height:1.45}
 .pst-note:empty{display:none}
 
+.pst-tabs{display:flex;gap:4px;margin:0 0 10px;border-bottom:1px solid rgba(255,255,255,.08)}
+.pst-tab{background:none;border:0;color:var(--ui-mut,#9a9ab0);padding:7px 10px;font-size:12.5px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent}
+.pst-tab.on{color:inherit;border-bottom-color:var(--ui-acc,#8b5cf6)}
+.pst-pane{display:grid;gap:8px}
+.pst-looks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}
+.pst-look{background:var(--ui-p2,#1c1c24);border:2px solid transparent;border-radius:9px;padding:0;overflow:hidden;color:inherit;cursor:pointer}
+.pst-look canvas{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#111}
+.pst-look span{display:block;font-size:10.5px;padding:3px 4px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pst-look.on{border-color:var(--ui-acc,#8b5cf6)}
+.pst-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;width:100%}
+.pst-tool{background:var(--ui-p2,#1c1c24);border:2px solid transparent;border-radius:9px;color:inherit;padding:6px 4px;font-size:11.5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pst-tool i{font-style:normal;font-size:16px}
+.pst-tool.on{border-color:var(--ui-acc,#8b5cf6)}
+.pst-tool:disabled{opacity:.4;cursor:default}
+.pst-brush{display:block}
+.pst-brush .pst-r{grid-template-columns:90px 1fr;margin:4px 0}
+.pst-scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ui-mut,#9a9ab0);margin:-4px 0 4px 98px}
+#pst-done{margin-top:6px;width:100%}
+#pst-done[hidden]{display:none}
+
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
 .hub{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -4381,12 +4401,48 @@ WB.AI_DEMO_PLAN = function (a) {
     }
     if (sel.add) x.drawImage(sel.add, 0, 0);
     if (sel.erase) { x.globalCompositeOperation = 'destination-out'; x.drawImage(sel.erase, 0, 0); x.globalCompositeOperation = 'source-over'; }
-    // soft edge
+    // edge: shrink (−) or grow (+) the selection, then soften it
+    const unit = Math.max(W, H) / 900;
+    if (sel.edge) {
+      const e = Math.abs(sel.edge) * unit * 8;
+      const g = document.createElement('canvas'); g.width = W; g.height = H;
+      const gx = g.getContext('2d', { willReadFrequently: true }); gx.filter = 'blur(' + e.toFixed(1) + 'px)'; gx.drawImage(m, 0, 0);
+      const d = gx.getImageData(0, 0, W, H), p = d.data, cut = sel.edge > 0 ? 18 : 236;
+      for (let i = 3; i < p.length; i += 4) p[i] = p[i] > cut ? 255 : 0;
+      x.clearRect(0, 0, W, H); x.putImageData(d, 0, 0);
+    }
     const f = document.createElement('canvas'); f.width = W; f.height = H;
-    const fx = f.getContext('2d'); fx.filter = 'blur(' + Math.max(1, Math.round(Math.max(W, H) / 900)) + 'px)'; fx.drawImage(m, 0, 0);
+    const fx = f.getContext('2d'); fx.filter = 'blur(' + Math.max(0.6, unit * (1 + (sel.feather || 0) * 10)).toFixed(1) + 'px)'; fx.drawImage(m, 0, 0);
     sel.soft = f;
     return f;
   };
+  /* Tap to select: everything connected to the tapped spot with a similar colour. Returns a full-size canvas. */
+  WB.studioWand = function (sel, fx, fy, tol) {
+    const W = sel.full.width, H = sel.full.height, s = 480 / Math.max(W, H), w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(sel.orig, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h), p = d.data, N = w * h;
+    const sx = Math.max(0, Math.min(w - 1, Math.round(fx * s))), sy = Math.max(0, Math.min(h - 1, Math.round(fy * s)));
+    // seed colour: average of a small patch
+    let r0 = 0, g0 = 0, b0 = 0, n0 = 0;
+    for (let yy = sy - 2; yy <= sy + 2; yy++) for (let xx = sx - 2; xx <= sx + 2; xx++) if (xx >= 0 && yy >= 0 && xx < w && yy < h) { const k = (yy * w + xx) * 4; r0 += p[k]; g0 += p[k + 1]; b0 += p[k + 2]; n0++; }
+    r0 /= n0; g0 /= n0; b0 /= n0;
+    const T = 20 + (tol == null ? 0.5 : tol) * 120;
+    const dist = (i) => Math.abs(p[i * 4] - r0) + Math.abs(p[i * 4 + 1] - g0) + Math.abs(p[i * 4 + 2] - b0);
+    const reg = new Uint8Array(N), q = [sy * w + sx]; reg[q[0]] = 1;
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi], xx = i % w, yy = (i / w) | 0, di = dist(i);
+      for (const j of [xx > 0 ? i - 1 : -1, xx < w - 1 ? i + 1 : -1, yy > 0 ? i - w : -1, yy < h - 1 ? i + w : -1]) {
+        if (j >= 0 && !reg[j]) { const dj = dist(j); if (dj < T && Math.abs(dj - di) < 30) { reg[j] = 1; q.push(j); } }
+      }
+    }
+    for (let i = 0; i < N; i++) { p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = 255; p[i * 4 + 3] = reg[i] ? 255 : 0; }
+    x.putImageData(d, 0, 0);
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    const ox = out.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.filter = 'blur(' + (1 / s * 0.6).toFixed(1) + 'px)'; ox.drawImage(c, 0, 0, W, H);
+    return { canvas: out, share: q.length / N };
+  };
+
   /* The kept part of the photo: full-size (same place as the original) and trimmed. */
   WB.studioSubject = function (sel) {
     const W = sel.full.width, H = sel.full.height, mask = WB.studioMask(sel);
@@ -4425,6 +4481,10 @@ WB.AI_DEMO_PLAN = function (a) {
    *       bright, contrast, sat, warm: -1..1 }
    */
   WB.studioRender = function (canvas, s, longSide) {
+    renderBase(canvas, s, longSide);
+    if (s.grade) WB.studioGrade(canvas, s.grade);
+  };
+  function renderBase(canvas, s, longSide) {
     longSide = longSide || 1600;
     const ctx = canvas.getContext('2d');
     if (s.mode === 'original') {
@@ -4489,6 +4549,65 @@ WB.AI_DEMO_PLAN = function (a) {
     ctx.drawImage(sub, left, top);
     // a whisper of the background's light over the whole picture ties it together
     vignette(ctx, W, H, flat ? 0.22 : 0.16);
+  }
+
+  /* ---------- looks & finishing ---------- */
+  WB.LOOKS = [
+    { id: 'none', name: 'Natural' },
+    { id: 'cinema', name: 'Cinematic', p: { con: 0.18, sat: -0.06, sh: [-0.05, 0.03, 0.08], hi: [0.08, 0.03, -0.06], fade: 0.03, vig: 0.25 } },
+    { id: 'film', name: 'Warm film', p: { con: 0.08, sat: -0.1, sh: [0.04, 0.015, -0.03], hi: [0.06, 0.03, -0.03], fade: 0.1, grain: 0.3, vig: 0.15 } },
+    { id: 'moody', name: 'Moody', p: { exp: -0.18, con: 0.25, sat: -0.22, sh: [-0.02, 0.0, 0.03], hi: [0.03, 0.015, -0.01], vig: 0.45 } },
+    { id: 'airy', name: 'Bright & airy', p: { exp: 0.16, con: -0.12, sat: -0.06, sh: [0.03, 0.03, 0.04], shd: 0.35, fade: 0.05 } },
+    { id: 'golden', name: 'Golden hour', p: { exp: 0.04, con: 0.06, sat: 0.1, sh: [0.05, 0.015, -0.04], hi: [0.1, 0.05, -0.07], vig: 0.2 } },
+    { id: 'fresh', name: 'Fresh', p: { con: 0.12, sat: 0.2, clarity: 0.35, sharpen: 0.25, hl: -0.2 } },
+    { id: 'vintage', name: 'Vintage', p: { con: -0.06, sat: -0.28, sh: [0.05, 0.03, -0.03], hi: [0.06, 0.045, 0.0], fade: 0.16, grain: 0.45, vig: 0.3 } },
+    { id: 'bw', name: 'Black & white', p: { bw: 1, con: 0.22, grain: 0.2, vig: 0.25 } }
+  ];
+  WB.studioGradeActive = (g) => !!g && ((g.look && g.look !== 'none') || g.hl || g.shd || g.tint || g.clarity || g.sharpen || g.fade || g.vig || g.grain || g.bars);
+  WB.studioGrade = function (canvas, g) {
+    if (!WB.studioGradeActive(g)) return;
+    const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const L0 = (WB.LOOKS.find((l) => l.id === g.look) || {}).p || {}, k = g.look && g.look !== 'none' ? (g.k == null ? 1 : g.k) : 0;
+    const P = (n, d) => (L0[n] || 0) * k + (g[n] || 0) * (d || 1);
+    const exp = Math.pow(2, (L0.exp || 0) * k), con = (L0.con || 0) * k, sat = (L0.sat || 0) * k;
+    const sh = (L0.sh || [0, 0, 0]).map((v) => v * k), hi = (L0.hi || [0, 0, 0]).map((v) => v * k);
+    const hl = P('hl'), shd = P('shd'), clarity = P('clarity'), sharpen = P('sharpen'), fade = P('fade'), grain = P('grain'), vig = P('vig'), tint = g.tint || 0, bw = (L0.bw || 0) * k;
+    const src = ctx.getImageData(0, 0, W, H), p = src.data;
+    let bc = null, bs = null;
+    const blurred = (px) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.filter = 'blur(' + px + 'px)'; x.drawImage(canvas, 0, 0); return x.getImageData(0, 0, W, H).data; };
+    if (clarity) bc = blurred(Math.max(4, Math.max(W, H) / 60).toFixed(1));
+    if (sharpen) bs = blurred(Math.max(0.8, Math.max(W, H) / 1400).toFixed(1));
+    const cx = W / 2, cy = H / 2, R = Math.sqrt(cx * cx + cy * cy);
+    let seed = 12345; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let y = 0, i = 0; y < H; y++) {
+      for (let x = 0; x < W; x++, i += 4) {
+        let r = p[i] / 255, gg = p[i + 1] / 255, b = p[i + 2] / 255;
+        let L = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        if (bc) { const w = 4 * L * (1 - L) * clarity * 0.9; r += (r - bc[i] / 255) * w; gg += (gg - bc[i + 1] / 255) * w; b += (b - bc[i + 2] / 255) * w; }
+        if (bs) { const w = sharpen * 1.4; r += (r - bs[i] / 255) * w; gg += (gg - bs[i + 1] / 255) * w; b += (b - bs[i + 2] / 255) * w; }
+        r *= exp; gg *= exp; b *= exp;
+        L = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        // highlights (− brings back detail) and shadows (+ opens them up)
+        const lift = shd * 0.4 * Math.pow(Math.max(0, 1 - L), 3) + hl * 0.35 * Math.pow(Math.max(0, L), 3);
+        r += lift; gg += lift; b += lift;
+        // tint: − green, + magenta
+        r += tint * 0.03; gg -= tint * 0.05; b += tint * 0.03;
+        // contrast: gentle S-curve around the middle
+        if (con) { const f = 1 + con; r = 0.5 + (r - 0.5) * f; gg = 0.5 + (gg - 0.5) * f; b = 0.5 + (b - 0.5) * f; }
+        L = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        // colour toning: shadows one way, highlights the other
+        const ws = Math.pow(Math.max(0, 1 - L), 1.5), wh = Math.pow(Math.max(0, Math.min(1, L)), 1.5);
+        r += sh[0] * ws + hi[0] * wh; gg += sh[1] * ws + hi[1] * wh; b += sh[2] * ws + hi[2] * wh;
+        if (sat) { r = L + (r - L) * (1 + sat); gg = L + (gg - L) * (1 + sat); b = L + (b - L) * (1 + sat); }
+        if (bw) { const m = 0.3 * r + 0.59 * gg + 0.11 * b; r = r + (m - r) * bw; gg = gg + (m - gg) * bw; b = b + (m - b) * bw; }
+        if (fade) { const f = fade * 0.18; r = f + r * (1 - f * 0.8); gg = f + gg * (1 - f * 0.8); b = f + b * (1 - f * 0.8); }
+        if (vig) { const dx = (x - cx) / R, dy = (y - cy) / R, d = Math.sqrt(dx * dx + dy * dy); const v = 1 - vig * Math.max(0, d - 0.35) * 1.3; r *= v; gg *= v; b *= v; }
+        if (grain) { const n = (rnd() - 0.5) * grain * 0.09; r += n; gg += n; b += n; }
+        p[i] = r * 255; p[i + 1] = gg * 255; p[i + 2] = b * 255;
+      }
+    }
+    ctx.putImageData(src, 0, 0);
+    if (g.bars) { const target = W / 2.39, bar = Math.max(0, (H - target) / 2); if (bar > 1) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar); } }
   };
 
   function warmth(ctx, W, H, w, op) {
@@ -6003,20 +6122,32 @@ WB.AI_DEMO_PLAN = function (a) {
       if (!src) return;
       const BDS = WB.BACKDROPS;
       const tile = (id2, name, img) => '<button class="pst-t" data-bd="' + id2 + '"><img src="' + esc(img) + '" alt="" loading="lazy"><span>' + esc(name) + '</span></button>';
+      const rangeG = (k, label, min, max, step) => '<label class="pst-r"><span>' + label + '</span><input type="range" data-g="' + k + '" min="' + min + '" max="' + max + '" step="' + step + '"></label>';
       const range = (k, label, min, max, step) => '<label class="pst-r" data-for="' + k + '"><span>' + label + '</span><input type="range" data-k="' + k + '" min="' + min + '" max="' + max + '" step="' + step + '"></label>';
       const group = (kind, title) => '<div class="pst-g">' + title + '</div><div class="pst-grid">' + BDS.filter((b) => b.kind === kind).map((b) => tile(b.id, b.name, WB.backdropUrl(b.id, true))).join('') + '</div>';
       const m = modal('<h2>✨ Enhance your photo</h2>' +
         '<div class="pst"><div class="pst-left"><div class="pst-view"><canvas id="pst-cv"></canvas><div class="pst-busy" id="pst-busy" hidden><div class="bgx-spin"></div><b id="pst-st">Finding your dish…</b><span id="pst-sub"></span><div class="bgx-bar"><i id="pst-bar"></i></div></div><div class="pst-hint" id="pst-hint" hidden></div></div>' +
-          '<div class="pst-h" style="margin-top:12px">3. Fine-tune <button class="btn sm" id="pst-auto">✨ Auto</button></div>' +
-          '<div class="pst-ctl">' + range('bright', 'Brightness', 0.6, 1.6, 0.01) + range('warm', 'Warmth', -1, 1, 0.02) + range('sat', 'Colour', 0.5, 1.8, 0.01) + range('contrast', 'Contrast', 0.7, 1.5, 0.01) +
-          range('blur', 'Background blur', 0, 4, 0.05) + range('dark', 'Darken around', 0, 1, 0.02) + range('size', 'Size', 0.2, 1.2, 0.01) +
+          '<div class="pst-h" style="margin-top:12px">3. Make it shine <button class="btn sm" id="pst-auto">✨ Auto fix</button></div>' +
+          '<div class="pst-tabs">' + [['look', 'Look'], ['light', 'Light'], ['colour', 'Colour'], ['detail', 'Detail'], ['layout', 'Layout']].map((x) => '<button class="pst-tab" data-tab="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+          '<div class="pst-pane" data-pane="look"><div class="pst-looks">' + WB.LOOKS.map((l) => '<button class="pst-look" data-look="' + l.id + '"><canvas></canvas><span>' + esc(l.name) + '</span></button>').join('') + '</div>' +
+            rangeG('k', 'Strength', 0, 1.5, 0.01) + rangeG('vig', 'Vignette', 0, 1, 0.01) + '<div class="pst-row"><label class="i-chk">Cinema bars<input type="checkbox" id="pst-bars"></label></div></div>' +
+          '<div class="pst-pane" data-pane="light">' + range('bright', 'Exposure', 0.6, 1.6, 0.01) + range('contrast', 'Contrast', 0.7, 1.5, 0.01) + rangeG('hl', 'Highlights', -1, 1, 0.02) + rangeG('shd', 'Shadows', -1, 1, 0.02) + '</div>' +
+          '<div class="pst-pane" data-pane="colour">' + range('warm', 'Warmth', -1, 1, 0.02) + rangeG('tint', 'Tint', -1, 1, 0.02) + range('sat', 'Saturation', 0.5, 1.8, 0.01) + '</div>' +
+          '<div class="pst-pane" data-pane="detail">' + rangeG('clarity', 'Clarity', 0, 1, 0.01) + rangeG('sharpen', 'Sharpen', 0, 1, 0.01) + rangeG('fade', 'Fade', 0, 1, 0.01) + rangeG('grain', 'Grain', 0, 1, 0.01) + '</div>' +
+          '<div class="pst-pane" data-pane="layout">' + range('blur', 'Background blur', 0, 4, 0.05) + range('dark', 'Darken around', 0, 1, 0.02) + range('size', 'Size', 0.2, 1.2, 0.01) +
           '<div class="pst-row" data-for="shadow"><label class="i-chk">Shadow<input type="checkbox" id="pst-shadow" checked></label><label class="i-chk">Match the light<input type="checkbox" id="pst-match" checked></label></div>' +
-          '<div class="pst-row pst-shape" data-for="shape"><span>Shape</span>' + [['orig', 'As taken'], ['4:3', 'Wide'], ['1:1', 'Square'], ['3:4', 'Tall'], ['16:9', 'Banner']].map((a) => '<button class="btn sm" data-asp="' + a[0] + '">' + a[1] + '</button>').join('') + '</div></div></div>' +
+          '<div class="pst-row pst-shape" data-for="shape"><span>Shape</span>' + [['orig', 'As taken'], ['4:3', 'Wide'], ['1:1', 'Square'], ['3:4', 'Tall'], ['16:9', 'Banner']].map((a) => '<button class="btn sm" data-asp="' + a[0] + '">' + a[1] + '</button>').join('') + '</div><p class="pst-note" id="pst-laynote"></p></div></div>' +
         '<div class="pst-side">' +
           '<div class="pst-h">1. What to keep</div>' +
           '<div class="pst-seg">' + [['whole', '🖼️', 'Whole photo'], ['plate', '🍽️', 'Dish & plate'], ['food', '🍓', 'Food only']].map((k) => '<button class="pst-s" data-keep="' + k[0] + '"><i>' + k[1] + '</i>' + k[2] + '</button>').join('') + '</div>' +
-          '<div class="pst-brush" id="pst-brush" hidden><span>Fix the selection:</span><button class="btn sm" data-brush="add">✚ Keep more</button><button class="btn sm" data-brush="erase">– Remove</button><button class="btn sm ghost" data-brush="off" title="Stop painting">✓ Done</button>' +
-          '<label class="pst-r pst-bs"><span>Brush</span><input type="range" id="pst-bsize" min="1" max="12" step="0.5" value="4"></label><p class="pst-note" id="pst-note"></p></div>' +
+          '<div class="pst-brush" id="pst-brush" hidden><div class="pst-tools">' +
+            [['add', '🖌️', 'Paint to keep'], ['erase', '🧽', 'Paint to remove'], ['wand-add', '🪄', 'Tap to keep'], ['wand-erase', '✂️', 'Tap to remove'], ['show', '👁️', 'Show selection']].map((b) => '<button class="pst-tool" data-brush="' + b[0] + '"><i>' + b[1] + '</i>' + b[2] + '</button>').join('') +
+            '<button class="pst-tool" id="pst-undo" disabled><i>↶</i>Undo</button></div>' +
+            '<label class="pst-r" data-sel="brush"><span>Brush size</span><input type="range" id="pst-bsize" min="0.5" max="12" step="0.5" value="4"></label>' +
+            '<label class="pst-r" data-sel="wand"><span>Tap reach</span><input type="range" id="pst-tol" min="0" max="1" step="0.02" value="0.45"></label>' +
+            '<label class="pst-r"><span>Edge</span><input type="range" id="pst-edge" min="-1" max="1" step="0.05" value="0"></label><div class="pst-scale"><span>shrink</span><span>grow</span></div>' +
+            '<label class="pst-r"><span>Softness</span><input type="range" id="pst-soft" min="0" max="1" step="0.05" value="0"></label>' +
+            '<p class="pst-note" id="pst-note"></p><button class="btn sm pri" data-brush="off" id="pst-done" hidden>✓ Done fixing</button></div>' +
           '<div id="pst-bgs" hidden><div class="pst-h">2. New background</div>' +
           '<button class="pst-t pst-keep" data-bd="blur"><span class="pst-orig">📷</span><span><b>Keep mine, make it beautiful</b><br>Softens and darkens what’s around your dish</span></button>' +
           group('angle', 'Table at an angle (most phone photos)') + group('side', 'Photo taken from the side') + group('flat', 'Photo taken from straight above') + '</div>' +
@@ -6027,33 +6158,69 @@ WB.AI_DEMO_PLAN = function (a) {
       let closed = false;
       $('[data-x]', m).onclick = () => { closed = true; m.close(); };
       const cv = $('#pst-cv', m);
-      const st = { mode: 'original', keep: 'whole', aspect: 'orig', size: 0.62, x: 0.5, y: 0.86, shadow: true, match: true, bright: 1, contrast: 1, sat: 1, warm: 0, blur: 1.6, dark: 0.35, brush: null, bsize: 4 };
+      const st = { mode: 'original', keep: 'whole', aspect: 'orig', size: 0.62, x: 0.5, y: 0.86, shadow: true, match: true, bright: 1, contrast: 1, sat: 1, warm: 0, blur: 1.6, dark: 0.35, brush: null, bsize: 4, tol: 0.45, tab: 'look', cursor: null,
+        grade: { look: 'none', k: 1, hl: 0, shd: 0, tint: 0, clarity: 0, sharpen: 0, fade: 0, vig: 0, grain: 0, bars: false } };
       try { st.orig = await WB.studioImage(src); } catch (e) { $('.pst-view', m).innerHTML = '<div class="bgx-wait"><b>Sorry</b><span>' + esc(e.message) + '</span></div>'; return; }
       const origStats = WB.studioStats(st.orig);
       Object.assign(st, WB.studioAuto(origStats));
-      let sel = null, raf = 0;
+      let sel = null, raf = 0; const undo = [];
       const draw = () => {
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(() => {
           try {
-            if (st.brush && sel) { st.viewK = WB.studioMaskView(cv, sel, 900); return; }
+            if (st.brush && sel) {
+              st.viewK = WB.studioMaskView(cv, sel, 900);
+              if (st.cursor && (st.brush === 'add' || st.brush === 'erase')) {
+                const g = cv.getContext('2d'), rr = Math.max(sel.full.width, sel.full.height) * st.bsize / 100 * st.viewK;
+                g.beginPath(); g.arc(st.cursor[0], st.cursor[1], rr, 0, Math.PI * 2); g.lineWidth = 2; g.strokeStyle = st.brush === 'add' ? '#5eead4' : '#fb7185'; g.stroke();
+                g.beginPath(); g.arc(st.cursor[0], st.cursor[1], rr, 0, Math.PI * 2); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.6)'; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]);
+              }
+              return;
+            }
             WB.studioRender(cv, st, 900);
           } catch (e) { console.warn(e); }
+          lookThumbs();
         });
       };
+      // little previews of each look, made from the current picture
+      let lookT = 0;
+      function lookThumbs() {
+        clearTimeout(lookT);
+        if (st.tab !== 'look' || st.brush) return;
+        lookT = setTimeout(() => {
+          const base = document.createElement('canvas');
+          try { WB.studioRender(base, Object.assign({}, st, { grade: null }), 140); } catch (e) { return; }
+          $$('.pst-look', m).forEach((b) => {
+            const c = $('canvas', b); c.width = base.width; c.height = base.height;
+            c.getContext('2d').drawImage(base, 0, 0);
+            const l = b.dataset.look;
+            if (l !== 'none') WB.studioGrade(c, { look: l, k: st.grade.k || 1 });
+          });
+        }, 350);
+      }
       const show = (k, on) => $$('[data-for="' + k + '"]', m).forEach((n) => { n.style.display = on ? '' : 'none'; });
       const sync = () => {
         $$('[data-k]', m).forEach((r) => { r.value = st[r.dataset.k]; });
+        $$('[data-g]', m).forEach((r) => { r.value = st.grade[r.dataset.g]; });
+        $('#pst-bars', m).checked = !!st.grade.bars;
+        $$('.pst-look', m).forEach((b) => b.classList.toggle('on', b.dataset.look === st.grade.look));
+        const bdm = st.mode !== 'original' && st.mode !== 'blur';
+        $$('.pst-tab', m).forEach((b) => { b.classList.toggle('on', b.dataset.tab === st.tab); if (b.dataset.tab === 'layout') b.style.display = st.mode === 'original' ? 'none' : ''; });
+        if (st.tab === 'layout' && st.mode === 'original') st.tab = 'look';
+        $$('.pst-pane', m).forEach((p) => { p.style.display = p.dataset.pane === st.tab ? '' : 'none'; });
+        $$('[data-sel]', m).forEach((n) => { n.style.display = (n.dataset.sel === 'brush' && (st.brush === 'add' || st.brush === 'erase')) || (n.dataset.sel === 'wand' && /^wand/.test(st.brush || '')) ? '' : 'none'; });
+        $('#pst-done', m).hidden = !st.brush;
+        $('#pst-undo', m).disabled = !undo.length;
         $$('[data-keep]', m).forEach((b) => b.classList.toggle('on', b.dataset.keep === st.keep));
         $$('.pst-t', m).forEach((b) => b.classList.toggle('on', b.dataset.bd === st.mode));
         $$('[data-asp]', m).forEach((b) => b.classList.toggle('pri', b.dataset.asp === (st.aspect === 'orig' ? 'orig' : st.aspect.join(':'))));
-        $$('[data-brush]', m).forEach((b) => b.classList.toggle('pri', b.dataset.brush === st.brush));
+        $$('.pst-tool[data-brush]', m).forEach((b) => b.classList.toggle('on', b.dataset.brush === st.brush));
         const bd = st.mode !== 'original' && st.mode !== 'blur';
         show('blur', st.mode === 'blur'); show('dark', st.mode === 'blur'); show('size', bd); show('shadow', bd); show('shape', bd);
         $('#pst-bgs', m).hidden = st.keep === 'whole'; $('#pst-whole', m).hidden = st.keep !== 'whole'; $('#pst-brush', m).hidden = st.keep === 'whole';
         const hint = $('#pst-hint', m);
         hint.hidden = !(st.brush || bd);
-        hint.textContent = st.brush ? (st.brush === 'add' ? 'Paint over anything that should stay' : 'Paint over anything that should go') : 'Drag to move it · scroll to resize';
+        hint.textContent = st.brush ? ({ add: 'Paint over anything that should stay', erase: 'Paint over anything that should go', 'wand-add': 'Tap an area to keep it (e.g. the plate rim)', 'wand-erase': 'Tap an area to remove it', show: 'Bright = kept · dark = replaced' }[st.brush]) : 'Drag to move it · scroll to resize';
       };
       sync(); draw();
       // ---- the AI cut-out (once per photo) ----
@@ -6124,10 +6291,37 @@ WB.AI_DEMO_PLAN = function (a) {
       // ---- brush: keep more / remove ----
       $$('[data-brush]', m).forEach((b) => b.onclick = () => {
         const k = b.dataset.brush;
-        if (k === 'off' || st.brush === k) { st.brush = null; refreshSubject(false); sync(); return draw(); }
+        if (!sel) return;
+        if (k === 'off' || st.brush === k) { st.brush = null; st.cursor = null; refreshSubject(false); sync(); return draw(); }
         st.brush = k; sync(); draw();
       });
-      $('#pst-bsize', m).oninput = (e) => { st.bsize = +e.target.value; };
+      $('#pst-bsize', m).oninput = (e) => { st.bsize = +e.target.value; draw(); };
+      $('#pst-tol', m).oninput = (e) => { st.tol = +e.target.value; };
+      let edgeT = 0;
+      const edgeChange = () => { clearTimeout(edgeT); edgeT = setTimeout(() => { if (!sel) return; WB.studioMask(sel); if (!st.brush) refreshSubject(false); draw(); }, 120); };
+      $('#pst-edge', m).oninput = (e) => { if (sel) { sel.edge = +e.target.value; edgeChange(); } };
+      $('#pst-soft', m).oninput = (e) => { if (sel) { sel.feather = +e.target.value; edgeChange(); } };
+      const snap = () => {
+        const cl = (c) => { if (!c) return null; const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); return d; };
+        undo.push({ add: cl(sel.add), erase: cl(sel.erase) }); if (undo.length > 12) undo.shift();
+        $('#pst-undo', m).disabled = false;
+      };
+      $('#pst-undo', m).onclick = () => {
+        const u = undo.pop(); if (!u || !sel) return;
+        sel.add = u.add; sel.erase = u.erase; WB.studioMask(sel); if (!st.brush) refreshSubject(false); sync(); draw();
+      };
+      function wand(e) {
+        const r = cv.getBoundingClientRect(), W = sel.full.width, H = sel.full.height;
+        const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+        snap();
+        const res = WB.studioWand(sel, x, y, st.tol);
+        const key = st.brush === 'wand-add' ? 'add' : 'erase', other = key === 'add' ? 'erase' : 'add';
+        if (!sel[key]) { sel[key] = document.createElement('canvas'); sel[key].width = W; sel[key].height = H; }
+        sel[key].getContext('2d').drawImage(res.canvas, 0, 0);
+        if (sel[other]) { const g = sel[other].getContext('2d'); g.globalCompositeOperation = 'destination-out'; g.drawImage(res.canvas, 0, 0); g.globalCompositeOperation = 'source-over'; }
+        WB.studioMask(sel); draw();
+        const nt = $('#pst-note', m); nt.textContent = res.share > 0.6 ? 'That selected most of the photo. Undo and lower “Tap reach”.' : '';
+      }
       function paint(e, last) {
         const r = cv.getBoundingClientRect(), W = sel.full.width, H = sel.full.height;
         const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
@@ -6146,22 +6340,32 @@ WB.AI_DEMO_PLAN = function (a) {
       // ---- drag / paint on the picture ----
       let drag = null;
       cv.addEventListener('pointerdown', (e) => {
-        if (st.brush && sel) { drag = { paint: true, last: paint(e, null) }; cv.setPointerCapture(e.pointerId); return; }
+        if (st.brush && sel) {
+          if (st.brush === 'show') return;
+          if (/^wand/.test(st.brush)) return wand(e);
+          snap(); drag = { paint: true, last: paint(e, null) }; cv.setPointerCapture(e.pointerId); return;
+        }
         if (st.mode === 'original' || st.mode === 'blur') return;
         const r = cv.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, sx: st.x, sy: st.y, w: r.width, h: r.height }; cv.setPointerCapture(e.pointerId);
       });
       cv.addEventListener('pointermove', (e) => {
+        if (st.brush === 'add' || st.brush === 'erase') { const r = cv.getBoundingClientRect(); st.cursor = [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; if (!drag) draw(); }
         if (!drag) return;
         if (drag.paint) { drag.last = paint(e, drag.last); return; }
         st.x = Math.max(0.02, Math.min(0.98, drag.sx + (e.clientX - drag.x) / drag.w)); st.y = Math.max(0.1, Math.min(1.3, drag.sy + (e.clientY - drag.y) / drag.h)); draw();
       });
       cv.addEventListener('pointerup', () => { drag = null; });
+      cv.addEventListener('pointerleave', () => { if (st.cursor) { st.cursor = null; draw(); } });
       cv.addEventListener('wheel', (e) => { if (st.mode === 'original' || st.mode === 'blur' || st.brush) return; e.preventDefault(); st.size = Math.max(0.2, Math.min(1.2, st.size * (e.deltaY < 0 ? 1.04 : 0.96))); sync(); draw(); }, { passive: false });
       $$('[data-k]', m).forEach((r) => r.oninput = () => { st[r.dataset.k] = +r.value; draw(); });
+      $$('[data-g]', m).forEach((r) => r.oninput = () => { st.grade[r.dataset.g] = +r.value; draw(); });
+      $('#pst-bars', m).onchange = (e) => { st.grade.bars = e.target.checked; draw(); };
+      $$('.pst-tab', m).forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; sync(); lookThumbs(); });
+      $$('.pst-look', m).forEach((b) => b.onclick = () => { st.grade.look = b.dataset.look; if (st.grade.look !== 'none' && !st.grade.k) st.grade.k = 1; sync(); draw(); });
       $('#pst-shadow', m).onchange = (e) => { st.shadow = e.target.checked; draw(); };
       $('#pst-match', m).onchange = (e) => { st.match = e.target.checked; draw(); };
       $$('[data-asp]', m).forEach((b) => b.onclick = () => { st.aspect = b.dataset.asp === 'orig' ? 'orig' : b.dataset.asp.split(':').map(Number); sync(); draw(); });
-      $('#pst-auto', m).onclick = () => { Object.assign(st, WB.studioAuto(st.mode === 'original' || st.mode === 'blur' ? origStats : st.cutStats)); sync(); draw(); };
+      $('#pst-auto', m).onclick = () => { Object.assign(st, WB.studioAuto(st.mode === 'original' || st.mode === 'blur' ? origStats : st.cutStats)); Object.assign(st.grade, { shd: 0.25, hl: -0.25, clarity: 0.25, sharpen: 0.2 }); sync(); draw(); };
       const use = $('#pst-use', m);
       use.onclick = async () => {
         if (st.brush) { st.brush = null; refreshSubject(false); sync(); }
