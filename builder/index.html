@@ -347,6 +347,7 @@ a{color:var(--ui-a2)}
 .i-item-h{display:flex;align-items:center;gap:8px}
 .i-item-h i{width:38px;height:38px;border-radius:8px;background:#26243a center/cover no-repeat;flex:0 0 auto}
 .i-item-h b{flex:1;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl-new{display:inline-block;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;background:linear-gradient(90deg,#7c5cff,#22d3ee);color:#fff;padding:3px 7px;border-radius:99px;margin-right:6px;vertical-align:1px}
 
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
@@ -2759,7 +2760,7 @@ a{color:var(--ui-a2)}
     const els = [title(o.title || 'The numbers speak for themselves.', 150, 70, 900, 60, 46, 'center', LIGHT, A('fadeUp', 0))];
     items.forEach((it, i) => {
       const x = 90 + i * 350;
-      els.push(E('heading', x, 190, 320, 110, { font: 'head', size: 92, weight: 700, align: 'center', lh: 1.05, tag: 'h3', grad: { on: true, a: '@accent', b: '@accent2', angle: 90 }, gradText: true }, it[0], A('countUp', i * 0.15)));
+      els.push(E('heading', x, 196, 320, 100, { font: 'head', size: 78, weight: 700, align: 'center', lh: 1.05, tag: 'h3', grad: { on: true, a: '@accent', b: '@accent2', angle: 90 }, gradText: true }, it[0], A('countUp', i * 0.15)));
       els.push(para(it[1], x, 310, 320, 30, 'center', '#a1a1aa', A('fadeUp', i * 0.15 + 0.2), 17));
     });
     return sec('Big numbers', 430, { type: 'color', color: DARK }, els);
@@ -3184,6 +3185,48 @@ a{color:var(--ui-a2)}
       const f = site.footer.els.find((e) => e.t === 'heading'); if (f) f.c = WB.esc(d.name || siteName || ''); const t = site.footer.els.find((e) => e.t === 'text'); if (t) t.c = [WB.esc(d.title || ''), WB.esc(d.location || '')].filter(Boolean).join('<br>'); }
     return site;
   };
+  /* ---------- Modern & dynamic templates: Showcase effects already in place, sample photos to swap ---------- */
+  const SMP = 'https://webescapade.com/builder/samples/';
+  const withImg = (sec, srcs, extra) => { let i = 0; sec.els.forEach((e) => { if (e.t === 'image' && i < srcs.length) { e.c = { src: SMP + srcs[i++], alt: '' }; if (extra) Object.assign(e.s, extra); } }); return sec; };
+  const items = (el, list) => { el.c.items = list.map((x) => ({ title: x[0], text: x[1], img: SMP + x[2] })); return el; };
+  const darken = (sec) => { sec.bg = { type: 'color', color: '#0b0b10' }; sec.els.forEach((e) => { if (e.t === 'heading') e.s.color = '#f5f5f7'; else if (e.t === 'text' && !e.s.upper) e.s.color = '#a1a1aa'; }); return sec; };
+  T.modern_food = { label: 'Modern & dynamic — food & products', desc: 'Apple-style: zoom hero, spotlight, gallery, scroll story', palette: 'noir', fonts: 'modern', dynamic: true, build: () => {
+    const hero = withImg(L.show_zoom.make({ eyebrow: 'Modern kitchen · Sydney', title: 'Made to be remembered.', text: 'Seasonal plates, made by hand every day. Scroll down and take a closer look.' }), ['hero-snapper.jpg']);
+    hero.name = 'Hero';
+    hero.els.push(E('button', 425, 0, 170, 54, { style: 'solid', href: 'booking:', hover: 'lift', size: 15, weight: 600 }, 'Book a table', A('none')), E('button', 607, 0, 170, 54, { style: 'outline', href: '#highlights', hover: 'fill', size: 15, weight: 600, bg: '#f5f5f7', color: '#f5f5f7' }, 'See the menu', A('none')));
+    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') { e.y = 200; } if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const spot = withImg(L.show_spot.make({ title: 'Our signature dessert.', text: 'Dark chocolate, cherry and a little theatre. Swap in your own star of the show.' }), ['cut-chocolate.webp'], { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' });
+    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: 'Up close', title: 'Every detail, front and centre.', text: 'Your product tilts up into place, like it is being unveiled.' }), ['cut-lemon-tart.webp'], { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' }));
+    const gal = L.show_gallery.make({ title: 'Get the highlights.' }); gal.anchor = 'highlights';
+    items(gal.els.find((e) => e.t === 'slides'), [['Made fresh every morning', 'Pastry, pasta and bread, rolled and baked in our own kitchen.', 'dish-sardine-tart.jpg'], ['From the market, to the plate', 'We cook with what the growers bring us that week.', 'dish-snapper.jpg'], ['Desserts worth saving room for', 'Our pastry chef changes the list with the seasons.', 'dish-lemon-tart.jpg'], ['Book in seconds', 'Pick a time online and we’ll have your table ready.', 'dish-mango.jpg']]);
+    const story = L.show_story.make({});
+    items(story.els.find((e) => e.t === 'story'), [['Chosen with care', 'Local growers, line-caught fish and flour milled down the road.', 'dish-apple-tart.jpg'], ['Made by hand', 'Every plate is finished at the pass, just before it reaches you.', 'dish-sardine-tart.jpg'], ['Ready when you are', 'Lunch and dinner, six days a week. Walk in, or book ahead online.', 'dish-mango.jpg']]);
+    return {
+      header: L.header_overlay.make({ logo: 'Aurum', cta: 'Book a table', href: 'booking:', scrollBg: 'rgba(11,11,16,.86)' }),
+      footer: L.footer.make({ logo: 'Aurum', text: 'Modern kitchen · Open Tue–Sun, 12pm till late<br>12 Example Street, Sydney' }),
+      pages: [{ name: 'Home', slug: '', sections: [hero, L.show_words.make({ title: 'Everything we make starts with one idea: every guest should love every moment, from the first click to the last bite.' }), spot, gal, story, tilt, L.show_stats.make({ title: 'A few things we’re proud of.', items: [['12', 'Years in this kitchen'], ['48,000', 'Happy guests'], ['4.9★', 'Average rating']] }), L.contact.make({ title: 'Book or say hello', formTitle: 'Make an enquiry' })] }]
+    };
+  } };
+  T.modern_home = { label: 'Modern & dynamic — home services & trades', desc: 'Before/after slider, scroll story, 3D rise, count-up', palette: 'ocean', fonts: 'modern', dynamic: true, build: () => {
+    const hero = withImg(L.show_zoom.make({ eyebrow: 'Painting & renovations · Sydney', title: 'See your home in a new light.', text: 'Interiors, exteriors and makeovers, done neatly and on time. Scroll to see the difference.' }), ['room-lounge-sage.jpg']);
+    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
+    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
+    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: '#contact', hover: 'lift', size: 15, weight: 600 }, 'Get a free quote', A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: '#work', hover: 'fill', size: 15, weight: 600, bg: '@text' }, 'See our work', A('none')));
+    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const cmp = L.show_compare.make({ eyebrow: 'See the difference', title: 'Before and after.' });
+    const ce = cmp.els.find((e) => e.t === 'compare'); ce.c.before = SMP + 'room-lounge-before.jpg'; ce.c.after = SMP + 'room-lounge-after.jpg';
+    const story = L.show_story.make({});
+    const se = story.els.find((e) => e.t === 'story'); se.c.side = 'left';
+    items(se, [['1. A free quote', 'We visit, listen and give you a clear written quote. No surprises.', 'room-bedroom.jpg'], ['2. Careful preparation', 'Furniture covered, surfaces repaired and sanded, everything protected.', 'room-kitchen-linen.jpg'], ['3. A finish you’ll love', 'Two coats, clean lines, and we leave your home tidier than we found it.', 'room-kitchen.jpg']]);
+    const gal = L.show_gallery.make({ title: 'Recent projects.' }); gal.anchor = 'work';
+    items(gal.els.find((e) => e.t === 'slides'), [['A calm blue bedroom', 'Feature and main walls, ceiling and trims.', 'room-bedroom-blue.jpg'], ['Warm terracotta', 'A bold colour that still feels soft.', 'room-bedroom.jpg'], ['An olive kitchen', 'Cabinets, splashback wall and skirting.', 'room-kitchen.jpg'], ['Kerb appeal', 'Exterior walls, door and trims.', 'room-exterior.jpg']]);
+    const tilt = withImg(L.show_tilt.make({ eyebrow: 'Inside and out', title: 'Exteriors that turn heads.', text: 'Weather-proof finishes that look great for years.' }), ['room-exterior.jpg']);
+    return {
+      header: L.header_solid.make({ logo: 'Fresh Coat Co.', cta: 'Free quote', href: '#contact' }),
+      footer: L.footer.make({ logo: 'Fresh Coat Co.', text: 'Painting & renovations · Sydney<br>Licensed and fully insured' }),
+      pages: [{ name: 'Home', slug: '', sections: [hero, cmp, story, gal, tilt, L.show_stats.make({ title: 'Trusted across Sydney.', items: [['15', 'Years of experience'], ['1,200', 'Homes painted'], ['4.9★', 'Average rating']] }), Object.assign(L.testimonial.make({ quote: 'Neat, on time and the colour advice was spot on. Our lounge feels twice the size.', name: 'Sarah M. — Google review' }), { bg: { type: 'gradient', c1: '@accent', c2: '#0f2233', angle: 125, anim: 'gradient' } }), L.contact.make({ title: 'Get a free quote', formTitle: 'Tell us about your project' })] }]
+    };
+  } };
   WB.TEMPLATES = T;
   WB.buildTemplate = function (key, name) {
     const t = T[key] || T.blank;
@@ -4537,7 +4580,7 @@ WB.AI_DEMO_PLAN = function (a) {
     if (count >= CFG.maxSites) return toast('You have reached the maximum of ' + CFG.maxSites + ' websites.', 'bad', 5000);
     let chosen = 'business';
     const m = modal('<h2>Start a new website</h2><p class="muted" style="margin:0">Choose a starting point — you can change every colour, word, photo and position afterwards.</p>' +
-      '<div class="tpl-grid">' + Object.keys(WB.TEMPLATES).map((k) => '<button class="tpl' + (k === chosen ? ' on' : '') + '" data-k="' + k + '"><div class="pv"></div><div class="tx"><b>' + esc(WB.TEMPLATES[k].label) + '</b><span>' + esc(WB.TEMPLATES[k].desc) + '</span></div></button>').join('') + '</div>' +
+      '<div class="tpl-grid">' + Object.keys(WB.TEMPLATES).map((k) => '<button class="tpl' + (k === chosen ? ' on' : '') + '" data-k="' + k + '"><div class="pv"></div><div class="tx"><b>' + (WB.TEMPLATES[k].dynamic ? '<em class="tpl-new">NEW ✨</em>' : '') + esc(WB.TEMPLATES[k].label) + '</b><span>' + esc(WB.TEMPLATES[k].desc) + '</span></div></button>').join('') + '</div>' +
       '<div class="i-2"><label class="field"><span>Website name</span><input class="inp" id="n-name" placeholder="e.g. Serenity Day Spa"></label>' +
       '<label class="field"><span>Web address</span><input class="inp" id="n-slug" placeholder="serenity-day-spa"></label></div>' +
       '<div class="muted" id="n-url" style="font-size:12.5px;margin-top:-6px"></div><div class="acts"><button class="btn pri ai-btn" id="n-ai">✨ Build it with AI</button><button class="btn" id="n-cv" style="margin-right:auto">' + I('pages') + 'Start from my resume <em class="plat-tag">PLATINUM</em></button><button class="btn ghost" data-x>Cancel</button><button class="btn pri" id="n-go">Create website</button></div>', { wide: true });
