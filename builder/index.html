@@ -3207,7 +3207,7 @@ a{color:var(--ui-a2)}
       pages: [{ name: 'Home', slug: '', sections: [hero, L.show_words.make({ title: 'Everything we make starts with one idea: every guest should love every moment, from the first click to the last bite.' }), spot, gal, story, tilt, L.show_stats.make({ title: 'A few things we’re proud of.', items: [['12', 'Years in this kitchen'], ['48,000', 'Happy guests'], ['4.9★', 'Average rating']] }), L.contact.make({ title: 'Book or say hello', formTitle: 'Make an enquiry' })] }]
     };
   } };
-  T.modern_home = { label: 'Modern & dynamic — home services & trades', desc: 'Before/after slider, scroll story, 3D rise, count-up', palette: 'ocean', fonts: 'modern', dynamic: true, build: () => {
+  T.modern_home = { label: 'Modern & dynamic — painting & renovations', desc: 'Before/after slider, scroll story, 3D rise, count-up', palette: 'ocean', fonts: 'modern', dynamic: true, build: () => {
     const hero = withImg(L.show_zoom.make({ eyebrow: 'Painting & renovations · Sydney', title: 'See your home in a new light.', text: 'Interiors, exteriors and makeovers, done neatly and on time. Scroll to see the difference.' }), ['room-lounge-sage.jpg']);
     hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
     hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
@@ -3245,6 +3245,80 @@ a{color:var(--ui-a2)}
       pages: [{ name: 'Home', slug: '', sections: [hero, L.show_words.make({ title: 'We believe rest isn’t a luxury. It’s how you come back to yourself, one quiet hour at a time.' }), spot, story, gal, L.pricing.make({ href: 'booking:', b: 'Book' }), tilt, L.show_stats.make({ title: 'Loved by our guests.', items: [['10', 'Years of care'], ['25,000', 'Treatments given'], ['4.9★', 'Average rating']] }), Object.assign(L.testimonial.make({ quote: 'I walked out feeling like a new person. The kindest team and the calmest space in Sydney.', name: 'Mia R. — Google review' }), { bg: { type: 'gradient', c1: '@accent', c2: '#243127', angle: 125, anim: 'gradient' } }), L.contact.make({ title: 'Visit us', formTitle: 'Ask us anything' })] }]
     };
   } };
+  // Trades — shared Modern & dynamic layout; sample illustrations in builder/samples/tr-*.
+  function tradeSite(o) {
+    const P = 'tr-';
+    const hero = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [P + o.hero]);
+    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
+    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
+    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: o.b1href || 'booking:', hover: 'lift', size: 15, weight: 600 }, o.b1 || 'Book a job', A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: '#contact', hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2 || 'Free quote', A('none')));
+    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
+    const spot = withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut);
+    const cmp = L.show_compare.make({ eyebrow: o.cmp[0], title: o.cmp[1] });
+    const ce = cmp.els.find((e) => e.t === 'compare'); ce.c.before = SMP + P + o.cmp[2]; ce.c.after = SMP + P + o.cmp[3];
+    if (o.cmp[4]) { ce.c.bl = o.cmp[4]; ce.c.al = o.cmp[5]; }
+    const story = L.show_story.make({});
+    const se = story.els.find((e) => e.t === 'story'); se.c.side = 'left';
+    items(se, o.story.map((s) => [s[0], s[1], P + s[2]]));
+    const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'services';
+    items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
+    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
+    const secs = [hero, spot, cmp, story, gal, tilt, L.show_stats.make({ title: o.statsTitle, items: o.stats })];
+    if (o.cta) secs.push(Object.assign(L.cta.make({ title: o.cta[0], text: o.cta[1], b1: o.cta[2], href: o.cta[3] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 110, anim: 'gradient', speed: 'slow' } }));
+    secs.push(Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }), L.contact.make({ title: o.contact || 'Get a free quote', formTitle: o.formTitle || 'Tell us about the job' }));
+    return {
+      header: L.header_solid.make({ logo: o.name, cta: o.b1 || 'Book a job', href: o.b1href || 'booking:' }),
+      footer: L.footer.make({ logo: o.name, text: o.footer }),
+      pages: [{ name: 'Home', slug: '', sections: secs }]
+    };
+  }
+  T.modern_electric = { label: 'Modern & dynamic — electrician', desc: 'Lights on/off slider, glowing bulb, 3D switchboard, services', palette: 'noir', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    name: 'Bright Spark Electrical', eyebrow: 'Licensed electricians · Sydney', title: 'Bright ideas. Safe hands.', text: 'Lighting, switchboards, power points and EV chargers. On time, tidy, and fixed right the first time.',
+    hero: 'el-kitchen-lit.jpg',
+    spot: ['Light it up.', 'LED downlights, pendants and smart lighting that make every room feel new.', 'cut-bulb.webp'],
+    cmp: ['See the difference', 'Lights off. Lights on.', 'el-lounge-dark.jpg', 'el-lounge-lit.jpg', 'Before', 'After'],
+    story: [['1. Book online', 'Pick a time that suits you. We confirm straight away.', 'el-van.jpg'], ['2. We arrive on time', 'A text when we’re on the way, and shoe covers at the door.', 'el-lounge-lit.jpg'], ['3. Tested and tidy', 'Every job safety-tested, explained, and cleaned up after.', 'el-kitchen-lit.jpg']],
+    galTitle: 'What we do.', gallery: [['Lighting', 'Downlights, pendants, dimmers and smart lights.', 'el-kitchen-lit.jpg'], ['Outdoor lighting', 'Garden, path and security lights.', 'el-house-night.jpg'], ['EV chargers', 'Home chargers installed and certified.', 'el-ev.jpg'], ['Power points', 'Extra outlets, USB points and safety switches.', 'el-lounge-lit.jpg']],
+    tilt: ['Safety first', 'Safer switchboards.', 'Old fuses replaced with safety switches that protect your family.', 'cut-switchboard.webp'],
+    statsTitle: 'Trusted across Sydney.', stats: [['12', 'Years licensed'], ['3,500', 'Jobs completed'], ['4.9★', 'Average rating']],
+    cta: ['No power? We’re on call.', 'Emergency electricians, 7 days a week.', 'Call 02 9000 0000', 'tel:0290000000'],
+    quote: ['Turned up on time, explained everything and left the place spotless. Our new lights look amazing.', 'James P. — Google review'], dark: '#141210',
+    footer: 'Licensed electricians · Sydney<br>Licence no. 000000C · Fully insured' }) };
+  T.modern_plumber = { label: 'Modern & dynamic — plumber', desc: 'Bathroom before/after, flowing tap spotlight, 3D hot water, services', palette: 'ocean', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    name: 'Flowline Plumbing', eyebrow: 'Licensed plumbers · Sydney', title: 'Plumbing done properly.', text: 'Leaks, blocked drains, hot water and bathroom renovations. Upfront pricing and a tidy finish, every time.',
+    hero: 'pl-bath-new.jpg',
+    spot: ['Every drop counts.', 'Taps, mixers and leaks fixed fast, so you save water and money.', 'cut-tap.webp'],
+    cmp: ['Bathroom renovations', 'From tired to beautiful.', 'pl-bath-old.jpg', 'pl-bath-new.jpg', 'Before', 'After'],
+    story: [['1. Book online', 'Choose a time, tell us what’s wrong, add a photo if you like.', 'pl-van.jpg'], ['2. Upfront price', 'We look, explain the options and agree the price before we start.', 'pl-kitchen.jpg'], ['3. Fixed and tidy', 'Tested, cleaned up and backed by our workmanship guarantee.', 'pl-bath-new.jpg']],
+    galTitle: 'What we do.', gallery: [['Bathroom renovations', 'Design, plumbing, tiling and fit-off.', 'pl-bath-new.jpg'], ['Kitchens', 'Sinks, mixers, dishwashers and filters.', 'pl-kitchen.jpg'], ['Hot water', 'Repairs and new systems, often same day.', 'pl-van.jpg'], ['Leaks & drains', 'Blocked drains cleared and leaks found.', 'pl-bath-old.jpg']],
+    tilt: ['Hot water', 'Hot water, back today.', 'Gas, electric and heat-pump systems repaired or replaced.', 'cut-hws.webp'],
+    statsTitle: 'Trusted across Sydney.', stats: [['15', 'Years licensed'], ['4,200', 'Jobs completed'], ['4.9★', 'Average rating']],
+    cta: ['Burst pipe? We’re on call.', 'Emergency plumbers, 7 days a week.', 'Call 02 9000 0000', 'tel:0290000000'],
+    quote: ['Our bathroom looks brand new. Clear quote, finished on time, and they cleaned up every day.', 'Priya K. — Google review'], dark: '#0f2233',
+    footer: 'Licensed plumbers · Sydney<br>Licence no. 000000 · Fully insured' }) };
+  T.modern_removals = { label: 'Modern & dynamic — removalist', desc: 'Moving-day before/after, boxes spotlight, 3D truck, services', palette: 'terracotta', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    name: 'Easy Move Removals', eyebrow: 'Removalists · Sydney & interstate', title: 'Moving made easy.', text: 'Careful crews, clean trucks and a clear price. From one room to the whole house.',
+    hero: 'rm-house-truck.jpg', b1: 'Get a quote', b1href: '#contact', b2: 'Our services',
+    spot: ['Packed with care.', 'Quality boxes, wrapping and labels. Every room packed so unpacking is easy.', 'cut-boxes.webp'],
+    cmp: ['Moving day', 'From boxes to home.', 'rm-before.jpg', 'rm-after.jpg', 'Moving day', 'Settled in'],
+    story: [['1. Quick quote', 'Tell us your rooms and addresses. We send a clear price.', 'rm-before.jpg'], ['2. Moving day', 'We wrap furniture, load carefully and keep you updated.', 'rm-house-truck.jpg'], ['3. Settled in', 'Furniture placed in the right rooms, beds put back together.', 'rm-after.jpg']],
+    galTitle: 'How we help.', gallery: [['Home moves', 'Apartments, townhouses and family homes.', 'rm-house-truck.jpg'], ['Packing service', 'Boxes, wrapping and careful packing.', 'rm-before.jpg'], ['Interstate', 'Door to door, with updates along the way.', 'rm-road.jpg'], ['Furniture set-up', 'Beds and furniture put back together.', 'rm-bedroom.jpg']],
+    tilt: ['Our trucks', 'Clean trucks. Careful crews.', 'Padded, strapped and fully insured, from your door to your new one.', 'cut-truck.webp'],
+    statsTitle: 'Moving Sydney since 2010.', stats: [['15', 'Years moving'], ['8,000', 'Moves completed'], ['4.9★', 'Average rating']],
+    quote: ['The crew were fast, friendly and nothing was damaged. Best move we’ve ever had.', 'Tom & Lee — Google review'], dark: '#2b1d17',
+    contact: 'Get a moving quote', formTitle: 'Tell us about your move', footer: 'Removalists · Sydney & interstate<br>Fully insured' }) };
+  T.modern_garden = { label: 'Modern & dynamic — landscaping & gardens', desc: 'Overgrown-to-neat slider, plant spotlight, scroll story, services', palette: 'sage', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    name: 'Green Edge Gardens', eyebrow: 'Landscaping & garden care · Sydney', title: 'Love your outdoors again.', text: 'Garden makeovers, lawns, hedges, paving and regular care. We turn tired yards into places you want to be.',
+    hero: 'ld-neat.jpg', b2: 'Free quote',
+    spot: ['Planted to thrive.', 'Plants chosen for your soil, sun and how much time you have.', 'cut-tree.webp'],
+    cmp: ['Garden makeovers', 'Overgrown to outstanding.', 'ld-overgrown.jpg', 'ld-neat.jpg', 'Before', 'After'],
+    story: [['1. Free garden visit', 'We walk the yard with you and listen to how you want to use it.', 'ld-overgrown.jpg'], ['2. Clear plan & price', 'A simple plan and a written quote, so you know what to expect.', 'ld-house.jpg'], ['3. Built to last', 'Lawn, plants, paving and decking, finished neatly.', 'ld-neat.jpg']],
+    galTitle: 'What we do.', gallery: [['Garden makeovers', 'Design, planting, paving and decking.', 'ld-neat.jpg'], ['Lawns & hedges', 'Mowing, edging, hedging and turf.', 'ld-house.jpg'], ['Clean-ups', 'Overgrown yards cleared and refreshed.', 'ld-overgrown.jpg'], ['Regular care', 'Weekly or fortnightly visits to keep it looking great.', 'ld-neat.jpg']],
+    tilt: ['Front gardens', 'Kerb appeal, sorted.', 'A neat front garden makes every visit feel like coming home.', 'ld-house.jpg'],
+    statsTitle: 'Growing across Sydney.', stats: [['10', 'Years in business'], ['1,800', 'Gardens transformed'], ['4.9★', 'Average rating']],
+    quote: ['Our backyard went from jungle to the best room in the house. The kids live out there now.', 'Ellie W. — Google review'], dark: '#243127',
+    footer: 'Landscaping & garden care · Sydney<br>Fully insured' }) };
   WB.TEMPLATES = T;
   WB.buildTemplate = function (key, name) {
     const t = T[key] || T.blank;
