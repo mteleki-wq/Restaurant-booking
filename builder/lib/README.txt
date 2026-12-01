@@ -1,0 +1,1 @@
+qrcode.js: QR Code Generator for JavaScript v1.4.4, Copyright (c) 2009 Kazuhiko Arase, MIT licence (https://github.com/kazuhikoarase/qrcode-generator). Used by the Site Builder for the counter QR code poster.

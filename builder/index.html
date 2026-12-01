@@ -1121,6 +1121,7 @@ a{color:var(--ui-a2)}
           c.appendChild(card);
         });
         if (ctx.editor) c.querySelectorAll('button,select').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
+        if (list.length > 1) WB.growSection(w); // more products than the section was drawn for: let it grow
         break;
       }
       case 'livemenu': {
@@ -1813,11 +1814,14 @@ a{color:var(--ui-a2)}
     c.innerHTML = h;
   }
   WB.growSection = function (w) {
-    requestAnimationFrame(() => {
-      const inn = w.closest && w.closest('.wb-in'); if (!inn || inn.classList.contains('wb-flow')) return;
+    const grow = (n) => requestAnimationFrame(() => {
+      const inn = w.closest && w.closest('.wb-in');
+      if (!inn) { if (n < 8) grow(n + 1); return; } // not on the page yet: try again next frame
+      if (inn.classList.contains('wb-flow')) return;
       const k = Number(inn.dataset.k) || 1, need = Math.ceil(w.offsetTop + w.scrollHeight + 70);
       if (need > (Number(inn.dataset.h) || 0)) { inn.style.height = need + 'px'; inn.dataset.h = need; if (inn.parentNode) inn.parentNode.style.height = (need * k) + 'px'; }
     });
+    grow(0); setTimeout(() => grow(8), 800); // again once fonts have loaded
   };
   WB.money = (c) => '$' + (Number(c || 0) / 100).toFixed(2);
   const CHAT_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
@@ -3319,6 +3323,90 @@ a{color:var(--ui-a2)}
     statsTitle: 'Growing across Sydney.', stats: [['10', 'Years in business'], ['1,800', 'Gardens transformed'], ['4.9★', 'Average rating']],
     quote: ['Our backyard went from jungle to the best room in the house. The kids live out there now.', 'Ellie W. — Google review'], dark: '#243127',
     footer: 'Landscaping & garden care · Sydney<br>Fully insured' }) };
+  // Food & drink — shared Modern & dynamic layout; sample illustrations in builder/samples/fd-*.
+  function foodSite(o) {
+    const P = 'fd-';
+    const hero = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [P + o.hero]);
+    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
+    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
+    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: o.b1href, hover: 'lift', size: 15, weight: 600 }, o.b1, A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: o.b2href, hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2, A('none')));
+    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
+    const spot = withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut);
+    const story = L.show_story.make({});
+    const se = story.els.find((e) => e.t === 'story'); if (o.storyLeft) se.c.side = 'left';
+    items(se, o.story.map((s) => [s[0], s[1], P + s[2]]));
+    const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'highlights';
+    items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
+    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
+    const secs = [hero, L.show_words.make({ title: o.words }), spot, gal, story];
+    if (o.shop) secs.push(L.shop.make({ eyebrow: o.shop[0], title: o.shop[1] }));
+    secs.push(L.menu.make({ eyebrow: o.menu[0], title: o.menu[1], items: o.menu[2], count: o.menu[2].length }));
+    secs.push(tilt, L.show_stats.make({ title: o.statsTitle, items: o.stats }));
+    secs.push(Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }), L.contact.make({ title: o.contact || 'Visit us', formTitle: o.formTitle || 'Send us a message' }));
+    const site = {
+      header: L.header_solid.make({ logo: o.name, cta: o.headCta || o.b1, href: o.b1href }),
+      footer: L.footer.make({ logo: o.name, text: o.footer }),
+      pages: [{ name: 'Home', slug: '', sections: secs }]
+    };
+    if (o.pickup) site.shop = { pickup: { on: true, note: o.pickup } };
+    return site;
+  }
+  const prod = (name, desc, price, img, opts) => ({ name, description: desc, price_cents: Math.round(price * 100), kind: 'physical', image: SMP + 'fd-' + img, options: opts || [], stock: null, active: true });
+  T.modern_cakes = { label: 'Modern & dynamic — cake shop & bakery', desc: 'Order online, pick up at the counter; cake spotlight, scroll story', palette: 'blush', fonts: 'editorial', dynamic: true, food: true,
+    products: [prod('Raspberry layer cake', 'Three layers of chocolate sponge, raspberry cream and fresh berries. Serves 10–12.', 68, 'ck-cake.jpg', ['Whole cake', 'Half cake']), prod('Cupcake box of 6', 'Vanilla, pistachio and lemon cupcakes with buttercream.', 32, 'ck-cupcakes.jpg', ['Mixed', 'All vanilla', 'All pistachio']), prod('Macaron box of 12', 'Six flavours, made fresh every morning.', 36, 'ck-macarons.jpg'), prod('Berry custard tart', 'Buttery pastry, vanilla custard, seasonal berries. Serves 8.', 48, 'ck-tart.jpg'), prod('Celebration cake', 'Lemon sponge with vanilla buttercream. Add a message at checkout.', 85, 'ck-celebrate.jpg', ['20 cm', '25 cm'])],
+    build: () => foodSite({
+    name: 'Sweet Layers', eyebrow: 'Cake shop & bakery · Sydney', title: 'Baked fresh. Made to share.', text: 'Cakes, cupcakes, macarons and tarts, made by hand every morning. Order online and collect from the counter.',
+    hero: 'ck-cabinet.jpg', b1: 'Order online', b1href: '#shop', b2: 'See the cabinet', b2href: '#highlights', headCta: 'Order now',
+    words: 'We believe every celebration deserves a cake that’s made by hand, with real butter, real fruit and a lot of love.',
+    spot: ['The raspberry layer cake.', 'Three layers, fresh berries, and our most-loved cake for birthdays.', 'cut-cake.webp'],
+    galTitle: 'Fresh in the cabinet.', gallery: [['Layer cakes', 'Whole cakes and slices, every day.', 'ck-cake.jpg'], ['Cupcakes', 'Little cakes with big buttercream.', 'ck-cupcakes.jpg'], ['Macarons', 'Six flavours, made every morning.', 'ck-macarons.jpg'], ['Tarts', 'Buttery pastry and seasonal fruit.', 'ck-tart.jpg']],
+    story: [['1. Scan or tap', 'Scan the QR code at the counter, or order from home.', 'ck-qr.jpg'], ['2. Choose and pay', 'Pick your cakes and pay securely on your phone.', 'ck-cupcakes.jpg'], ['3. Pick up', 'We box it up. Collect it at the counter, no waiting.', 'ck-pickup.jpg']],
+    shop: ['Order online', 'Order now, pick up at the counter.'],
+    menu: ['Price list', 'In the cabinet today', [['Cake slice', '$9', 'Ask what’s in the cabinet today'], ['Cupcake', '$6', 'Vanilla, pistachio or lemon'], ['Macaron', '$3.50', 'Six flavours'], ['Custom cakes', 'from $85', 'Birthdays, weddings and celebrations. Order 3 days ahead']]],
+    tilt: ['Birthdays & celebrations', 'Make their day.', 'Custom cakes with your message, colours and flavours. Order three days ahead.', 'cut-cupcake.webp'],
+    statsTitle: 'Baked with love.', stats: [['8', 'Years baking'], ['40,000', 'Cakes made'], ['4.9★', 'Average rating']],
+    quote: ['The best birthday cake we’ve ever had. Ordered on my phone, picked it up on the way home. So easy.', 'Hannah L. — Google review'], dark: '#3a2430',
+    pickup: 'Collect from the counter: 12 Example Street, Tue–Sun 7am–4pm', footer: 'Cake shop & bakery · Sydney<br>Open Tue–Sun 7am–4pm' }) };
+  T.modern_cafe = { label: 'Modern & dynamic — coffee shop & café', desc: 'Order ahead and pick up, coffee spotlight, menu, scroll story', palette: 'ivory', fonts: 'warm', dynamic: true, food: true,
+    products: [prod('Flat white', 'Our house blend with silky milk.', 5.5, 'cf-latte.jpg', ['Regular', 'Large', 'Oat milk', 'Almond milk']), prod('Cappuccino', 'Rich espresso, velvety foam, a dusting of chocolate.', 5.5, 'cf-latte.jpg', ['Regular', 'Large', 'Oat milk']), prod('Butter croissant', 'Flaky and golden, baked this morning.', 6, 'cf-pastry.jpg'), prod('House blend beans 250 g', 'Chocolate, caramel and a little citrus. Whole bean or ground.', 18, 'cf-beans.jpg', ['Whole bean', 'Ground'])],
+    build: () => foodSite({
+    name: 'Daily Grind', eyebrow: 'Specialty coffee & kitchen · Sydney', title: 'Good coffee. Good mornings.', text: 'Specialty coffee, fresh pastries and an all-day breakfast. Order ahead and skip the queue.',
+    hero: 'cf-counter.jpg', b1: 'Order ahead', b1href: '#shop', b2: 'See the menu', b2href: '#menu', headCta: 'Order ahead',
+    words: 'We believe a good coffee can change the whole day. So we roast with care, pour with love, and learn your name.',
+    spot: ['Poured with care.', 'Our house blend: chocolate, caramel and a little citrus.', 'cut-cup.webp'],
+    galTitle: 'Made fresh, every day.', gallery: [['Coffee', 'Flat whites, lattes, long blacks and cold brew.', 'cf-latte.jpg'], ['Pastries', 'Croissants and treats from the oven.', 'cf-pastry.jpg'], ['Beans to take home', 'Our house blend, whole or ground.', 'cf-beans.jpg'], ['Our café', 'A warm corner of the neighbourhood.', 'cf-counter.jpg']],
+    story: [['1. Order ahead', 'Order on your phone, or scan the QR code at the counter.', 'cf-order.jpg'], ['2. We make it fresh', 'Your coffee goes on as soon as your order comes in.', 'cf-counter.jpg'], ['3. Grab and go', 'Pick it up at the counter. No queue, no waiting.', 'cf-latte.jpg']],
+    shop: ['Order ahead', 'Order now, pick up at the counter.'],
+    menu: ['Menu', 'All-day menu', [['Flat white', '$5.50', 'House blend, any milk'], ['Cold brew', '$6.50', 'Steeped for 18 hours'], ['Avocado toast', '$18', 'Sourdough, feta, chilli, lemon'], ['Big breakfast', '$24', 'Eggs, bacon, mushrooms, toast'], ['Banana bread', '$7', 'Toasted, with butter'], ['Butter croissant', '$6', 'Baked this morning']]],
+    tilt: ['From the oven', 'Still warm.', 'Croissants and pastries baked fresh every morning.', 'cut-croissant.webp'],
+    statsTitle: 'Your local since 2016.', stats: [['10', 'Years pouring'], ['300,000', 'Coffees served'], ['4.8★', 'Average rating']],
+    quote: ['Best flat white in the area, and they remember my order. Ordering ahead on the way to work is a game changer.', 'Daniel R. — Google review'], dark: '#2f4b3a',
+    pickup: 'Pick up at the counter: 12 Example Street, Mon–Sun 6:30am–3pm', footer: 'Specialty coffee & kitchen · Sydney<br>Open 7 days 6:30am–3pm' }) };
+  T.modern_korean = { label: 'Modern & dynamic — Korean restaurant', desc: 'BBQ spread hero, bibimbap spotlight, menu, table bookings', palette: 'terracotta', fonts: 'bold', dynamic: true, food: true, build: () => foodSite({
+    name: 'Seoul Kitchen', eyebrow: 'Korean BBQ & kitchen · Sydney', title: 'Grill. Share. Repeat.', text: 'Korean BBQ at your table, bibimbap, fried chicken and banchan made fresh every day.',
+    hero: 'ko-spread.jpg', b1: 'Book a table', b1href: 'booking:', b2: 'See the menu', b2href: '#menu',
+    words: 'We believe the best meals are shared. Pull up a chair, fire up the grill, and stay a little longer.',
+    spot: ['Dolsot bibimbap.', 'Rice, vegetables, beef and a golden egg, sizzling in a hot stone bowl.', 'cut-bibimbap.webp'],
+    galTitle: 'Favourites.', gallery: [['Korean BBQ', 'Marinated beef, pork belly and more, grilled at your table.', 'ko-bbq.jpg'], ['Bibimbap', 'Sizzling stone bowls.', 'ko-bibimbap.jpg'], ['Korean fried chicken', 'Crispy, sticky and a little spicy.', 'ko-chicken.jpg'], ['Tteokbokki', 'Chewy rice cakes in a spicy sauce.', 'ko-tteok.jpg']],
+    story: [['Grill at your table', 'Every table has its own grill. Cook it just how you like it.', 'ko-bbq.jpg'], ['Banchan to share', 'Kimchi and side dishes, refilled for free.', 'ko-spread.jpg'], ['Made from scratch', 'Our sauces and marinades are made in-house every day.', 'ko-bibimbap.jpg']],
+    menu: ['Menu', 'From the kitchen', [['Beef bulgogi BBQ', '$34', 'Marinated scotch fillet, grilled at your table'], ['Pork belly BBQ', '$32', 'Thick-cut samgyeopsal, ssamjang, lettuce'], ['Dolsot bibimbap', '$22', 'Stone bowl, vegetables, beef, egg'], ['Korean fried chicken', '$28', 'Soy garlic or yangnyeom'], ['Tteokbokki', '$18', 'Rice cakes, fish cake, spicy sauce'], ['Kimchi jjigae', '$21', 'Kimchi stew with pork and tofu']]],
+    tilt: ['Share it', 'Crispy. Sticky. Gone.', 'Korean fried chicken, double-fried and glazed. Made for sharing.', 'cut-chicken.webp'],
+    statsTitle: 'Loved across Sydney.', stats: [['6', 'Years grilling'], ['120,000', 'Guests served'], ['4.8★', 'Average rating']],
+    quote: ['Amazing BBQ and the friendliest staff. The banchan just keeps coming. We’ll be back next week.', 'Grace C. — Google review'], dark: '#2b1d17',
+    contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Korean BBQ & kitchen · Sydney<br>Open 7 days, lunch and dinner' }) };
+  T.modern_thai = { label: 'Modern & dynamic — Thai restaurant', desc: 'Table spread hero, green curry spotlight, menu, table bookings', palette: 'forest', fonts: 'editorial', dynamic: true, food: true, build: () => foodSite({
+    name: 'Baan Thai', eyebrow: 'Thai kitchen · Sydney', title: 'Fresh, fragrant, made to share.', text: 'Curries, noodles and street-food favourites, cooked fresh with Thai herbs and a little heat.',
+    hero: 'th-spread.jpg', b1: 'Book a table', b1href: 'booking:', b2: 'See the menu', b2href: '#menu',
+    words: 'We believe Thai food is about balance: sweet, sour, salty and spicy, shared around one table with the people you love.',
+    spot: ['Green curry.', 'Made from our own curry paste, with Thai basil and coconut milk.', 'cut-curry.webp'],
+    galTitle: 'Favourites.', gallery: [['Pad Thai', 'Rice noodles, prawns, peanuts and lime.', 'th-padthai.jpg'], ['Green curry', 'Fragrant, creamy and fresh.', 'th-curry.jpg'], ['Tom yum', 'Hot and sour soup with prawns.', 'th-tomyum.jpg'], ['Chicken satay', 'Grilled skewers, peanut sauce.', 'th-satay.jpg']],
+    story: [['Fresh every morning', 'Herbs, chillies and limes delivered fresh every day.', 'th-curry.jpg'], ['Paste made by hand', 'Our curry pastes are pounded in-house, the traditional way.', 'th-tomyum.jpg'], ['Shared at the table', 'Order a few dishes and share them, the Thai way.', 'th-spread.jpg']],
+    menu: ['Menu', 'From the kitchen', [['Pad Thai', '$22', 'Rice noodles, prawns, egg, peanuts, lime'], ['Green curry', '$24', 'Chicken or tofu, Thai basil, coconut'], ['Tom yum goong', '$19', 'Hot and sour prawn soup'], ['Chicken satay', '$16', 'Four skewers, peanut sauce'], ['Massaman beef', '$27', 'Slow-cooked beef, potato, peanuts'], ['Mango sticky rice', '$13', 'Sweet coconut rice, fresh mango']]],
+    tilt: ['Save room', 'Mango sticky rice.', 'Sweet coconut rice and ripe mango. The perfect ending.', 'cut-mango.webp'],
+    statsTitle: 'Cooking for Sydney.', stats: [['9', 'Years cooking'], ['150,000', 'Meals served'], ['4.8★', 'Average rating']],
+    quote: ['Proper Thai flavours, generous serves and lovely people. The green curry is the best we’ve had in Sydney.', 'Mark & Jen — Google review'], dark: '#0f1a14',
+    contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Thai kitchen · Sydney<br>Open 7 days, lunch and dinner' }) };
   WB.TEMPLATES = T;
   WB.buildTemplate = function (key, name) {
     const t = T[key] || T.blank;
@@ -3329,6 +3417,7 @@ a{color:var(--ui-a2)}
       settings: { title: name || 'My website', description: '' },
       header: b.header, footer: b.footer, pages: b.pages
     };
+    if (b.shop) site.shop = b.shop;
     return WB.normalizeSite(site);
   };
 })();
@@ -4720,10 +4809,45 @@ WB.AI_DEMO_PLAN = function (a) {
         const nav = draft.header && draft.header.els.find((e) => e.t === 'nav'); if (nav) nav.c.logo = name;
         if (draft.footer) { const f = draft.footer.els.find((e) => e.t === 'heading'); if (f) f.c = esc(name); }
         const row = await Store.create({ name, slug, draft });
+        const tp = chosen !== 'ai' && WB.TEMPLATES[chosen] && WB.TEMPLATES[chosen].products;
+        if (tp && tp.length) {
+          // starter products for shop templates: the owner edits names, prices and photos in the Shop tab
+          for (let i = 0; i < tp.length; i++) { try { await Store.saveProduct(row.id, Object.assign({}, tp[i], { sort: i })); } catch (e) { console.warn('starter product', e); break; } }
+        }
         m.remove(); openEditor(row.id);
       } catch (e) { btn.disabled = false; toast(e.message, 'bad', 5000); }
     };
     setTimeout(() => nm.focus(), 50);
+  }
+
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve();
+    return new Promise((ok, bad) => {
+      const s = document.createElement('script');
+      s.src = CFG.qrLib || new URL('lib/qrcode.js', location.href).href;
+      s.onload = () => ok(); s.onerror = () => bad(new Error('Could not load the QR code maker. Check your connection and try again.'));
+      document.head.appendChild(s);
+    });
+  }
+  async function qrPoster(row, site) {
+    try { await loadQrLib(); } catch (e) { return toast(e.message, 'bad', 5000); }
+    let url = Store.viewUrl(row);
+    if (!/^https?:/i.test(url)) url = new URL(url, location.href).href;
+    url += '#shop';
+    const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    const svgTag = q.createSvgTag({ cellSize: 10, margin: 2, scalable: true });
+    const name = (site.name || row.name || 'Our shop');
+    const acc = WB.color(site.theme.colors.accent, '#d16d8e'), fg = WB.color(site.theme.colors.onaccent, '#ffffff');
+    const poster = '<div class="qrp" style="--qa:' + esc(acc) + ';--qf:' + esc(fg) + '"><div class="qrp-top">' + esc(name) + '</div><div class="qrp-body"><h2>Scan to order</h2><p>Choose, pay on your phone,<br>then pick up at the counter.</p><div class="qrp-code">' + svgTag + '</div><small>' + esc(url.replace(/^https?:\/\//, '')) + '</small></div></div>';
+    const css = '.qrp{width:100%;max-width:420px;margin:0 auto;border-radius:22px;overflow:hidden;background:#fff;color:#1d1d1f;font-family:Inter,system-ui,sans-serif;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.18)}.qrp-top{background:var(--qa);color:var(--qf);font-weight:700;font-size:22px;padding:22px 18px}.qrp-body{padding:26px 30px 30px}.qrp h2{margin:0 0 6px;font-size:34px;letter-spacing:-.02em}.qrp p{margin:0 0 18px;color:#555;font-size:16px;line-height:1.45}.qrp-code svg{width:100%;height:auto;display:block}.qrp small{display:block;margin-top:12px;color:#888;font-size:12px;word-break:break-all}';
+    const m = modal('<h2>Your counter QR code</h2><p class="muted" style="margin:0 0 14px">It opens the shop on your published website. Publish first, then print it and put it on your counter or in your window.</p><style>' + css + '.qrp-m{max-width:330px}</style>' + poster.replace('class="qrp"', 'class="qrp qrp-m"') + '<div class="acts"><button class="btn" data-x>Close</button><button class="btn" id="qr-dl">Download picture</button><button class="btn pri" id="qr-pr">Print</button></div>');
+    $('[data-x]', m).onclick = () => m.close();
+    $('#qr-dl', m).onclick = () => { const a = document.createElement('a'); a.href = q.createDataURL(12, 4); a.download = 'qr-code.gif'; a.click(); };
+    $('#qr-pr', m).onclick = () => {
+      const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print the poster.', 'bad', 5000);
+      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>QR code · ' + esc(name) + '</title><style>@page{margin:14mm}body{margin:0;padding:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' + css + '.qrp{box-shadow:none;border:1px solid #ddd}</style></head><body>' + poster + '<script>setTimeout(function(){print()},300)<\/script></body></html>');
+      w.document.close();
+    };
   }
 
   async function showMessages(row) {
@@ -5750,6 +5874,7 @@ WB.AI_DEMO_PLAN = function (a) {
           (sh.pickup && sh.pickup.on ? '<label class="field"><span>Pick-up details</span><input class="inp" data-site="shop.pickup.note" value="' + esc(sh.pickup.note || '') + '" placeholder="12 Example St, Tue–Sun 10am–4pm"></label>' : '') +
           '</div><p class="i-note" style="margin-top:8px">Gift vouchers and downloads need no delivery — customers get their codes and download links straight after paying.</p>' +
           '<h4>' + I('mail') + ' Orders</h4><div class="i-acts"><button class="btn sm pri" data-shop="orders">View orders &amp; vouchers</button></div>' +
+          '<h4>' + I('grid') + ' Counter QR code</h4><p class="i-note" style="margin:0 0 8px">Print it for your counter or window. Customers scan it, choose, pay on their phone, then pick up at the counter.</p><div class="i-acts"><button class="btn sm" data-shop="qr">Make my QR code</button></div>' +
           '<p class="i-note" style="margin-top:10px">Changes to delivery options go live when you press <b>Publish</b>. Products and stock update instantly.</p>';
       }
       if (S.tab === 'settings') {
@@ -5775,6 +5900,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (sa.dataset.shop === 'add') return productModal(null);
         if (sa.dataset.shop === 'recheck') { S.shopStatus = null; renderLeft(); return loadShopStatus(); }
         if (sa.dataset.shop === 'orders') return ordersModal();
+        if (sa.dataset.shop === 'qr') return qrPoster(S.row, S.site);
         if (sa.dataset.shop === 'connect') {
           sa.disabled = true;
           try { const r = await Store.shopApi('connect', { site_id: S.row.id }); await saveNow(); location.href = r.url; } catch (er) { toast(er.message, 'bad', 6000); sa.disabled = false; }
