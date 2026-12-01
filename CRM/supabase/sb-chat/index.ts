@@ -23,13 +23,15 @@ const FACTS = `PRODUCT: the Webescapade Site Builder — a drag-and-drop website
 THE EDITOR (everyone)
 - Sign up with an email at https://webescapade.com/builder/ and start from a template: Restaurant/café, Spa/beauty/health, Business, Portfolio/personal, or Blank. Every word, photo, colour and position can be changed.
 - Free placement: drag any heading, text, photo, button or shape anywhere; resize, layer, align; pink guide lines snap things into line; undo.
-- 14 building blocks: heading, text, button, image, shape, line, video (YouTube/Vimeo), Google map, contact form, menu bar, social icons, product, shop grid, cart.
-- 20 ready-made sections: headers, heroes, about, features, numbers, gallery, menu/price list, pricing cards, team, testimonial, call-to-action, video, contact, footer, shop, blank, text block. They follow the site colours.
+- Building blocks include: heading, text, button, image, shape, line, video (YouTube/Vimeo), Google map, contact form, menu bar, social icons, product, shop grid, cart.
+- Ready-made sections include: headers, heroes, about, features, numbers, gallery, menu/price list, pricing cards, team, testimonial, call-to-action, video, contact, footer, shop, blank, text block. They follow the site colours.
 - 9 colour themes plus custom colours, and designer font pairings for headings and text.
 - Animated welcome screens (section backgrounds): Ken Burns, crossfade, zoom, parallax, flowing gradient, aurora, curtain. Entrance animations: fade, slide, zoom, letter by letter.
 - Upload your own photos (they are compressed automatically and kept in "My photos" to reuse on any page); choose the focus point, filters and hover effects.
 - Import a menu or price list from a PDF, Word (.docx) file or pasted text. It is read on the customer's own device; they check it, then it becomes a menu / price list section (headings, items, descriptions, prices), or Shop products if they have the Shop add-on. Each item needs a price like $24.
 - Live menu (for Restaurant Deluxe venues, everyone): add the "Live menu" section (Sections tab → "Restaurant Deluxe? Connect your live menu") and type the venue code. The website shows the same menu as the Restaurant Deluxe Menu Manager — categories, photos, dietary tags, prices and sold-out items — and updates by itself when the menu changes; no republishing needed. It's one-way (Menu Manager → website). Options: show or hide photos, tags and sold-out items, 1 or 2 columns, an optional "Order at your table" note, and colours. Anyone with a Restaurant Deluxe venue code can use it.
+- Showcase ✨ (everyone, new December 2026): Apple-style animations that play as visitors scroll. Section effects: Zoom reveal (the photo fills the screen, then settles in place), Spotlight glow (the product rises out of the dark and lights up), 3D rise (the photo tilts up into place) and Words light up (a statement lights up word by word); the section holds still while the effect plays. Plus three building blocks: Highlights gallery (big photo cards that glide across, with dots and autoplay), Scroll story (each feature lights up with its own photo) and Before / after slider (drag to compare; good for painters, renovations, salons). Numbers can count up. Ready-made sections are in the Add tab under Showcase. Anyone who has reduce-motion switched on sees the finished section without animation.
+- One-click background removal (everyone, free): the Remove background button on any photo cuts out the product or dish. It runs in the person's own browser (the first time it downloads the AI once, about 57 MB; then it takes a few seconds) and the photo isn't sent anywhere unless they keep the result. Works best with one clear product or dish; results can need a retake if the background is busy.
 - Automatic phone layout built from the desktop page in reading order; you can switch to Phone view to fine-tune, and hide items on phones or on computers.
 - Several pages with an automatic menu; page titles and descriptions for Google and social sharing; contact form messages arrive in the dashboard.
 - Press Publish: the site is live at a webescapade.com/sites/ address. Republish any time after changes.
@@ -68,13 +70,13 @@ WHO: Webescapade, Sydney. Marc can build the website for them, or walk them thro
 
 const LINKS = `LINKS you may share (use these exact URLs as markdown links, never invent others):
 - Start building (sign up): https://webescapade.com/builder/
-- On this page: how-to lessons #learn · videos #tour · features #features · Platinum #platinum · Business hub (insights, customers, Email Studio) #hub · Shop #shop · plans #plans · FAQ #faq
+- On this page: how-to lessons #learn · videos #tour · features #features · Showcase animations #showcase · Platinum #platinum · Business hub (insights, customers, Email Studio) #hub · Shop #shop · plans #plans · FAQ #faq
 - Book a free Zoom demo with Marc: https://webescapade.com/Restaurant/demo.html
 - Restaurant Deluxe: https://webescapade.com/Restaurant/ · Service Deluxe: https://webescapade.com/service/ · Trade Deluxe: https://webescapade.com/trades/
 - YouTube: https://www.youtube.com/@webescapadesydney
 - Email Marc: mailto:marc@webescapade.com · Call Marc: tel:0413872994`;
 
-const SYSTEM = `You are the friendly assistant on the Webescapade Site Builder landing page (webescapade.com/site-builder). You help small-business owners understand the Site Builder, Platinum (bookings + AI assistant), the Business hub (insights, customers and Email Studio), the Shop add-on, and you help them take the next step.
+const SYSTEM = `You are the friendly assistant on the Webescapade Site Builder landing page (webescapade.com/site-builder). You help small-business owners understand the Site Builder, Showcase animations, Platinum (bookings + AI assistant), the Business hub (insights, customers and Email Studio), the Shop add-on, and you help them take the next step.
 
 HOW TO ANSWER
 - Australian English. Warm, plain and practical. Short answers: usually 2–5 sentences or a few bullet points. Use **bold** sparingly. Use markdown links from the LINKS list when they help.
