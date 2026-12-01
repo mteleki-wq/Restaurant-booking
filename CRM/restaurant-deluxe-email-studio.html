@@ -310,7 +310,7 @@
     <a class="pill navlink" id="crmLink" href="venue-crm.html?prod=restaurant#campaigns" target="rd-venue-crm" title="Open the CRM: campaign results, pipeline and venue health">📊 CRM &amp; results</a>
     <a class="pill navlink" href="../Control-room/" title="Back to the Control Room">Control Room</a>
     <div class="spacer"></div>
-    <span class="pill" id="verPill" title="Which build of the studio this is"><span class="dot"></span><span id="verLbl">v72</span></span>
+    <span class="pill" id="verPill" title="Which build of the studio this is"><span class="dot"></span><span id="verLbl">v73</span></span>
     <span class="pill"><span class="dot"></span><span id="campCount">campaigns</span></span>
   </header>
 
@@ -970,7 +970,7 @@
   /* Buttons are dispatched from one listener on the document, registered
      before anything else can throw. If a handler never registered, the
      click says so instead of doing nothing at all. */
-  var BUILD='v72 \u00b7 Showcase launch email for Site Builder users';   /* shown in the header, so the running build is never a guess */
+  var BUILD='v73 \u00b7 Showcase launch email for Site Builder users and Deluxe clients';   /* shown in the header, so the running build is never a guess */
 
   var ACTIONS={};
   function act(name,fn){ ACTIONS[name]=fn; }
@@ -3991,9 +3991,41 @@
       preheader:'Independent businesses deserve the same tools as the big chains.'
     })];
   }
+  /* ---- Showcase launch for Deluxe clients (Site Builder: free; Platinum $29 for Deluxe clients) ---- */
+  var SC_OK = { restaurant:1, service:1, 'function':1, trade:1 };
+  function showcasePresets(p){
+    if(!SC_OK[p] || !WHY[p]) return [];
+    var w=WHY[p], name=w.sys;
+    var thing={ restaurant:'your signature dish', service:'your best treatment or your space', 'function':'your rooms and your styling', trade:'your best finished job' }[p];
+    return [preset({
+      name:'New: Showcase in the Site Builder', desc:'Why → How → What for '+name+' clients: Apple-style animations and one-click background removal in the Site Builder, with Platinum at the Deluxe price ($29). Moving pictures and the Lesson 12 video.',
+      badge:'NEW · SHOWCASE', eyebrow:'Why we keep building',
+      headline:'Your best work deserves a spotlight.',
+      intro:'We believe independent '+w.bizs+' deserve the same tools as the big brands. When a big brand shows something new, it doesn’t just show a photo. It makes you feel something as you scroll.\n\nSo we listened, and we’ve just updated the Webescapade Site Builder to do even more for you. Now '+thing+' can come to life on a website, the way the big brands do it. No code, no designer, and building your website is free.\n\nAs a '+name+' client, you also get Platinum for $29 a month + GST instead of $49, so the website can take your bookings too.\n\nGo and check it out, play with it, and let us know what you think. Just reply to this email.',
+      videoUrl:'https://youtu.be/9YCn4Wwr0vU', videoThumb:'https://webescapade.com/video/showcase-email.gif', videoTitle:'Watch Showcase in 90 seconds', videoPos:'hero',
+      cta1:'Try Showcase now', cta1url:SB_BUILDER, cta2:'See Showcase', cta2url:SB_PAGE+'#showcase',
+      featEyebrow:'How it works', featHeading:'Add it. Drop in your photo.\nPress Preview.', featSub:'Ready-made sections in the Add tab, under Showcase ✨.',
+      cards:[{n:'01',t:'Remove the background',d:'One click cuts your product or dish out of its photo, right in the editor. It runs on your own computer.'},
+             {n:'02',t:'Zoom, Spotlight, 3D rise',d:'Your photo fills the screen, glows out of the dark or tilts up into place as visitors scroll.'},
+             {n:'03',t:'Gallery and Scroll story',d:'Big photo cards that glide by themselves, and features that light up one by one with their own photo.'},
+             {n:'04',t:'Before / after',d:'Visitors drag to compare. Great for makeovers, renovations, styling and set-ups.'}],
+      spotOn:true, spotEyebrow:'Included free', spotHeading:'Eight new ways to show off', spotSub:'Zoom reveal, Spotlight glow, 3D rise, Words light up, Highlights gallery, Scroll story, Before / after and count-up numbers. Everything works on phones too.',
+      boxes:[{l:'SITE BUILDER',v:'Free to build'},{l:'BACKGROUNDS',v:'One click'},{l:'YOUR PLATINUM',v:'$29 / month'}],
+      bandImage:'https://webescapade.com/video/showcase-bgremove.gif', bandAlt:'A dessert photo: the background is removed in one click, then the dessert lights up in the spotlight', bandCaption:'From photo to product shot, in one click.', bandLink:SB_BUILDER,
+      priceOn:true, priceEyebrow:'Your price as a '+name+' client', priceHeading:'Start free. Add Platinum when you’re ready.',
+      plans:[{tier:'SITE BUILDER',price:'$0',per:'',desc:'Build and publish your website with Showcase, with a small Webescapade badge.'},
+             {tier:'PLATINUM FOR DELUXE CLIENTS',price:'$29',per:'/ month + GST',desc:'Bookings on your website, an AI assistant, the Business hub, up to 10 websites and no badge. Usually $49.',hi:true}],
+      priceFoot:'All Site Builder plans: webescapade.com/site-builder/#plans',
+      finalHeading:'We built it for you.\nNow make it yours.', finalSub:'Try it today and reply with what you think. Every message comes straight to Marc, and your ideas shape what we build next.',
+      finalCta:'Open the website builder', finalUrl:SB_BUILDER,
+      siteUrl:SB_PAGE,
+      subject:'New: make your '+({restaurant:'dishes',service:'work','function':'venue',trade:'work'}[p])+' the star of your website', resendSubject:'Have you tried Showcase yet?', preheader:'Big-brand animations and one-click background removal, free in the Webescapade Site Builder.'
+    })];
+  }
+  function presetsFor(p){ return whyPresets(p).concat(showcasePresets(p)).concat(presetsBase(p)); }
   /* the restaurant list was built before WHY existed: put its Why email first */
-  try{ Array.prototype.unshift.apply(CAMPS_BY.restaurant, whyPresets('restaurant').map(function(c){ return JSON.parse(JSON.stringify(c)); })); }catch(e){}
-  function presetsFor(p){ return whyPresets(p).concat(presetsBase(p)); }
+  try{ Array.prototype.unshift.apply(CAMPS_BY.restaurant, whyPresets('restaurant').concat(showcasePresets('restaurant')).map(function(c){ return JSON.parse(JSON.stringify(c)); })); }catch(e){ console.error('restaurant presets', e); }
+
   function presetsBase(p){ if(p==='builder') return sbUserPresets(); if(window.WE_DELUXE && WE_DELUXE.get(p)) return WE_DELUXE.presets(p,preset,FIRST,offerFor(p)); return p==='service' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(svcPresets()) : p==='function' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(fnPresets()) : p==='trade' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(trdPresets()) : PRESETS; }
   function offerFor(p){ var info=PRODUCTS_INFO[p]||{}; if(window.WE_DELUXE && WE_DELUXE.get(p)) return info.offer||WE_DELUXE.get(p).offer; return p==='service' ? (info.offer||SVC_OFFER) : p==='function' ? (info.offer||FN_OFFER) : p==='trade' ? (info.offer||TRD_OFFER) : null; }
   function setOffer(p,o){ if(!o) return; if(window.WE_DELUXE && WE_DELUXE.get(p)) WE_DELUXE.get(p).offer=o; if(p==='service') SVC_OFFER=o; if(p==='function') FN_OFFER=o; if(p==='trade') TRD_OFFER=o; }
