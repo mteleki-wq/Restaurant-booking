@@ -1483,8 +1483,13 @@ document.addEventListener('keydown',function(e){if(!m.hidden&&e.key==='Escape')h
   (function(){
     if (location.hash.length < 2) return;
     var moved = false; ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){ addEventListener(ev, function(){ moved = true; }, {once:true, passive:true}); });
-    function fix(){ var el; try { el = document.querySelector(location.hash); } catch(e){ return; } if (el && !moved && Math.abs(el.getBoundingClientRect().top - 72) > 30) el.scrollIntoView(); }
-    if (document.readyState === 'complete') fix(); else addEventListener('load', fix);
+    function fix(){
+      var el; try { el = document.querySelector(location.hash); } catch(e){ return; }
+      if (!el || moved || Math.abs(el.getBoundingClientRect().top - 72) <= 30) return;
+      var h = document.documentElement, sb = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; // jump, don't glide through the whole page
+      el.scrollIntoView(); h.style.scrollBehavior = sb;
+    }
+    fix(); addEventListener('load', fix); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fix);
     setTimeout(fix, 2500);
   })();
 
