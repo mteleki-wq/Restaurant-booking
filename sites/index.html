@@ -239,6 +239,7 @@ body{min-height:100vh}
     sec.mh = sec.mh == null ? null : num(sec.mh, 40, 8000, 500);
     sec.mcustom = !!sec.mcustom && sec.mh != null;
     sec.bg = sec.bg && typeof sec.bg === 'object' ? sec.bg : { type: 'color', color: '@bg' };
+    if (sec.fx && (typeof sec.fx !== 'object' || WB.FX.indexOf(sec.fx.type) < 1)) delete sec.fx;
     sec.els = (Array.isArray(sec.els) ? sec.els : []).map(normEl).filter(Boolean);
     return sec;
   }
@@ -745,7 +746,7 @@ body{min-height:100vh}
     }
     return w;
   }
-  const ANIMS = ['fade', 'fadeUp', 'fadeDown', 'slideLeft', 'slideRight', 'zoomIn', 'blurIn', 'flipUp', 'letters'];
+  const ANIMS = ['fade', 'fadeUp', 'fadeDown', 'slideLeft', 'slideRight', 'zoomIn', 'blurIn', 'flipUp', 'letters', 'countUp'];
   WB.ANIMS = ANIMS;
   WB.renderEl = renderEl;
 
@@ -871,8 +872,40 @@ body{min-height:100vh}
     if (sec.overlay) S.classList.add('wb-overlay');
     if (sec.sticky && !ctx.editor) S.classList.add(sec.overlay ? 'wb-fixed' : 'wb-sticky');
     if (sec.scrollBg) S.style.setProperty('--wb-scroll-bg', color(sec.scrollBg, 'rgba(12,12,18,.86)'));
+    /* showcase on scroll (Apple-style): the section holds still while the visitor scrolls and the effect plays */
+    const fx = sec.fx && WB.FX.indexOf(sec.fx.type) > 0 ? sec.fx.type : '';
+    const site = ctx.site || {};
+    if (fx && sec !== site.header && sec !== site.footer) {
+      const big = WB.fxTarget(sec);
+      if (ctx.editor) {
+        if (!ctx.thumb) {
+          const bd = document.createElement('div'); bd.className = 'wb-fxbadge';
+          bd.textContent = '✨ ' + WB.FX_NAME[fx] + ' · plays as visitors scroll (Preview)';
+          S.appendChild(bd);
+        }
+      } else if (fx === 'words' || big) {
+        const st = document.createElement('div');
+        st.className = 'wb-fxs';
+        st.style.height = S.style.height;
+        while (S.firstChild) st.appendChild(S.firstChild);
+        S.appendChild(st);
+        S.style.height = '';
+        S.classList.add('wb-fx', 'wb-fx-' + fx);
+        S.dataset.fx = fx;
+        S.dataset.fxlen = { short: 0.6, normal: 1, long: 1.6 }[sec.fx.len] || 1;
+        if (big) S.dataset.fxt = big.id;
+      }
+    }
     return S;
   }
+  WB.FX = ['none', 'zoom', 'spot', 'tilt', 'words'];
+  WB.FX_NAME = { zoom: 'Zoom reveal', spot: 'Spotlight', tilt: '3D rise', words: 'Words light up' };
+  // the photo the showcase plays on: the biggest photo in the section
+  WB.fxTarget = function (sec) {
+    let best = null, area = 0;
+    (sec.els || []).forEach((e) => { if (e.t !== 'image') return; const a = (e.w || 0) * (e.h || 0); if (a > area) { area = a; best = e; } });
+    return best;
+  };
   WB.renderSection = renderSection;
 
   WB.computeK = function (width, device) {
@@ -998,6 +1031,134 @@ body{min-height:100vh}
       window.addEventListener('resize', onScroll);
       offs.push(() => { scroller.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); });
       run();
+    }
+    /* count-up numbers: "2,400" counts from 0 when it comes into view */
+    root.querySelectorAll('.wb-a-countUp .wb-txt').forEach((tx) => {
+      const walker = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT); let tn, node = null, m = null;
+      while ((tn = walker.nextNode())) { m = tn.nodeValue.match(/\d[\d,]*(\.\d+)?/); if (m) { node = tn; break; } }
+      if (!node) return;
+      const raw = m[0], dec = (m[1] || '').length ? m[1].length - 1 : 0, comma = raw.indexOf(',') >= 0, end = parseFloat(raw.replace(/,/g, ''));
+      const pre = node.nodeValue.slice(0, m.index), post = node.nodeValue.slice(m.index + raw.length);
+      const fmt = (v) => { let s = v.toFixed(dec); if (comma) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); return pre + s + post; };
+      node.nodeValue = fmt(0);
+      const w = tx.closest('.wb-anim');
+      const go = () => { const t0 = performance.now(), dur = 1700; const step = (now) => { const q = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - q, 3); node.nodeValue = fmt(end * e); if (q < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+      if (!w || !('MutationObserver' in window)) { node.nodeValue = fmt(end); return; }
+      if (w.classList.contains('wb-on')) { go(); return; }
+      const mo = new MutationObserver(() => { if (w.classList.contains('wb-on')) { mo.disconnect(); setTimeout(go, (parseFloat(w.style.getPropertyValue('--wb-delay')) || 0) * 1000); } });
+      mo.observe(w, { attributes: true, attributeFilter: ['class'] });
+      offs.push(() => mo.disconnect());
+    });
+
+    /* showcase on scroll */
+    const fxs = Array.from(root.querySelectorAll('.wb-fx'));
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (fxs.length && !still) {
+      const scroller = opts.scroller || window;
+      const vh = () => (opts.scroller ? opts.scroller.clientHeight : window.innerHeight);
+      const scTop = () => (opts.scroller ? opts.scroller.getBoundingClientRect().top : 0);
+      const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      const ph = (p, a, b) => clamp((p - a) / (b - a));
+      const ease = (v) => v * v * (3 - 2 * v);
+      const items = fxs.map((S) => {
+        const st = S.firstElementChild, inn = st.querySelector('.wb-in'), type = S.dataset.fx;
+        const T = S.dataset.fxt ? inn.querySelector('.wb-el[data-id="' + S.dataset.fxt + '"]') : null;
+        const others = Array.from(inn.children).filter((n) => n !== T && (n.classList.contains('wb-el') || n.classList.contains('wb-fg')));
+        // the scroll drives these now: show them in their final state and let the effect fade them
+        Array.from(inn.querySelectorAll('.wb-anim')).concat(Array.from(inn.querySelectorAll('.wb-ch'))).forEach((n) => { n.classList.add('wb-on'); n.style.transition = 'none'; });
+        others.forEach((n) => { n.style.transition = 'none'; n.style.willChange = 'opacity,transform'; });
+        const it = { S, st, inn, T, others, type, words: [] };
+        if (T) {
+          T.classList.add('wb-fxt'); T.style.transition = 'none';
+          if (type === 'spot') {
+            const g = document.createElement('i'); g.className = 'wb-fx-glow'; T.insertBefore(g, T.firstChild); it.glow = g;
+            const sw = document.createElement('i'); sw.className = 'wb-fx-sweep'; sw.innerHTML = '<b></b>';
+            const c = T.querySelector('.wb-c'); if (c) sw.style.borderRadius = getComputedStyle(c).borderRadius;
+            T.appendChild(sw); it.sweep = sw.firstChild;
+          }
+          if (type === 'tilt') T.style.transformOrigin = '50% 100%';
+        }
+        if (type === 'words') {
+          inn.querySelectorAll('.wb-txt').forEach((tx) => {
+            if (tx.querySelector('.wb-w')) { it.words.push.apply(it.words, tx.querySelectorAll('.wb-w')); return; }
+            const walker = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT); const texts = []; let tn;
+            while ((tn = walker.nextNode())) texts.push(tn);
+            texts.forEach((t2) => {
+              const frag = document.createDocumentFragment();
+              t2.nodeValue.split(/(\s+)/).forEach((wd) => {
+                if (!wd) return;
+                if (/^\s+$/.test(wd)) { frag.appendChild(document.createTextNode(wd)); return; }
+                const sp = document.createElement('span'); sp.className = 'wb-fw'; sp.textContent = wd; frag.appendChild(sp); it.words.push(sp);
+              });
+              t2.replaceWith(frag);
+            });
+          });
+        }
+        return it;
+      });
+      const measure = () => {
+        items.forEach((it) => {
+          const v = vh(), H0 = Math.ceil(it.inn.offsetHeight * (parseFloat(it.inn.dataset.k) || 1));
+          // the stage fills the screen while it holds still; the section's content sits in the middle of it
+          it.st.style.minHeight = v + 'px';
+          it.inn.style.top = Math.max(0, Math.round((it.st.offsetHeight - H0) / 2)) + 'px';
+          const H = it.st.offsetHeight;
+          it.extra = Math.round(v * parseFloat(it.S.dataset.fxlen || 1));
+          it.S.style.height = (H + it.extra) + 'px';
+          it.stick = Math.min(0, v - H);
+          it.st.style.top = it.stick + 'px';
+          it.k = parseFloat(it.inn.dataset.k) || 1;
+          if (it.T) {
+            const old = it.T.style.transform; it.T.style.transform = 'none';
+            const r = it.T.getBoundingClientRect(), s = it.st.getBoundingClientRect();
+            it.T.style.transform = old;
+            const vis = Math.min(s.height, v);
+            it.cover = Math.max(s.width / Math.max(1, r.width), vis / Math.max(1, r.height)) * 1.04;
+            it.dx = (s.width / 2 - (r.left - s.left + r.width / 2)) / it.k;
+            it.dy = (vis / 2 - (r.top - s.top + r.height / 2) - it.stick) / it.k;
+          }
+        });
+      };
+      const fade = (it, o) => it.others.forEach((n) => { n.style.opacity = o.toFixed(3); n.style.transform = o < 1 ? 'translateY(' + (28 * (1 - o)).toFixed(1) + 'px)' : ''; });
+      const paint = () => {
+        const top0 = scTop();
+        items.forEach((it) => {
+          const top = it.S.getBoundingClientRect().top - top0;
+          if (top > vh() + 200 || top < -(it.S.offsetHeight + 200)) return;
+          const p = clamp((it.stick - top) / Math.max(1, it.extra));
+          const T = it.T;
+          if (it.type === 'zoom' && T) {
+            const e = ease(ph(p, 0, 0.7)), q = 1 - e;
+            T.style.transform = q > 0.001 ? 'translate(' + (it.dx * q).toFixed(1) + 'px,' + (it.dy * q).toFixed(1) + 'px) scale(' + (1 + (it.cover - 1) * q).toFixed(4) + ')' : '';
+            T.style.zIndex = q > 0.001 ? 900 : '';
+            fade(it, ease(ph(p, 0.55, 0.95)));
+          } else if (it.type === 'spot' && T) {
+            const e = ease(ph(p, 0, 0.75));
+            T.style.transform = 'scale(' + (0.86 + 0.14 * e).toFixed(4) + ')';
+            const c = T.querySelector('.wb-c'); if (c) c.style.filter = e < 1 ? 'brightness(' + (0.12 + 0.88 * e).toFixed(3) + ') saturate(' + (0.6 + 0.4 * e).toFixed(3) + ')' : '';
+            if (it.glow) { it.glow.style.opacity = (0.95 * e).toFixed(3); it.glow.style.transform = 'scale(' + (0.45 + 0.75 * e).toFixed(3) + ')'; }
+            if (it.sweep) it.sweep.style.transform = 'translateX(' + (-160 + 420 * ph(p, 0.3, 0.85)).toFixed(1) + '%) skewX(-14deg)';
+            fade(it, ease(ph(p, 0.5, 0.95)));
+          } else if (it.type === 'tilt' && T) {
+            const e = ease(ph(p, 0, 0.8)), q = 1 - e;
+            T.style.transform = q > 0.001 ? 'perspective(1400px) translateY(' + (160 * q / it.k).toFixed(1) + 'px) rotateX(' + (42 * q).toFixed(2) + 'deg) scale(' + (0.8 + 0.2 * e).toFixed(4) + ')' : '';
+            T.style.opacity = (0.3 + 0.7 * e).toFixed(3);
+            fade(it, ease(ph(p, 0.5, 0.95)));
+          } else if (it.type === 'words') {
+            const n = it.words.length || 1;
+            it.words.forEach((w, i) => { const v = clamp(p * 1.2 * n - i); w.style.opacity = (0.14 + 0.86 * v).toFixed(3); });
+          }
+        });
+      };
+      let tick = false;
+      const onS = () => { if (!tick) { tick = true; requestAnimationFrame(() => { tick = false; paint(); }); } };
+      const onR = () => requestAnimationFrame(() => { measure(); paint(); });
+      measure(); paint();
+      // photos load late: measure again once they have their size
+      root.querySelectorAll('.wb-fx img').forEach((im) => { if (!im.complete) im.addEventListener('load', onR, { once: true }); });
+      scroller.addEventListener('scroll', onS, { passive: true });
+      window.addEventListener('resize', onR);
+      offs.push(() => { scroller.removeEventListener('scroll', onS); window.removeEventListener('resize', onR); });
     }
     return function destroy() { timers.forEach(clearInterval); offs.forEach((f) => f()); };
   };
@@ -1434,6 +1595,15 @@ body{min-height:100vh}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
+.wb-a-countUp{transform:translateY(24px)}
+.wb-fx{position:relative}
+.wb-fxs{position:sticky;top:0;overflow:hidden}
+.wb-fxt{will-change:transform}
+.wb-fx-glow{position:absolute;left:-30%;top:-30%;right:-30%;bottom:-30%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c-accent) 75%,transparent),color-mix(in srgb,var(--c-accent2) 30%,transparent) 55%,transparent 72%);filter:blur(24px);opacity:0;z-index:-1;pointer-events:none}
+.wb-fx-sweep{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.wb-fx-sweep b{position:absolute;top:-30%;bottom:-30%;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);mix-blend-mode:soft-light;transform:translateX(-160%) skewX(-14deg)}
+.wb-fw{transition:opacity .12s linear}
+.wb-fxbadge{position:absolute;right:14px;top:14px;z-index:40;background:rgba(20,18,36,.88);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .wb-w{display:inline-block;white-space:nowrap}
 .wb-ch{display:inline-block;opacity:0;transform:translateY(.55em) rotate(4deg);transition:opacity .6s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--wb-delay,0s) + var(--i) * 32ms)}
 .wb-on .wb-ch{opacity:1;transform:none}
