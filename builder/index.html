@@ -351,6 +351,36 @@ a{color:var(--ui-a2)}
 
 .tpl .pv .tpv-img{display:block;width:100%;height:auto}
 
+/* photo studio */
+.pst{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:18px;align-items:start}
+.pst-view{position:relative;background:#0c0c10;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:300px}
+.pst-view canvas{display:block;max-width:100%;max-height:62vh;touch-action:none;cursor:grab}
+.pst-view canvas:active{cursor:grabbing}
+.pst-busy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,10,14,.82);color:#fff;text-align:center;padding:20px}
+.pst-busy[hidden],.pst-hint[hidden]{display:none}
+.pst-busy span{font-size:12.5px;color:#bbb}
+.pst-hint{position:absolute;left:10px;bottom:10px;font-size:11.5px;color:#fff;background:rgba(0,0,0,.45);padding:4px 9px;border-radius:99px;pointer-events:none}
+.pst-side{max-height:72vh;overflow:auto;padding-right:4px}
+.pst-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:13.5px;margin:4px 0 8px}
+.pst-g{font-size:11.5px;color:var(--ui-mut,#9a9ab0);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 6px}
+.pst-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pst-t{background:var(--ui-p2,#1c1c24);border:2px solid transparent;border-radius:10px;padding:0;overflow:hidden;cursor:pointer;color:inherit;text-align:left}
+.pst-t img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.pst-t span{display:block;font-size:11px;padding:4px 6px 5px;line-height:1.25}
+.pst-t .pst-orig{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;font-size:26px;background:linear-gradient(135deg,#6d5df6,#38bdf8);padding:0}
+.pst-keep{display:flex!important;align-items:center;gap:10px;width:100%;margin-bottom:4px}
+.pst-keep .pst-orig{width:64px;height:46px;aspect-ratio:auto;font-size:20px;flex:none}
+.pst-keep span:last-child{font-size:12px;padding:6px 4px}
+.pst-left{min-width:0}
+.pst-t.on{border-color:var(--ui-acc,#8b5cf6)}
+.pst-ctl{display:grid;gap:8px;margin-top:6px}
+.pst-r{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:8px;font-size:12.5px}
+.pst-r input{width:100%}
+.pst-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.pst-shape{gap:6px}.pst-shape span{margin-right:4px}
+.pst-bdo{display:grid;gap:8px}
+@media(max-width:760px){.pst{grid-template-columns:1fr}.pst-side{max-height:none}}
+
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
 .hub{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -4175,6 +4205,145 @@ WB.AI_DEMO_PLAN = function (a) {
   };
 })();
 
+/* Webescapade Site Builder — Photo studio.
+ * Puts a cut-out product or dish on a nicer background (or just tidies the original photo):
+ * soft shadow, light matched to the new background, brightness / warmth / colour.
+ * Everything runs in the browser on a canvas; nothing is sent anywhere until the owner keeps the result.
+ */
+(function () {
+  const WB = (window.WB = window.WB || {});
+  const base = () => (window.WB_CONFIG && window.WB_CONFIG.backdropBase) || new URL('backdrops/', location.href).href;
+
+  // id, name, kind ('flat' = photo taken from above, 'side' = photo taken from the side), table line (0..1 from top, side scenes)
+  WB.BACKDROPS = [
+    { id: 'side-restaurant', name: 'Restaurant evening', kind: 'side', floor: 0.6 },
+    { id: 'side-cafe', name: 'Café daylight', kind: 'side', floor: 0.6 },
+    { id: 'side-kitchen', name: 'Marble bench', kind: 'side', floor: 0.6 },
+    { id: 'side-studio', name: 'Studio white', kind: 'side', floor: 0.75 },
+    { id: 'side-blush', name: 'Soft blush', kind: 'side', floor: 0.75 },
+    { id: 'side-sage', name: 'Soft sage', kind: 'side', floor: 0.75 },
+    { id: 'side-night', name: 'Night', kind: 'side', floor: 0.75 },
+    { id: 'flat-oak', name: 'Oak table', kind: 'flat' },
+    { id: 'flat-walnut', name: 'Dark wood', kind: 'flat' },
+    { id: 'flat-marble', name: 'White marble', kind: 'flat' },
+    { id: 'flat-slate', name: 'Slate', kind: 'flat' },
+    { id: 'flat-linen', name: 'Linen', kind: 'flat' },
+    { id: 'flat-terrazzo', name: 'Terrazzo', kind: 'flat' }
+  ];
+  WB.backdropUrl = (id, thumb) => base() + (thumb ? 't-' : '') + id + '.jpg';
+
+  const cache = {};
+  WB.studioImage = function (src) {
+    if (cache[src]) return cache[src];
+    cache[src] = new Promise((res, rej) => {
+      const im = new Image();
+      if (!/^(data|blob):/.test(src)) im.crossOrigin = 'anonymous';
+      im.onload = () => res(im);
+      im.onerror = () => { delete cache[src]; rej(new Error('That picture could not be opened. Please try again.')); };
+      im.src = src;
+    });
+    return cache[src];
+  };
+
+  // average colour and brightness of a picture (or of its see-through cut-out)
+  WB.studioStats = function (im, region) {
+    const c = document.createElement('canvas'), n = 48; c.width = n; c.height = n;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    if (region) x.drawImage(im, region[0], region[1], region[2], region[3], 0, 0, n, n); else x.drawImage(im, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data;
+    let r = 0, g = 0, b = 0, w = 0; const lum = [];
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3] / 255; if (a < 0.5) continue;
+      r += d[i] * a; g += d[i + 1] * a; b += d[i + 2] * a; w += a;
+      lum.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+    }
+    if (!w) return { r: 128, g: 128, b: 128, lum: 128, lo: 0, hi: 255 };
+    lum.sort((p, q) => p - q);
+    return { r: r / w, g: g / w, b: b / w, lum: lum[lum.length >> 1], lo: lum[Math.floor(lum.length * 0.03)], hi: lum[Math.floor(lum.length * 0.97)] };
+  };
+
+  // one-tap "auto" settings for a photo
+  WB.studioAuto = function (st) {
+    const mid = (st.lo + st.hi) / 2 || 128;
+    const bright = Math.max(0.85, Math.min(1.35, 128 / Math.max(40, st.lum * 0.6 + mid * 0.4)));
+    const contrast = Math.max(1, Math.min(1.25, 200 / Math.max(120, st.hi - st.lo)));
+    const warm = st.b > st.r + 8 ? 0.25 : st.r > st.b + 30 ? -0.1 : 0.1;
+    return { bright: +bright.toFixed(2), contrast: +contrast.toFixed(2), sat: 1.12, warm };
+  };
+
+  function tint(ctx, w, h, col, alpha) {
+    if (alpha <= 0) return;
+    ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = alpha; ctx.fillStyle = col; ctx.fillRect(0, 0, w, h); ctx.restore();
+  }
+
+  /* Draw the final picture.
+   * s = { mode: 'original' | backdrop id, orig, cut, bg, bgStats, cutStats,
+   *       aspect: [w, h], size: 0..1, x: 0..1, y: 0..1, shadow: bool, match: bool,
+   *       bright, contrast, sat, warm: -1..1 }
+   */
+  WB.studioRender = function (canvas, s, longSide) {
+    longSide = longSide || 1600;
+    const ctx = canvas.getContext('2d');
+    if (s.mode === 'original') {
+      const im = s.orig, sc = Math.min(1, longSide / Math.max(im.naturalWidth, im.naturalHeight));
+      const W = Math.round(im.naturalWidth * sc), H = Math.round(im.naturalHeight * sc);
+      canvas.width = W; canvas.height = H;
+      ctx.filter = 'brightness(' + s.bright + ') contrast(' + s.contrast + ') saturate(' + s.sat + ')';
+      ctx.drawImage(im, 0, 0, W, H); ctx.filter = 'none';
+      warmth(ctx, W, H, s.warm, 'soft-light');
+      vignette(ctx, W, H, 0.18);
+      return;
+    }
+    const [aw, ah] = s.aspect || [4, 3];
+    const W = aw >= ah ? longSide : Math.round(longSide * aw / ah), H = aw >= ah ? Math.round(longSide * ah / aw) : longSide;
+    canvas.width = W; canvas.height = H;
+    // background: cover
+    const bg = s.bg, k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight);
+    const bw = bg.naturalWidth * k, bh = bg.naturalHeight * k;
+    ctx.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh);
+    // subject size and place: size = share of the picture's height; x, y = centre / bottom
+    const cut = s.cut, flat = s.kind === 'flat';
+    const sh = H * s.size, sw = sh * cut.naturalWidth / cut.naturalHeight;
+    const cx = W * s.x, bottom = H * s.y, left = cx - sw / 2, top = bottom - sh;
+    // prepared subject: colour and light
+    const sub = document.createElement('canvas'); sub.width = Math.max(1, Math.round(sw)); sub.height = Math.max(1, Math.round(sh));
+    const sx = sub.getContext('2d');
+    let bright = s.bright;
+    if (s.match && s.bgStats && s.cutStats) bright *= Math.max(0.82, Math.min(1.18, Math.pow((s.bgStats.lum + 40) / (s.cutStats.lum + 40), 0.35)));
+    sx.filter = 'brightness(' + bright.toFixed(3) + ') contrast(' + s.contrast + ') saturate(' + s.sat + ')';
+    sx.drawImage(cut, 0, 0, sub.width, sub.height); sx.filter = 'none';
+    if (s.match && s.bgStats) tint(sx, sub.width, sub.height, 'rgb(' + [s.bgStats.r, s.bgStats.g, s.bgStats.b].map(Math.round).join(',') + ')', 0.1);
+    if (s.warm) tint(sx, sub.width, sub.height, s.warm > 0 ? '#ff9a3c' : '#4a8cff', Math.abs(s.warm) * 0.12);
+    // shadows
+    if (s.shadow) {
+      if (flat) {
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.42)'; ctx.shadowBlur = sw * 0.06; ctx.shadowOffsetX = sw * 0.025; ctx.shadowOffsetY = sw * 0.045;
+        ctx.drawImage(sub, left, top); ctx.restore();
+      } else {
+        const g = ctx.createRadialGradient(cx, bottom, 0, cx, bottom, sw * 0.55);
+        g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(0.55, 'rgba(0,0,0,.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.save(); ctx.translate(cx, bottom); ctx.scale(1, 0.13); ctx.translate(-cx, -bottom); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, bottom, sw * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = sw * 0.05; ctx.shadowOffsetY = sh * 0.015;
+        ctx.drawImage(sub, left, top); ctx.restore();
+      }
+    }
+    ctx.drawImage(sub, left, top);
+    // a whisper of the background's light over the whole picture ties it together
+    vignette(ctx, W, H, flat ? 0.22 : 0.16);
+  };
+
+  function warmth(ctx, W, H, w, op) {
+    if (!w) return;
+    ctx.save(); ctx.globalCompositeOperation = op; ctx.globalAlpha = Math.abs(w) * 0.35; ctx.fillStyle = w > 0 ? '#ff9a3c' : '#4a8cff'; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  function vignette(ctx, W, H, a) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,' + a + ')');
+    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+})();
+
 /* =====================================================================
    Webescapade Site Builder — editor application
    ===================================================================== */
@@ -5667,6 +5836,118 @@ WB.AI_DEMO_PLAN = function (a) {
     }
 
     /* ---------- one-click background removal ---------- */
+    /* ---------- Photo studio: nicer background + touch-ups ---------- */
+    const cutCache = {};
+    async function enhancePhoto(id, o) {
+      o = o || {};
+      const f0 = findEl(id); if (!f0 || !f0.el.c) return;
+      const src = o.item != null ? ((f0.el.c.items || [])[o.item] || {}).img : f0.el.c.src;
+      if (!src) return;
+      const BDS = WB.BACKDROPS;
+      const tile = (id2, name, img) => '<button class="pst-t" data-bd="' + id2 + '">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : '<span class="pst-orig">✨</span>') + '<span>' + esc(name) + '</span></button>';
+      const range = (k, label, min, max, step) => '<label class="pst-r"><span>' + label + '</span><input type="range" data-k="' + k + '" min="' + min + '" max="' + max + '" step="' + step + '"></label>';
+      const m = modal('<h2>✨ Enhance your photo</h2>' +
+        '<div class="pst"><div class="pst-left"><div class="pst-view"><canvas id="pst-cv"></canvas><div class="pst-busy" id="pst-busy" hidden><div class="bgx-spin"></div><b id="pst-st">Cutting out your photo…</b><span id="pst-sub"></span><div class="bgx-bar"><i id="pst-bar"></i></div></div><div class="pst-hint" id="pst-hint" hidden>Drag to move it · scroll to resize</div></div>' +
+          '<div class="pst-h" style="margin-top:12px">2. Fine-tune <button class="btn sm" id="pst-auto">✨ Auto</button></div>' +
+          '<div class="pst-ctl">' + range('bright', 'Brightness', 0.6, 1.6, 0.01) + range('warm', 'Warmth', -1, 1, 0.02) + range('sat', 'Colour', 0.5, 1.8, 0.01) + range('contrast', 'Contrast', 0.7, 1.5, 0.01) +
+          '<div class="pst-bdo">' + range('size', 'Size', 0.2, 1, 0.01) +
+          '<div class="pst-row"><label class="i-chk">Shadow<input type="checkbox" id="pst-shadow" checked></label><label class="i-chk">Match the light<input type="checkbox" id="pst-match" checked></label></div>' +
+          '<div class="pst-row pst-shape"><span>Shape</span>' + [[4, 3, 'Wide'], [1, 1, 'Square'], [3, 4, 'Tall'], [16, 9, 'Banner']].map((a) => '<button class="btn sm" data-asp="' + a[0] + ':' + a[1] + '">' + a[2] + '</button>').join('') + '</div></div></div></div>' +
+        '<div class="pst-side">' +
+          '<div class="pst-h">1. Choose a background</div>' +
+          '<button class="pst-t pst-keep" data-bd="original"><span class="pst-orig">✨</span><span><b>Keep my background</b><br>Just fix the light and colour</span></button>' +
+          '<div class="pst-g">Photo taken from the side</div><div class="pst-grid">' + BDS.filter((b) => b.kind === 'side').map((b) => tile(b.id, b.name, WB.backdropUrl(b.id, true))).join('') + '</div>' +
+          '<div class="pst-g">Photo taken from above</div><div class="pst-grid">' + BDS.filter((b) => b.kind === 'flat').map((b) => tile(b.id, b.name, WB.backdropUrl(b.id, true))).join('') + '</div>' +
+        '</div></div>' +
+        '<p class="muted" style="margin:10px 0 0;font-size:12.5px">It all happens on your own computer: your photo isn’t sent anywhere until you press <b>Use this photo</b>. Works best with one dish or product, photographed in good light.</p>' +
+        '<div class="acts"><button class="btn ghost" data-x>Cancel</button><button class="btn pri" id="pst-use" disabled>Use this photo</button></div>', { wide: true, sticky: true });
+      let closed = false;
+      $('[data-x]', m).onclick = () => { closed = true; m.close(); };
+      const cv = $('#pst-cv', m);
+      const S0 = { mode: 'original', aspect: [4, 3], size: 0.62, x: 0.5, y: 0.86, shadow: true, match: true, bright: 1, contrast: 1, sat: 1, warm: 0 };
+      const st = Object.assign({}, S0);
+      try { st.orig = await WB.studioImage(src); } catch (e) { $('.pst-view', m).innerHTML = '<div class="bgx-wait"><b>Sorry</b><span>' + esc(e.message) + '</span></div>'; return; }
+      let origStats = WB.studioStats(st.orig);
+      Object.assign(st, WB.studioAuto(origStats));
+      let raf = 0;
+      const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { try { WB.studioRender(cv, st, 900); } catch (e) { console.warn(e); } }); };
+      const sync = () => {
+        $$('[data-k]', m).forEach((r) => { r.value = st[r.dataset.k]; });
+        $$('.pst-t', m).forEach((b) => b.classList.toggle('on', b.dataset.bd === st.mode));
+        $('.pst-bdo', m).style.display = st.mode === 'original' ? 'none' : '';
+        $$('[data-asp]', m).forEach((b) => b.classList.toggle('pri', b.dataset.asp === st.aspect.join(':')));
+        $('#pst-hint', m).hidden = st.mode === 'original';
+        $('#pst-use', m).disabled = false;
+      };
+      sync(); draw();
+      async function getCut() {
+        if (cutCache[src]) return cutCache[src];
+        const busy = $('#pst-busy', m); busy.hidden = false;
+        try {
+          const res = await WB.removeBg(src, {
+            onProgress: (p, cached) => { const b = $('#pst-bar', m); if (b) b.style.width = Math.round(p * 100) + '%'; const s = $('#pst-sub', m); if (s && !cached) s.textContent = 'First time only: downloading the AI (about 57 MB) ' + Math.round(p * 100) + '%'; },
+            onStage: (txt) => { const s = $('#pst-st', m); if (s) s.textContent = txt === 'Finding your product…' ? 'Cutting out your photo…' : txt; }
+          });
+          const im = await WB.studioImage(res.url);
+          cutCache[src] = { im, stats: WB.studioStats(im) };
+          return cutCache[src];
+        } finally { busy.hidden = true; }
+      }
+      $$('.pst-t', m).forEach((b) => b.onclick = async () => {
+        const id2 = b.dataset.bd;
+        if (id2 === 'original') { st.mode = 'original'; Object.assign(st, WB.studioAuto(origStats)); sync(); return draw(); }
+        const bd = BDS.find((x) => x.id === id2);
+        $$('.pst-t', m).forEach((x) => x.classList.toggle('on', x === b));
+        let cut;
+        try { [cut, st.bg] = await Promise.all([getCut(), WB.studioImage(WB.backdropUrl(id2))]); }
+        catch (e) { if (!closed) toast(e.message || 'That didn’t work, please try again.', 'bad', 6000); sync(); return; }
+        if (closed) return;
+        const first = st.mode === 'original';
+        st.mode = id2; st.kind = bd.kind; st.cut = cut.im; st.cutStats = cut.stats; st.bgStats = WB.studioStats(st.bg);
+        if (first || st.kind !== st.lastKind) {
+          // a sensible starting place: on the table for side scenes, centred for photos from above
+          const tall = cut.im.naturalHeight / cut.im.naturalWidth;
+          if (bd.kind === 'flat') { st.size = Math.min(0.82, 0.82 / Math.max(1, (1 / tall) * (st.aspect[1] / st.aspect[0]) * 0.95)); st.x = 0.5; st.y = 0.5 + st.size / 2; }
+          else { st.size = Math.min(0.7, 0.62 * Math.max(0.6, tall)); st.x = 0.5; st.y = Math.min(0.94, (bd.floor || 0.65) + 0.24); }
+          Object.assign(st, WB.studioAuto(cut.stats));
+        }
+        st.lastKind = st.kind;
+        sync(); draw();
+      });
+      $$('[data-k]', m).forEach((r) => r.oninput = () => { st[r.dataset.k] = +r.value; draw(); });
+      $('#pst-shadow', m).onchange = (e) => { st.shadow = e.target.checked; draw(); };
+      $('#pst-match', m).onchange = (e) => { st.match = e.target.checked; draw(); };
+      $$('[data-asp]', m).forEach((b) => b.onclick = () => { st.aspect = b.dataset.asp.split(':').map(Number); sync(); draw(); });
+      $('#pst-auto', m).onclick = () => { Object.assign(st, WB.studioAuto(st.mode === 'original' ? origStats : st.cutStats)); sync(); draw(); };
+      // drag the product around the picture
+      let drag = null;
+      cv.addEventListener('pointerdown', (e) => { if (st.mode === 'original') return; const r = cv.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, sx: st.x, sy: st.y, w: r.width, h: r.height }; cv.setPointerCapture(e.pointerId); });
+      cv.addEventListener('pointermove', (e) => { if (!drag) return; st.x = Math.max(0.05, Math.min(0.95, drag.sx + (e.clientX - drag.x) / drag.w)); st.y = Math.max(0.15, Math.min(1.1, drag.sy + (e.clientY - drag.y) / drag.h)); draw(); });
+      cv.addEventListener('pointerup', () => { drag = null; });
+      cv.addEventListener('wheel', (e) => { if (st.mode === 'original') return; e.preventDefault(); st.size = Math.max(0.2, Math.min(1, st.size * (e.deltaY < 0 ? 1.04 : 0.96))); sync(); draw(); }, { passive: false });
+      const use = $('#pst-use', m);
+      use.onclick = async () => {
+        use.disabled = true; use.textContent = 'Saving…';
+        try {
+          const out = document.createElement('canvas'); WB.studioRender(out, st, 1600);
+          const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.88));
+          if (!blob) throw new Error('Could not create the picture. Please try again.');
+          const url = await Store.upload(blob, 'jpg');
+          const f = findEl(id);
+          if (f) change(() => {
+            if (o.item != null) { if (f.el.c.items && f.el.c.items[o.item]) f.el.c.items[o.item].img = url; return; }
+            f.el.c = Object.assign({}, f.el.c, { src: url });
+            if (st.mode !== 'original' && f.el.s && f.el.s.fit === 'contain') f.el.s = Object.assign({}, f.el.s, { fit: 'cover' });
+          });
+          m.close(); toast('Photo enhanced', 'ok');
+        } catch (e) {
+          use.disabled = false; use.textContent = 'Use this photo';
+          if (/row-level security|violates|403|unauthori[sz]ed/i.test(e.message || '')) { let lim = 30; try { lim = (await Store.media()).limit; } catch (x) {} limitBox(lim); }
+          else toast(e.message || 'Could not save the photo', 'bad', 5000);
+        }
+      };
+    }
+
     async function cutBackground(id, o) {
       o = o || {};
       const f0 = findEl(id); if (!f0 || !f0.el.c) return;
@@ -6395,11 +6676,13 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'img' && f) return replaceImage(f.el.id);
       if (a === 'imgclear' && f) return change(() => { f.el.c = Object.assign({}, f.el.c, { src: '' }); });
       if (a === 'bgcut' && f) return cutBackground(f.el.id);
+      if (a === 'enhance' && f) return enhancePhoto(f.el.id);
       if (a === 'itadd' && f) return change(() => { f.el.c.items = (f.el.c.items || []).concat([{ title: f.el.t === 'slides' ? 'New card' : 'New feature', text: '', img: '' }]); });
       if (a === 'itdel' && f) return change(() => { f.el.c.items.splice(+b.dataset.i, 1); });
       if (a === 'itup' && f) { const i = +b.dataset.i; if (i < 1) return; return change(() => { const it = f.el.c.items; const x = it[i]; it[i] = it[i - 1]; it[i - 1] = x; }); }
       if (a === 'itimg' && f) { const i = +b.dataset.i; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c.items[i].img = u[0]; }); return; }
       if (a === 'itcut' && f) return cutBackground(f.el.id, { item: +b.dataset.i });
+      if (a === 'itenh' && f) return enhancePhoto(f.el.id, { item: +b.dataset.i });
       if (a === 'cmpimg' && f) { const k = b.dataset.k; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c[k] = u[0]; }); return; }
       if (a === 'navlogo' && f) { const u = await chooseImages(false, 700); if (u[0]) change(() => { f.el.c.logoImg = u[0]; }); return; }
       if (a === 'navlogoclear' && f) return change(() => { f.el.c.logoImg = ''; });
@@ -6467,7 +6750,7 @@ WB.AI_DEMO_PLAN = function (a) {
         const src = (el.c && el.c.src) || '';
         h += grp('img', 'Image', '<div class="i-thumb" style="' + (src ? 'background-image:url(&quot;' + esc(src) + '&quot;)' : '') + '">' + (src ? '' : 'No image yet') + '</div>' +
           '<div class="i-acts"><button class="btn sm pri" data-ia="img">' + I('image') + (src ? 'Replace image' : 'Upload image') + '</button>' + (src ? '<button class="btn sm" data-ia="imgclear">Remove</button>' : '') + '</div>' +
-          (src ? '<div class="i-acts"><button class="btn sm" data-ia="bgcut">✂️ Remove background</button></div><div class="i-note">Cuts your product out of its photo, like on Apple’s pages. Perfect with the <b>Showcase</b> effects.</div>' : '') +
+          (src ? '<div class="i-acts"><button class="btn sm pri" data-ia="enhance">✨ Enhance photo</button><button class="btn sm" data-ia="bgcut">✂️ Remove background</button></div><div class="i-note"><b>Enhance</b> puts your dish or product on a nicer background (restaurant table, marble, studio…) and fixes the light. <b>Remove background</b> cuts it out, perfect with the <b>Showcase</b> effects.</div>' : '') +
           row('Or image link', C.text('el', 'c.src', src.indexOf('data:') === 0 ? '' : src, 'https://…')) +
           row('Alt text', C.text('el', 'c.alt', el.c && el.c.alt, 'Describe the photo')) +
           row('Fit', C.seg('el', 's.fit', s.fit || 'cover', [['cover', 'Fill'], ['contain', 'Whole image']])) +
@@ -6517,7 +6800,7 @@ WB.AI_DEMO_PLAN = function (a) {
         h += grp('items', t === 'slides' ? 'Highlights gallery' : 'Scroll story',
           items.map((it, i) => '<div class="i-item"><div class="i-item-h"><i style="' + (it.img ? 'background-image:url(&quot;' + esc(it.img) + '&quot;)' : '') + '"></i><b>' + (i + 1) + '. ' + esc(it.title || ('Untitled ' + lbl)) + '</b>' +
             '<button class="ic" data-ia="itup" data-i="' + i + '" title="Move up">' + I('up') + '</button><button class="ic" data-ia="itdel" data-i="' + i + '" title="Remove">' + I('trash') + '</button></div>' +
-            '<button class="btn sm" data-ia="itimg" data-i="' + i + '">' + I('image') + (it.img ? 'Change photo' : 'Add photo') + '</button>' + (it.img ? '<button class="btn sm ghost" data-ia="itcut" data-i="' + i + '">✂️ Remove background</button>' : '') +
+            '<button class="btn sm" data-ia="itimg" data-i="' + i + '">' + I('image') + (it.img ? 'Change photo' : 'Add photo') + '</button>' + (it.img ? '<button class="btn sm ghost" data-ia="itenh" data-i="' + i + '">✨ Enhance</button><button class="btn sm ghost" data-ia="itcut" data-i="' + i + '">✂️ Remove background</button>' : '') +
             row('Title', C.text('el', 'c.items.' + i + '.title', it.title, 'Title')) + row('Text', C.text('el', 'c.items.' + i + '.text', it.text, 'One or two sentences')) + '</div>').join('') +
           (items.length < (t === 'slides' ? 8 : 6) ? '<button class="btn sm pri" data-ia="itadd">' + I('plus') + 'Add a ' + lbl + '</button>' : '') +
           (t === 'slides' ? C.chk('el', 'c.auto', cs.auto !== false, 'Play by itself (visitors can pause)') + row('Text colour', C.color('el', 's.color', s.color || '#ffffff')) + row('Dots colour', C.color('el', 's.accent', s.accent || '@text')) + row('Corners', C.range('el', 's.radius', s.radius == null ? 28 : s.radius, 0, 60, 1, pxF)) +
