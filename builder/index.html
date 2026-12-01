@@ -59,7 +59,7 @@ a{color:var(--ui-a2)}
 .ml-tip{font-size:13px;margin:0 0 14px}.ml-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:52vh;overflow:auto;padding:2px}
 .ml-it{position:relative;aspect-ratio:4/3;border:0;border-radius:10px;background:#0006 center/cover no-repeat;cursor:pointer;box-shadow:inset 0 0 0 1px var(--ui-line);transition:transform .15s,box-shadow .15s}
 .ml-it:hover{transform:translateY(-2px)}.ml-it.on{box-shadow:0 0 0 3px #8b5cf6}.ml-it.on:after{content:"✓";position:absolute;left:8px;top:8px;width:24px;height:24px;border-radius:50%;background:#8b5cf6;color:#fff;font:700 14px/24px sans-serif;text-align:center}
-.ml-del{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:#000b;color:#fff;font:700 17px/25px sans-serif;text-align:center;opacity:0;transition:opacity .15s}.ml-it:hover .ml-del,.ml-it:focus .ml-del{opacity:1}@media(hover:none){.ml-del{opacity:1}}
+.ml-del{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:#000b;color:#fff;font:700 17px/25px sans-serif;text-align:center;opacity:0;transition:opacity .15s}.ml-it:hover .ml-del,.ml-it:focus .ml-del{opacity:1}@media(hover:none),(pointer:coarse),(any-pointer:coarse){.ml-del{opacity:1}}
 .ml-empty{grid-column:1/-1;text-align:center;padding:30px 0}
 .modal h2{margin:0 0 6px;font-size:21px}
 .modal .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
@@ -4951,7 +4951,7 @@ WB.AI_DEMO_PLAN = function (a) {
       const { data, error } = await sb.rpc('builder_my_media'); if (error) throw friendly(error);
       const d = data || {}; return { limit: d.limit || 30, files: (d.files || []).map((f) => Object.assign(f, { url: sb.storage.from('builder-media').getPublicUrl(f.name).data.publicUrl })) };
     },
-    async removeMedia(name) { const { error } = await sb.storage.from('builder-media').remove([name]); if (error) throw friendly(error); },
+    async removeMedia(name) { const { data, error } = await sb.storage.from('builder-media').remove([name]); if (error) throw friendly(error); if (!data || !data.length) throw new Error('That photo couldn’t be deleted. Please refresh the page and try again.'); },
     async bookings(row) { const { data, error } = await sb.from('builder_bookings').select('*').eq('site_id', row.id).order('bdate', { ascending: true }).order('btime', { ascending: true }).limit(1000); if (error) throw friendly(error); return data || []; },
     async bookDecide(row, id, decision) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify({ action: 'decide', id, decision }) });
