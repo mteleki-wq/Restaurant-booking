@@ -3407,6 +3407,93 @@ a{color:var(--ui-a2)}
     statsTitle: 'Cooking for Sydney.', stats: [['9', 'Years cooking'], ['150,000', 'Meals served'], ['4.8★', 'Average rating']],
     quote: ['Proper Thai flavours, generous serves and lovely people. The green curry is the best we’ve had in Sydney.', 'Mark & Jen — Google review'], dark: '#0f1a14',
     contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Thai kitchen · Sydney<br>Open 7 days, lunch and dinner' }) };
+  // Online shops — shared Modern & dynamic layout; sample illustrations in builder/samples/sh-*.
+  function shopSite(o) {
+    const P = 'sh-';
+    const hero = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [P + o.hero]);
+    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
+    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
+    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: '#shop', hover: 'lift', size: 15, weight: 600 }, o.b1 || 'Shop now', A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: '#highlights', hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2 || 'Explore', A('none')));
+    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
+    const spot = withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut);
+    const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'highlights';
+    items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
+    const story = L.show_story.make({});
+    const se = story.els.find((e) => e.t === 'story'); se.c.side = 'left';
+    items(se, o.story.map((s) => [s[0], s[1], P + s[2]]));
+    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
+    const secs = [hero, L.show_words.make({ title: o.words }), spot, L.shop.make({ eyebrow: o.shopTitle[0], title: o.shopTitle[1] }), gal, story, tilt,
+      L.show_stats.make({ title: o.statsTitle, items: o.stats }),
+      Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }),
+      L.contact.make({ title: o.contact || 'Get in touch', formTitle: o.formTitle || 'Send us a message' })];
+    if (o.cols) { const g = secs[3].els.find((e) => e.t === 'shopgrid'); if (g) g.c.cols = o.cols; }
+    return {
+      header: L.header_solid.make({ logo: o.name, cta: o.headCta || 'Shop now', href: '#shop' }),
+      footer: L.footer.make({ logo: o.name, text: o.footer }),
+      pages: [{ name: 'Home', slug: '', sections: secs }],
+      shop: o.delivery || {}
+    };
+  }
+  const item = (kind, name, desc, price, img, opts) => ({ name, description: desc, price_cents: Math.round(price * 100), kind, image: SMP + 'sh-' + img, options: opts || [], stock: null, active: true });
+  const SIZES = ['XS', 'S', 'M', 'L', 'XL'];
+  T.modern_fashion = { label: 'Modern & dynamic — fashion boutique', desc: 'Clothes with sizes, posted Australia-wide; jacket spotlight, 3D sneaker', palette: 'ivory', fonts: 'editorial', dynamic: true, shopT: true,
+    products: [item('physical', 'Everyday chore jacket', 'Heavy cotton twill in washed navy. Relaxed fit, four pockets.', 149, 'fs-jacket.jpg', SIZES), item('physical', 'Linen sundress', 'Breezy linen with a tie waist. Made to be lived in.', 119, 'fs-dress.jpg', SIZES), item('physical', 'Organic cotton tee', 'Soft, heavyweight organic cotton. Bone or black.', 45, 'fs-tees.jpg', ['S · Bone', 'M · Bone', 'L · Bone', 'S · Black', 'M · Black', 'L · Black']), item('physical', 'Merino knit', 'Fine Australian merino. Warm, light and itch-free.', 129, 'fs-knit.jpg', SIZES), item('physical', 'Canvas sneakers', 'Everyday low-tops with a cushioned sole.', 160, 'fs-sneakers.jpg', ['US 6', 'US 7', 'US 8', 'US 9', 'US 10', 'US 11']), item('physical', 'Market tote', 'Sturdy cotton canvas tote with a printed leaf.', 35, 'fs-tote.jpg')],
+    build: () => shopSite({
+    name: 'Field & Thread', eyebrow: 'Clothing & accessories · Made to last', title: 'Wear it. Love it. Keep it.', text: 'Simple, well-made clothes in natural fabrics. Free postage on orders over $100.',
+    hero: 'fs-rail.jpg', b2: 'New arrivals',
+    words: 'We believe in buying less and choosing well: clothes made from good fabric, by fair hands, to be worn for years.',
+    spot: ['The chore jacket.', 'Heavy cotton twill, four pockets, and it only gets better with every wash.', 'cut-jacket.webp'],
+    shopTitle: ['Shop', 'New this season'],
+    galTitle: 'The collection.', gallery: [['Outerwear', 'Jackets made for every season.', 'fs-jacket.jpg'], ['Dresses', 'Easy linen for warm days.', 'fs-dress.jpg'], ['Knitwear', 'Merino that lasts.', 'fs-knit.jpg'], ['Essentials', 'Tees, totes and sneakers.', 'fs-tees.jpg']],
+    story: [['1. Choose your size', 'Every product has a size guide. Not sure? Send us a message.', 'fs-rail.jpg'], ['2. Pay securely', 'Card, Apple Pay or Google Pay. Free postage over $100.', 'fs-tees.jpg'], ['3. Delivered to your door', 'Packed with care and posted within two business days.', 'fs-parcel.jpg']],
+    tilt: ['Step lightly', 'Everyday sneakers.', 'Canvas low-tops with a cushioned sole, made to go with everything.', 'cut-sneaker.webp'],
+    statsTitle: 'Made to last.', stats: [['5', 'Years in business'], ['12,000', 'Orders shipped'], ['4.9★', 'Average rating']],
+    quote: ['Beautiful quality and it arrived in two days. The jacket fits perfectly and I get compliments every time.', 'Olivia M. — Google review'], dark: '#1f1b16',
+    delivery: { post: { on: true, fee: '10', freeOver: '100' } }, footer: 'Clothing & accessories<br>Free postage over $100 · Easy 30-day returns' }) };
+  T.modern_digital = { label: 'Modern & dynamic — digital downloads', desc: 'E-books, templates and presets: pay and download instantly', palette: 'midnight', fonts: 'modern', dynamic: true, shopT: true,
+    products: [item('digital', 'Start Your Small Business (e-book)', '68-page guide with checklists. PDF, instant download.', 24, 'dg-ebook.jpg'), item('digital', 'Golden Hour preset pack', '12 photo presets for Lightroom mobile and desktop.', 29, 'dg-presets.jpg'), item('digital', 'Weekly planner (printable)', 'A4 and A5 printable planner pages. PDF.', 15, 'dg-planner.jpg'), item('digital', 'Website starter template', 'A ready-made website layout with guide.', 49, 'dg-template.jpg')],
+    build: () => shopSite({
+    name: 'Pixel & Page', eyebrow: 'Digital downloads · Instant delivery', title: 'Create more. Start today.', text: 'E-books, templates and presets made by creators, for creators. Pay once, download instantly.',
+    hero: 'dg-desk.jpg', b2: 'What’s inside', headCta: 'Shop downloads',
+    words: 'We believe good tools shouldn’t cost a fortune. So we make the guides and templates we wish we’d had when we started.',
+    spot: ['The small business e-book.', '68 pages of plain-English steps and checklists to get you started.', 'cut-tablet.webp'],
+    shopTitle: ['Downloads', 'Pay once. Download instantly.'],
+    galTitle: 'Made for creators.', gallery: [['E-books', 'Plain-English guides with checklists.', 'dg-ebook.jpg'], ['Photo presets', 'One tap to your favourite look.', 'dg-presets.jpg'], ['Planners', 'Printable pages to plan your week.', 'dg-planner.jpg'], ['Templates', 'Ready-made layouts to get you started.', 'dg-template.jpg']],
+    story: [['1. Choose', 'Pick the download that’s right for you.', 'dg-desk.jpg'], ['2. Pay securely', 'Card, Apple Pay or Google Pay.', 'dg-pay.jpg'], ['3. Download instantly', 'Your download link appears straight away and arrives by email.', 'dg-download.jpg']],
+    tilt: ['Photo presets', 'Golden hour, any time.', 'Twelve presets that warm up your photos in one tap.', 'cut-phone.webp'],
+    statsTitle: 'Loved by creators.', stats: [['4', 'Years creating'], ['18,000', 'Downloads'], ['4.9★', 'Average rating']],
+    quote: ['The e-book saved me weeks. Clear, practical and the checklists are gold. Downloaded straight away.', 'Sam T. — customer'], dark: '#0b0b1a',
+    cols: 4, footer: 'Digital downloads<br>Instant delivery · Secure checkout' }) };
+  T.modern_classes = { label: 'Modern & dynamic — classes & gift vouchers', desc: 'Sell class passes and gift vouchers emailed instantly; pottery studio', palette: 'terracotta', fonts: 'warm', dynamic: true, shopT: true,
+    products: [item('voucher', 'Beginner wheel class (2 hours)', 'Your first time on the wheel. Clay, glazing and firing included. You’ll get a code to book your date.', 95, 'cl-wheel.jpg'), item('voucher', 'Gift voucher $50', 'Use it for any class or piece in the studio.', 50, 'cl-voucher.jpg'), item('voucher', 'Gift voucher $100', 'Use it for any class or piece in the studio.', 100, 'cl-voucher.jpg'), item('physical', 'Handmade bowl', 'Wheel-thrown stoneware, each one a little different.', 45, 'cl-bowls.jpg', ['Sage', 'Ocean', 'Honey'])],
+    build: () => shopSite({
+    name: 'Clay House Studio', eyebrow: 'Pottery classes & studio · Sydney', title: 'Get your hands in clay.', text: 'Beginner wheel classes, workshops and handmade pieces. Give the gift of a class with a voucher, sent instantly.',
+    hero: 'cl-studio.jpg', b1: 'Buy a class', b2: 'See the studio', headCta: 'Gift a class',
+    words: 'We believe everyone is creative. Two hours, a lump of clay and a little patience is all it takes to find out.',
+    spot: ['Made by hand.', 'Every piece is thrown, trimmed and glazed here in our studio.', 'cut-vase.webp'],
+    shopTitle: ['Classes, vouchers & pieces', 'Book a class or give one as a gift.'],
+    galTitle: 'Inside the studio.', gallery: [['Wheel classes', 'Small groups, all materials included.', 'cl-wheel.jpg'], ['Handmade bowls', 'Each one a little different.', 'cl-bowls.jpg'], ['Vases', 'Glazed in our signature colours.', 'cl-vases.jpg'], ['Gift vouchers', 'Sent straight to their inbox.', 'cl-voucher.jpg']],
+    story: [['1. Choose a class or voucher', 'Pick a class for yourself, or a gift voucher for someone special.', 'cl-studio.jpg'], ['2. Get your code instantly', 'Your code arrives by email the moment you pay.', 'cl-voucher.jpg'], ['3. Book your date', 'Use the code to book a class that suits you.', 'cl-wheel.jpg']],
+    tilt: ['The perfect gift', 'Give an experience.', 'A gift voucher for a class they’ll never forget. Emailed instantly.', 'cut-voucher.webp'],
+    statsTitle: 'Making together.', stats: [['7', 'Years teaching'], ['5,000', 'Students taught'], ['4.9★', 'Average rating']],
+    quote: ['Bought a voucher for my mum and she loved it so much she’s now booked a whole term. Such a warm, welcoming studio.', 'Priya S. — Google review'], dark: '#2b1d17',
+    delivery: { pickup: { on: true, note: 'Collect from the studio: 12 Example Street, Wed–Sun 10am–5pm' } }, cols: 4, footer: 'Pottery classes & studio · Sydney<br>Gift vouchers sent instantly' }) };
+  T.modern_handmade = { label: 'Modern & dynamic — handmade homewares & candles', desc: 'Candles and gifts posted Australia-wide, local delivery or pick-up', palette: 'sage', fonts: 'elegant', dynamic: true, shopT: true,
+    products: [item('physical', 'Soy candle — 300 g', 'Hand-poured soy wax, cotton wick, around 60 hours of burn time.', 39, 'hm-candles.jpg', ['Fig & cedar', 'Sea salt & sage', 'Vanilla & amber']), item('physical', 'Natural soap trio', 'Three cold-process soaps with plant oils.', 24, 'hm-soap.jpg'), item('physical', 'Ceramic bud vase', 'Small-batch stoneware with a sage glaze.', 65, 'hm-vases.jpg', ['Cream', 'Sage']), item('physical', 'The gift box', 'A candle, soap trio and handwritten card, wrapped and ready to give.', 89, 'hm-gift.jpg')],
+    build: () => shopSite({
+    name: 'Wild Ember Co.', eyebrow: 'Handmade candles & homewares', title: 'Slow living, made by hand.', text: 'Hand-poured candles, natural soaps and small-batch ceramics. Posted Australia-wide, or pick up locally.',
+    hero: 'hm-shelf.jpg', b2: 'Gift ideas',
+    words: 'We believe the small things make a home: the scent of a candle, the weight of a handmade cup, a quiet moment just for you.',
+    spot: ['Hand-poured, small batch.', 'Natural soy wax, cotton wicks and scents blended in our studio.', 'cut-candle.webp'],
+    shopTitle: ['Shop', 'Made by hand, just for you.'],
+    galTitle: 'For your home.', gallery: [['Candles', 'Three signature scents.', 'hm-candles.jpg'], ['Ceramics', 'Small-batch vases and bowls.', 'hm-vases.jpg'], ['Natural soap', 'Gentle, plant-based and handmade.', 'hm-soap.jpg'], ['Gift boxes', 'Wrapped and ready to give.', 'hm-gift.jpg']],
+    story: [['1. Choose your gift', 'Candles, ceramics, soaps or a ready-made gift box.', 'hm-shelf.jpg'], ['2. Add a message', 'Tell us who it’s for and we’ll write a card by hand.', 'hm-gift.jpg'], ['3. Posted or picked up', 'Posted Australia-wide, local delivery, or pick up from the studio.', 'hm-candles.jpg']],
+    tilt: ['The gift box', 'Wrapped with love.', 'A candle, soaps and a handwritten card, ready to make someone’s day.', 'cut-gift.webp'],
+    statsTitle: 'Made with care.', stats: [['6', 'Years making'], ['20,000', 'Candles poured'], ['4.9★', 'Average rating']],
+    quote: ['The gift box was perfect: beautifully wrapped, smelled amazing and arrived the next day. My sister loved it.', 'Jess K. — Google review'], dark: '#243127',
+    delivery: { post: { on: true, fee: '9.95', freeOver: '80' }, local: { on: true, fee: '8' }, pickup: { on: true, note: 'Pick up from the studio: 12 Example Street, Sat 9am–1pm' } },
+    cols: 4, footer: 'Handmade candles & homewares<br>Posted Australia-wide · Free over $80' }) };
   WB.TEMPLATES = T;
   WB.buildTemplate = function (key, name) {
     const t = T[key] || T.blank;
@@ -5863,7 +5950,8 @@ WB.AI_DEMO_PLAN = function (a) {
           (st && !st.error && !st.charges_enabled && S.shopOn ? '<p class="bk-st">Until Stripe setup is finished, your shop shows on your website but customers can’t pay yet.</p>' : '') +
           (prods.some((p) => p.kind === 'physical' && p.active !== false) && !((sh.post && sh.post.on) || (sh.local && sh.local.on) || (sh.pickup && sh.pickup.on)) ? '<p class="bk-st bad">⚠ Turn on at least one delivery option below — without one, customers can’t check out physical products.</p>' : '') +
           '<h4>' + I('tag') + ' Products</h4>' +
-          (prods.length ? '<div class="slist">' + prods.map((p, i) => '<div class="sitem prod" data-prod="' + esc(p.id) + '">' + (p.image ? '<i style="background-image:url(&quot;' + esc(p.image) + '&quot;)"></i>' : '<i></i>') + '<span>' + esc(p.name) + '<small>' + WB.money(p.price_cents) + ' · ' + kindName[p.kind] + (p.stock != null ? ' · ' + p.stock + ' left' : '') + (p.active === false ? ' · hidden' : '') + '</small></span><button class="ic" data-pm="up" title="Move up">' + I('up') + '</button><button class="ic" data-pm="del" title="Delete">' + I('trash') + '</button></div>').join('') + '</div>' : '<p class="i-note">No products yet.</p>') +
+          (prods.some((p) => p.kind === 'digital' && !p.file_path) ? '<p class="bk-st bad">⚠ Some downloads don’t have their file yet. Tap the product and upload the file buyers will download. They can’t be bought until you do.</p>' : '') +
+          (prods.length ? '<div class="slist">' + prods.map((p, i) => '<div class="sitem prod" data-prod="' + esc(p.id) + '">' + (p.image ? '<i style="background-image:url(&quot;' + esc(p.image) + '&quot;)"></i>' : '<i></i>') + '<span>' + esc(p.name) + '<small>' + WB.money(p.price_cents) + ' · ' + kindName[p.kind] + (p.stock != null ? ' · ' + p.stock + ' left' : '') + (p.active === false ? ' · hidden' : '') + (p.kind === 'digital' && !p.file_path ? ' · <b style="color:#f59e0b">⚠ upload the file</b>' : '') + '</small></span><button class="ic" data-pm="up" title="Move up">' + I('up') + '</button><button class="ic" data-pm="del" title="Delete">' + I('trash') + '</button></div>').join('') + '</div>' : '<p class="i-note">No products yet.</p>') +
           '<div class="i-acts" style="margin-top:10px"><button class="btn sm pri" data-shop="add">' + I('plus') + 'Add product</button><button class="btn sm" data-add="shopgrid">' + I('grid') + 'Put a product grid on the page</button><button class="btn sm" data-import="shop">' + I('pages') + 'Import from a price list</button></div>' +
           '<h4>' + I('pages') + ' Delivery options</h4><div class="i-body" style="padding:0">' +
           '<label class="i-chk">Post to the customer\'s address<input type="checkbox" data-site="shop.post.on"' + (sh.post && sh.post.on ? ' checked' : '') + '></label>' +
