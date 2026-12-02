@@ -3418,7 +3418,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       eyebrow(o.eyebrow || 'Book online', 80, 150, 420, 'left'),
       title(o.title || 'Book a job in a minute', 80, 184, 460, 120, 48, 'left'),
       E('text', 80, 320, 440, 140, { size: 17, lh: 1.7, color: '@muted' }, o.text || 'Tell us what you need and pick a morning or afternoon that suits you. We’ll confirm your booking by email, usually the same day.', A('fadeUp', 0.1)),
-      E('booking', 600, 60, 520, 700, {}, JSON.parse(JSON.stringify(WB.BK_DEFAULTS.trade)), A('fadeUp', 0.15))
+      E('booking', 600, 60, 520, 700, {}, Object.assign(JSON.parse(JSON.stringify(WB.BK_DEFAULTS.trade)), o.jobs ? { jobs: o.jobs } : {}, o.days ? { days: o.days } : {}), A('fadeUp', 0.15))
     ], { anchor: 'book' });
   } };
   L.quote_colours = { label: 'Colour visualiser (Platinum)', group: 'Business', make: (o) => {
@@ -3674,7 +3674,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       pages: [{ name: 'Home', slug: '', sections: [hero, L.show_words.make({ title: 'Everything we make starts with one idea: every guest should love every moment, from the first click to the last bite.' }), spot, gal, story, tilt, L.show_stats.make({ title: 'A few things we’re proud of.', items: [['12', 'Years in this kitchen'], ['48,000', 'Happy guests'], ['4.9★', 'Average rating']] }), L.contact.make({ title: 'Book or say hello', formTitle: 'Make an enquiry' })] }]
     };
   } };
-  T.modern_home = { label: 'Modern & dynamic — painting & renovations', desc: 'Before/after slider, scroll story, 3D rise, count-up', palette: 'ocean', fonts: 'modern', dynamic: true, build: () => {
+  T.modern_home = { label: 'Modern & dynamic — painting & renovations', desc: 'Colour visualiser, instant painting estimate, online booking, before/after', palette: 'ocean', fonts: 'modern', dynamic: true, build: () => {
     const hero = withImg(L.show_zoom.make({ eyebrow: 'Painting & renovations · Sydney', title: 'See your home in a new light.', text: 'Interiors, exteriors and makeovers, done neatly and on time. Scroll to see the difference.' }), ['room-lounge-sage.jpg']);
     hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
     hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
@@ -3689,9 +3689,9 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     items(gal.els.find((e) => e.t === 'slides'), [['A calm blue bedroom', 'Feature and main walls, ceiling and trims.', 'room-bedroom-blue.jpg'], ['Warm terracotta', 'A bold colour that still feels soft.', 'room-bedroom.jpg'], ['An olive kitchen', 'Cabinets, splashback wall and skirting.', 'room-kitchen.jpg'], ['Kerb appeal', 'Exterior walls, door and trims.', 'room-exterior.jpg']]);
     const tilt = withImg(L.show_tilt.make({ eyebrow: 'Inside and out', title: 'Exteriors that turn heads.', text: 'Weather-proof finishes that look great for years.' }), ['room-exterior.jpg']);
     return {
-      header: L.header_solid.make({ logo: 'Fresh Coat Co.', cta: 'Free quote', href: '#contact' }),
+      header: L.header_solid.make({ logo: 'Fresh Coat Co.', cta: 'Book a quote', href: '#book' }),
       footer: L.footer.make({ logo: 'Fresh Coat Co.', text: 'Painting & renovations · Sydney<br>Licensed and fully insured' }),
-      pages: [{ name: 'Home', slug: '', sections: [hero, cmp, L.quote_colours.make({}), story, L.quote_paint.make({}), gal, tilt, L.show_stats.make({ title: 'Trusted across Sydney.', items: [['15', 'Years of experience'], ['1,200', 'Homes painted'], ['4.9★', 'Average rating']] }), Object.assign(L.testimonial.make({ quote: 'Neat, on time and the colour advice was spot on. Our lounge feels twice the size.', name: 'Sarah M. — Google review' }), { bg: { type: 'gradient', c1: '@accent', c2: '#0f2233', angle: 125, anim: 'gradient' } }), L.contact.make({ title: 'Get a free quote', formTitle: 'Tell us about your project' })] }]
+      pages: [{ name: 'Home', slug: '', sections: [hero, cmp, L.quote_colours.make({}), story, L.quote_paint.make({}), L.booking_job.make({ eyebrow: 'Book online', title: 'Book your free measure & quote', text: 'Happy with your estimate? Pick a morning or afternoon and we’ll come and measure up, check the surfaces and give you a written quote. We confirm by email, usually the same day.', jobs: 'Measure & written quote\nInterior painting\nExterior painting\nFeature wall or touch-ups\nColour advice' }), gal, tilt, L.show_stats.make({ title: 'Trusted across Sydney.', items: [['15', 'Years of experience'], ['1,200', 'Homes painted'], ['4.9★', 'Average rating']] }), Object.assign(L.testimonial.make({ quote: 'Neat, on time and the colour advice was spot on. Our lounge feels twice the size.', name: 'Sarah M. — Google review' }), { bg: { type: 'gradient', c1: '@accent', c2: '#0f2233', angle: 125, anim: 'gradient' } }), L.contact.make({ title: 'Get a free quote', formTitle: 'Tell us about your project' })] }]
     };
   } };
   T.modern_spa = { label: 'Modern & dynamic — spa, beauty & wellness', desc: 'Zoom hero, spotlight, rituals story, treatments, count-up', palette: 'sage', fonts: 'warm', dynamic: true, build: () => {
@@ -3718,7 +3718,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     const hero = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [P + o.hero]);
     hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
     hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
-    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: o.b1href || 'booking:', hover: 'lift', size: 15, weight: 600 }, o.b1 || 'Book a job', A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: '#contact', hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2 || 'Free quote', A('none')));
+    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: o.b1href || 'booking:', hover: 'lift', size: 15, weight: 600 }, o.b1 || 'Book a job', A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: o.b2href || '#contact', hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2 || 'Free quote', A('none')));
     hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
     const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
     const spot = withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut);
@@ -3733,6 +3733,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
     const secs = [hero, spot, cmp, story, gal, tilt, L.show_stats.make({ title: o.statsTitle, items: o.stats })];
     if (o.estimate === 'move') secs.splice(4, 0, L.quote_move.make({}));
+    if (o.bookJob) secs.splice(o.estimate ? 5 : 4, 0, L.booking_job.make(o.bookJob));
     if (o.cta) secs.push(Object.assign(L.cta.make({ title: o.cta[0], text: o.cta[1], b1: o.cta[2], href: o.cta[3] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 110, anim: 'gradient', speed: 'slow' } }));
     secs.push(Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }), L.contact.make({ title: o.contact || 'Get a free quote', formTitle: o.formTitle || 'Tell us about the job' }));
     return {
@@ -3765,9 +3766,9 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     cta: ['Burst pipe? We’re on call.', 'Emergency plumbers, 7 days a week.', 'Call 02 9000 0000', 'tel:0290000000'],
     quote: ['Our bathroom looks brand new. Clear quote, finished on time, and they cleaned up every day.', 'Priya K. — Google review'], dark: '#0f2233',
     footer: 'Licensed plumbers · Sydney<br>Licence no. 000000 · Fully insured' }) };
-  T.modern_removals = { label: 'Modern & dynamic — removalist', desc: 'Moving-day before/after, boxes spotlight, 3D truck, services', palette: 'terracotta', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+  T.modern_removals = { label: 'Modern & dynamic — removalist', desc: 'Instant moving estimate, online booking, before/after, 3D truck', palette: 'terracotta', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
     name: 'Easy Move Removals', eyebrow: 'Removalists · Sydney & interstate', title: 'Moving made easy.', text: 'Careful crews, clean trucks and a clear price. From one room to the whole house.',
-    hero: 'rm-house-truck.jpg', b1: 'Instant estimate', b1href: '#estimate', b2: 'Free quote', estimate: 'move',
+    hero: 'rm-house-truck.jpg', b1: 'Instant estimate', b1href: '#estimate', b2: 'Book your move', b2href: '#book', estimate: 'move', bookJob: { eyebrow: 'Book online', title: 'Book your moving day', text: 'Pick your date and a morning or afternoon start, and tell us what’s moving. We’ll confirm by email, usually the same day.', jobs: 'House move\nApartment or unit move\nPacking service\nInterstate move\nA few items or furniture only', days: [1, 2, 3, 4, 5, 6] },
     spot: ['Packed with care.', 'Quality boxes, wrapping and labels. Every room packed so unpacking is easy.', 'cut-boxes.webp'],
     cmp: ['Moving day', 'From boxes to home.', 'rm-before.jpg', 'rm-after.jpg', 'Moving day', 'Settled in'],
     story: [['1. Quick quote', 'Tell us your rooms and addresses. We send a clear price.', 'rm-before.jpg'], ['2. Moving day', 'We wrap furniture, load carefully and keep you updated.', 'rm-house-truck.jpg'], ['3. Settled in', 'Furniture placed in the right rooms, beds put back together.', 'rm-after.jpg']],
