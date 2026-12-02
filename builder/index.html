@@ -4331,10 +4331,10 @@ WB.AI_DEMO_PLAN = function (a) {
   // one-tap "auto" settings for a photo
   WB.studioAuto = function (st) {
     const mid = (st.lo + st.hi) / 2 || 128;
-    const bright = Math.max(0.85, Math.min(1.35, 128 / Math.max(40, st.lum * 0.6 + mid * 0.4)));
-    const contrast = Math.max(1, Math.min(1.25, 200 / Math.max(120, st.hi - st.lo)));
+    const bright = Math.max(0.88, Math.min(1.22, 128 / Math.max(40, st.lum * 0.6 + mid * 0.4)));
+    const contrast = Math.max(1, Math.min(1.15, 200 / Math.max(120, st.hi - st.lo)));
     const warm = st.b > st.r + 8 ? 0.25 : st.r > st.b + 30 ? -0.1 : 0.1;
-    return { bright: +bright.toFixed(2), contrast: +contrast.toFixed(2), sat: 1.12, warm };
+    return { bright: +bright.toFixed(2), contrast: +contrast.toFixed(2), sat: 1.06, warm: warm * 0.6 };
   };
 
 
@@ -6611,7 +6611,8 @@ WB.AI_DEMO_PLAN = function (a) {
         grade: { look: 'none', k: 1, hl: 0, shd: 0, tint: 0, clarity: 0, sharpen: 0, fade: 0, vig: 0, grain: 0, bars: false } };
       try { st.orig = await WB.studioImage(src); } catch (e) { $('.pst-view', m).innerHTML = '<div class="bgx-wait"><b>Sorry</b><span>' + esc(e.message) + '</span></div>'; return; }
       const origStats = WB.studioStats(st.orig);
-      Object.assign(st, WB.studioAuto(origStats));
+      // Remove background keeps your photo's colours as they are; Enhance starts with a gentle auto fix
+      if (!o.cutout) Object.assign(st, WB.studioAuto(origStats));
       let sel = null, raf = 0; const undo = [];
       const draw = () => {
         cancelAnimationFrame(raf);
