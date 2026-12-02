@@ -216,7 +216,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'slides', 'compare', 'story'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'slides', 'compare', 'story'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -353,7 +353,7 @@ body{min-height:100vh}
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
   const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, story: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, story: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -443,6 +443,7 @@ body{min-height:100vh}
     if (href === 'booking:') return '#wb-book';
     return href;
   }
+  WB.resolveHref = resolveHref;
   function decorateLinks(node, ctx) {
     node.querySelectorAll('a[href]').forEach((a) => {
       const h = resolveHref(a.getAttribute('href'), ctx);
@@ -747,6 +748,14 @@ body{min-height:100vh}
         c.style.cssText = '--bk-fg:' + color(s.color, 'var(--c-text)') + ';--bk-mut:' + color(s.muted, 'var(--c-muted)') + ';--bk-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--bk-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--bk-card:' + color(s.bg, 'var(--c-surface)') + ';--bk-field:' + color(s.field, 'var(--c-bg)') + ';--bk-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.bookForm) WB.bookForm(c, el, ctx, w);
+        break;
+      }
+      case 'quote': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-qt';
+        c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
+          ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
+        if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
         break;
       }
       case 'cart': {
@@ -1924,7 +1933,7 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -2206,6 +2215,368 @@ body{min-height:100vh}
 .wb-bkf-done>b{display:block;font:600 26px var(--f-head);margin-bottom:6px}.wb-bkf-done p{margin:0 0 10px;font-size:15.5px}
 .wb-bkf-hand{text-align:center}.wb-bkf-hand b{display:block;font:600 24px var(--f-head);margin-bottom:8px}.wb-bkf-hand p{color:var(--bk-mut);margin:0 0 18px}
 .wb-bkf-tag{margin-top:10px;text-align:center;font-size:12px;color:var(--bk-mut);opacity:.8}
+`;
+})(window);
+
+/* =====================================================================
+   Webescapade Site Builder — quote blocks (Platinum).
+   Element t:'quote', c.kind:
+     'colours'  Colour visualiser: rooms (lounge, bedroom, kitchen, bathroom, exterior),
+                walls / feature wall / trim, the business's own colour range.
+     'paint'    Painting estimate: rooms with sizes, ceilings, skirting, exterior; the
+                business's own rates (from Painter Deluxe's studio).
+     'move'     Moving estimate: rooms, distance, stairs / lift / carrying, bulky items,
+                packing; the business's own rates (from Removalist Deluxe's model).
+   Estimates are planning guides, never bookings. A request arrives in the dashboard's
+   Messages (submit_site_message) with the full summary.
+   ===================================================================== */
+(function (global) {
+  'use strict';
+  const WB = global.WB;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = (n) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(n);
+  const numOr = (v, d) => { v = Number(v); return Number.isFinite(v) ? v : d; };
+
+  WB.QT_MOVE_KEYS = ['hourlyRate', 'perKm', 'calloutFee', 'minimumHours', 'minimum', 'baseVolume', 'bedroomVolume', 'livingVolume', 'extraVolume', 'handlingRate', 'unloadFactor', 'driveSpeed', 'stairsMinutes', 'liftMinutes', 'carryMinutes', 'bulkyFee', 'packingHourly', 'spread'];
+  WB.QT_DEFAULTS = {
+    colours: { kind: 'colours', rooms: ['lounge', 'bedroom', 'kitchen', 'bathroom', 'exterior'],
+      palette: 'Soft sage #b5bda7\nWarm linen #e8dfce\nPorcelain #f3f0e7\nMisty blue #9cabb6\nClay blush #c79785\nOlive grove #7c8665\nDeep ocean #405c65\nCharcoal #50534f\nSandstone #cebda0\nForest #536e60',
+      btn: 'Get a free estimate', href: '', note: 'Screens and lighting change how colours look. Always try a sample pot on your wall.' },
+    paint: { kind: 'paint', wallRate: 24, ceilingRate: 16, trimRate: 10, exteriorRate: 32, minimum: 350, spread: 15, gst: true, ext: true,
+      btn: 'Request my quote', success: 'Thank you! We’ll be in touch to arrange your quote.' },
+    move: { kind: 'move', hourlyRate: 160, perKm: 1.8, calloutFee: 80, minimumHours: 2, minimum: 350, baseVolume: 6, bedroomVolume: 5, livingVolume: 8, extraVolume: 4, handlingRate: 10,
+      unloadFactor: 0.65, driveSpeed: 45, stairsMinutes: 20, liftMinutes: 15, carryMinutes: 10, bulkyFee: 60, packingHourly: 120, spread: 20, gst: true, route: true,
+      btn: 'Request my quote', success: 'Thank you! We’ll be in touch with your written quote.' }
+  };
+  WB.qtCfg = function (c) {
+    c = c && typeof c === 'object' ? c : {};
+    const k = WB.QT_DEFAULTS[c.kind] ? c.kind : 'paint';
+    return Object.assign(JSON.parse(JSON.stringify(WB.QT_DEFAULTS[k])), c, { kind: k });
+  };
+  WB.qtPalette = function (txt) {
+    const out = [];
+    String(txt || '').split('\n').forEach((l) => {
+      const m = /^(.*?)[\s,;:]*(#[0-9a-f]{6}|#[0-9a-f]{3})\s*$/i.exec(l.trim());
+      if (m) { let h = m[2].toLowerCase(); if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]; out.push([m[1].trim() || h, h]); }
+    });
+    return out.slice(0, 40);
+  };
+
+  /* ---------- room illustrations (from Painter Deluxe's colour studio, plus a bathroom) ---------- */
+  const SC = (function () {
+const svgStart=`<svg viewBox="0 0 1000 625" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive room colour illustration"><defs><linearGradient id="wbq-shade"><stop stop-color="#000" stop-opacity=".03"/><stop offset="1" stop-color="#000" stop-opacity=".17"/></linearGradient><linearGradient id="wbq-floor" x2="0" y2="1"><stop stop-color="#bc9d77"/><stop offset="1" stop-color="#dcc5a5"/></linearGradient><linearGradient id="wbq-glass" x2="0" y2="1"><stop stop-color="#e3ece7"/><stop offset="1" stop-color="#b9d0c9"/></linearGradient><radialGradient id="wbq-light"><stop stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="wbq-shadow"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-opacity=".14"/></filter></defs>`;
+function indoor(type){let furniture='';
+if(type==='Lounge') furniture=`<ellipse cx="545" cy="540" rx="280" ry="45" fill="#e6dfd1"/><g filter="url(#wbq-shadow)"><path d="M350 350Q350 325 380 325H740Q770 325 770 355V460H350Z" fill="#d9d0be"/><rect x="338" y="410" width="445" height="85" rx="16" fill="#d0c5b2"/><rect x="328" y="378" width="52" height="112" rx="14" fill="#c6bba7"/><rect x="738" y="378" width="52" height="112" rx="14" fill="#c6bba7"/><path d="M390 415H730" stroke="#aa9f8e"/><rect x="388" y="356" width="70" height="61" rx="10" fill="#8c977e" transform="rotate(-9 423 386)"/><rect x="650" y="352" width="67" height="66" rx="10" fill="#f0e6d4" transform="rotate(8 680 386)"/><path d="M365 495V514M756 495V514" stroke="#6c5945" stroke-width="10"/></g><ellipse cx="560" cy="518" rx="105" ry="23" fill="#846f51"/><path d="M483 524L472 570M632 524L643 570" stroke="#69553f" stroke-width="9"/><ellipse cx="560" cy="510" rx="110" ry="25" fill="#b59772"/><ellipse cx="560" cy="504" rx="25" ry="7" fill="#e5dfd1"/><path d="M550 502V478Q560 469 570 478V502" fill="#ede5d7"/><path d="M836 453V256" stroke="#41493d" stroke-width="6"/><path d="M795 286L812 216H861L881 286Z" fill="#e8d5ad"/><ellipse cx="837" cy="459" rx="40" ry="8" fill="#5e6557"/><rect x="484" y="107" width="130" height="150" fill="#786b52"/><rect x="491" y="114" width="116" height="136" fill="#f1ebdf"/><path d="M509 222L540 151L588 221Z" fill="#b3bea0"/><circle cx="574" cy="148" r="15" fill="#cba984"/>`;
+if(type==='Bedroom') furniture=`<ellipse cx="567" cy="548" rx="280" ry="43" fill="#ded7c9"/><rect x="372" y="271" width="378" height="175" rx="35" fill="#a1927d"/><path d="M365 384H756L807 541H313Z" fill="#f1eadd" filter="url(#wbq-shadow)"/><path d="M328 483H788L807 541H313Z" fill="#89957f"/><path d="M365 404H756" stroke="#cec4b3" stroke-width="4"/><rect x="396" y="332" width="135" height="70" rx="13" fill="#fffaf0" transform="rotate(-4 460 366)"/><rect x="580" y="332" width="135" height="70" rx="13" fill="#e4d9c7" transform="rotate(4 645 366)"/><rect x="794" y="382" width="102" height="72" fill="#a78861"/><path d="M805 454V476M885 454V476" stroke="#7b6146" stroke-width="7"/><path d="M846 380V321" stroke="#655c4b" stroke-width="5"/><path d="M814 334L825 287H867L879 334Z" fill="#efe2c6"/><rect x="500" y="107" width="125" height="108" fill="#8e7b5f"/><rect x="507" y="114" width="111" height="94" fill="#efe9dc"/><circle cx="561" cy="159" r="32" fill="#b9bba5"/>`;
+if(type==='Kitchen') furniture=`<path d="M270 318H919V400H270Z" fill="#e7e3d8"/><path d="M270 352H919M270 383H919" stroke="#d4cec0"/><path d="M350 318V400M430 318V400M510 318V400M590 318V400M670 318V400M750 318V400M830 318V400" stroke="#d4cec0"/><rect x="290" y="399" width="615" height="113" fill="#c5bda8"/><path d="M290 401H905" stroke="#f5f2e8" stroke-width="18"/><path d="M395 414V508M500 414V508M700 414V508M800 414V508" stroke="#a69c85" stroke-width="2"/><rect x="533" y="422" width="134" height="79" rx="3" fill="#414642"/><rect x="546" y="437" width="108" height="51" fill="#252f2b"/><path d="M548 429H651" stroke="#ccc8bb" stroke-width="4"/><path d="M805 393V358Q805 337 825 337Q845 337 845 355" fill="none" stroke="#7a8278" stroke-width="7"/><ellipse cx="824" cy="400" rx="45" ry="5" fill="#9fa69b"/><rect x="304" y="174" width="188" height="126" fill="#dbd6c5"/><rect x="719" y="174" width="186" height="126" fill="#dbd6c5"/><path d="M398 175V299M812 175V299" stroke="#b8af99"/><path d="M550 287H651L631 251H573Z" fill="#c7c8bf"/><rect x="585" y="174" width="30" height="78" fill="#c7c8bf"/><path d="M370 454H729L788 482H321Z" fill="#f5f0e3" filter="url(#wbq-shadow)"/><path d="M321 482H788V579H321Z" fill="#899481"/><path d="M470 490V578M629 490V578" stroke="#687660"/><ellipse cx="556" cy="465" rx="42" ry="8" fill="#be9f74"/><circle cx="540" cy="454" r="12" fill="#9aa366"/><circle cx="563" cy="451" r="15" fill="#cbb16a"/>`;
+if(type==='Bathroom') furniture=`<path d="M270 318L1000 306V468L270 438Z" fill="#f4f2ec" opacity=".92"/><g stroke="#dcd8cc" stroke-width="2"><path d="M270 352L1000 342M270 386L1000 378M270 420L1000 413"/><path d="M340 316V441M410 315V444M480 314V447M550 313V450M620 312V453M690 311V456M760 310V459M830 309V462M900 308V465M970 307V467"/></g><path d="M270 318L1000 306" stroke="#c9c2b0" stroke-width="5"/><circle cx="600" cy="185" r="78" fill="#b99b6e"/><circle cx="600" cy="185" r="70" fill="url(#wbq-glass)"/><path d="M560 150Q585 128 615 132" stroke="#fff" stroke-width="5" opacity=".6" fill="none"/><path d="M455 0V96M745 0V96" stroke="#5f5a50" stroke-width="2"/><circle cx="455" cy="106" r="15" fill="#f3e6c4"/><circle cx="745" cy="106" r="15" fill="#f3e6c4"/><ellipse cx="590" cy="545" rx="250" ry="38" fill="#e3ddd0"/><g filter="url(#wbq-shadow)"><path d="M405 412Q405 395 428 395H752Q775 395 775 412L756 502Q750 522 728 522H452Q430 522 424 502Z" fill="#fbfaf6"/><ellipse cx="590" cy="404" rx="182" ry="16" fill="#e9e6de"/><ellipse cx="590" cy="404" rx="166" ry="10" fill="#d8e2e2"/></g><path d="M450 520L444 537M730 520L736 537" stroke="#b9a37a" stroke-width="7" stroke-linecap="round"/><path d="M812 520V372Q812 352 792 352H772" fill="none" stroke="#8a8a84" stroke-width="7"/><path d="M800 520H824" stroke="#8a8a84" stroke-width="8"/><g stroke="#a88f68" stroke-width="5"><path d="M880 470L905 245M935 470L960 245"/><path d="M886 420H941M892 365H947M898 310H953"/></g><path d="M893 300H950L940 382Q918 392 898 382Z" fill="#e9dccb"/><ellipse cx="610" cy="565" rx="90" ry="14" fill="#cfc6b3"/>`;
+return svgStart+`<path d="M0 0H1000V91L270 95Z" fill="#f3f0e7"/><path d="M0 0L270 95V438L0 539Z" class="wall"/><path d="M270 95L1000 65V468L270 438Z" class="feature"/><path d="M0 0L270 95V438L0 539Z" fill="url(#wbq-shade)"/><path d="M0 539L270 438L1000 468V625H0Z" fill="url(#wbq-floor)"/><path d="M0 539L270 438L1000 468V482L270 451L0 553Z" class="trim"/><path d="M75 154L216 183V370L75 404Z" class="trim"/><path d="M85 167L206 192V361L85 389Z" fill="url(#wbq-glass)"/><path d="M146 179V376M85 278L206 279" stroke="#faf8ee" stroke-width="7"/><path d="M0 595L412 452M269 625L552 456M600 625L740 461M921 625L931 467" stroke="#b89a77" opacity=".4"/><ellipse cx="130" cy="237" rx="400" ry="280" fill="url(#wbq-light)"/>`+furniture+`<path d="M113 491L123 550H175L186 491Z" fill="#ad8e68"/><path d="M149 492V379" stroke="#5f744f" stroke-width="5"/><path d="M149 452Q81 433 102 398Q146 401 149 452M149 425Q200 405 195 372Q153 381 149 425M149 400Q119 366 137 346Q165 363 149 400" fill="#6e8358"/></svg>`;}
+function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3ebe7"/><circle cx="822" cy="105" r="57" fill="#f9f2d9"/><path d="M0 364Q160 274 329 363Q500 298 694 355Q870 279 1000 348V625H0Z" fill="#9daa88"/><path d="M0 508H1000V625H0Z" fill="#c8c4ad"/><path d="M134 279L501 138L872 279V508H134Z" class="wall"/><path d="M501 138L872 279H134Z" class="feature"/><path d="M107 278L499 116L901 278L883 300L501 145L120 300Z" fill="#626b65"/><path d="M122 293L501 145L883 293" fill="none" class="trim" stroke="var(--trim)" stroke-width="13"/><rect x="459" y="327" width="92" height="181" class="trim"/><rect x="470" y="339" width="70" height="169" fill="#8d7861"/><circle cx="528" cy="426" r="4" fill="#e9d8ad"/><g class="trim"><rect x="200" y="329" width="157" height="122"/><rect x="642" y="329" width="157" height="122"/></g><g fill="url(#wbq-glass)"><rect x="212" y="341" width="133" height="98"/><rect x="654" y="341" width="133" height="98"/></g><path d="M278 341V439M721 341V439M212 390H345M654 390H787" stroke="var(--trim)" stroke-width="7"/><path d="M134 496H872V508H134Z" class="trim"/><path d="M465 508H544L629 625H385Z" fill="#e7dfce"/><path d="M412 510H596V523H412Z" fill="#b4b0a0"/><g fill="#6e8359"><ellipse cx="248" cy="504" rx="119" ry="33"/><ellipse cx="730" cy="505" rx="124" ry="34"/><ellipse cx="100" cy="435" rx="58" ry="88"/><ellipse cx="909" cy="421" rx="48" ry="98"/></g><g fill="#d7d6b3"><circle cx="192" cy="494" r="6"/><circle cx="252" cy="482" r="6"/><circle cx="308" cy="501" r="6"/><circle cx="699" cy="485" r="6"/><circle cx="765" cy="496" r="6"/></g></svg>`;}
+
+    return { indoor, exterior };
+  })();
+  const ROOMS = { lounge: 'Lounge', bedroom: 'Bedroom', kitchen: 'Kitchen', bathroom: 'Bathroom', exterior: 'Exterior' };
+  const sceneSvg = (r) => r === 'exterior' ? SC.exterior() : SC.indoor(ROOMS[r] || 'Lounge');
+
+  /* ---------- estimate models ---------- */
+  WB.qtPaintCalc = function (c, st) {
+    const f2 = (coats) => 1 + Math.max(0, coats - 2) * 0.35;
+    let walls = 0, ceilings = 0, trims = 0, area = 0, ok = true, visit = false; const lines = [];
+    if (st.mode === 'interior') {
+      st.rooms.forEach((r) => {
+        if (![r.l, r.w, r.h].every((v) => Number.isFinite(v) && v >= 1 && v <= 50)) { ok = false; return; }
+        const a = 2 * (r.l + r.w) * r.h * 0.9, f = r.cond * f2(r.coats);
+        const wv = a * c.wallRate * f, cv = r.ceil ? r.l * r.w * c.ceilingRate * f : 0, tv = r.trim ? 2 * (r.l + r.w) * c.trimRate * f : 0;
+        walls += wv; ceilings += cv; trims += tv; area += a;
+        lines.push((r.name || 'Room') + ': ' + r.l + ' × ' + r.w + ' × ' + r.h + ' m, ' + a.toFixed(1) + ' m² of walls, ' + r.coats + ' coats, ' + ({ 1: 'good', 1.2: 'fair', 1.45: 'poor' }[r.cond] || '') + ' surfaces' + (r.ceil ? ', ceiling' : '') + (r.trim ? ', skirting' : ''));
+      });
+    } else {
+      const e = st.ext; area = e.area; ok = Number.isFinite(area) && area >= 1 && area <= 5000; visit = e.access === 'visit';
+      walls = area * c.exteriorRate * e.cond * f2(e.coats) * (visit ? 1 : Number(e.access));
+      lines.push('Exterior: ' + area + ' m² of walls, ' + e.coats + ' coats, ' + ({ 1: 'good', 1.2: 'fair', 1.45: 'poor' }[e.cond] || '') + ' surfaces, ' + ({ 1: 'single storey', 1.25: 'two storeys', visit: 'difficult access' }[e.access] || ''));
+    }
+    const raw = walls + ceilings + trims, minAdd = Math.max(0, c.minimum - raw), sub = raw + minAdd, tax = c.gst ? sub * 0.1 : 0, total = sub + tax;
+    return { ok: ok && !visit, visit, lines, area, walls, ceilings, trims, minAdd, tax, total, low: total * (1 - c.spread / 100), high: total * (1 + c.spread / 100) };
+  };
+  WB.qtMoveCalc = function (c, i) {
+    const r = {}; WB.QT_MOVE_KEYS.forEach((k) => { r[k] = Math.max(0, numOr(c[k], WB.QT_DEFAULTS.move[k])); });
+    r.handlingRate = Math.max(1, r.handlingRate); r.driveSpeed = Math.max(5, r.driveSpeed); r.spread = Math.min(50, r.spread);
+    const bad = [['bedrooms', 0, 8], ['living', 0, 6], ['extra', 0, 10], ['km', 0, 3000], ['load', 0.5, 2], ['bulky', 0, 20], ['packing', 0, 30]].find(([k, a, b]) => !(Number.isFinite(i[k]) && i[k] >= a && i[k] <= b));
+    if (bad) return { ok: false, err: bad[0] === 'km' ? 'Enter the driving distance' : 'Check the highlighted numbers' };
+    const access = (p) => (p.lift && p.floors > 0 ? r.liftMinutes : p.floors * r.stairsMinutes) + Math.ceil(p.carry / 25) * r.carryMinutes;
+    const volume = (r.baseVolume + i.bedrooms * r.bedroomVolume + i.living * r.livingVolume + i.extra * r.extraVolume) * i.load;
+    const loading = volume / r.handlingRate, unloading = loading * r.unloadFactor, drive = i.km / r.driveSpeed, accessH = (access(i.from) + access(i.to)) / 60;
+    const hours = Math.max(r.minimumHours, loading + unloading + drive + accessH), crew = hours * r.hourlyRate, vehicle = i.km * r.perKm, extras = i.bulky * r.bulkyFee + i.packing * r.packingHourly;
+    const raw = crew + vehicle + extras + r.calloutFee, minAdd = Math.max(0, r.minimum - raw), sub = raw + minAdd, tax = c.gst ? sub * 0.1 : 0, total = sub + tax;
+    return { ok: true, r, volume, hours, crew, vehicle, extras, callout: r.calloutFee, minAdd, tax, total, low: total * (1 - r.spread / 100), high: total * (1 + r.spread / 100),
+      review: i.km > 200 || i.bedrooms > 4 || i.bulky > 2 || i.from.floors > 5 || i.to.floors > 5 };
+  };
+
+  /* ---------- the block ---------- */
+  // ctx.booking.plan tells us the website's plan on the live site and in Preview.
+  WB.quoteBlock = function (box, el, ctx, w) {
+    const c = WB.qtCfg(el.c), B = ctx.booking || {};
+    const still = !!(ctx.editor || ctx.thumb);
+    const grow = () => { if (w && WB.growSection) WB.growSection(w); };
+    if (!still && B.plan && B.plan !== 'platinum') {
+      box.innerHTML = '<div class="wb-qt-card"><p class="wb-qt-muted">' + (B.preview ? 'Colour visualiser and online estimates are a Platinum feature. Upgrade to switch this on.' : 'Online estimates aren’t available right now. Please contact us for a quote.') + '</p></div>';
+      return grow();
+    }
+    const after = () => {
+      if (still) box.querySelectorAll('button,input,select,textarea,a').forEach((n) => { n.tabIndex = -1; if (n.tagName !== 'A') n.disabled = true; });
+      grow();
+    };
+    if (c.kind === 'colours') colours(box, c, ctx, after, still);
+    else if (c.kind === 'move') move(box, c, ctx, after, still);
+    else paint(box, c, ctx, after, still);
+    if (still) { const t = document.createElement('div'); t.className = 'wb-qt-tag'; t.textContent = 'Platinum · try it in Preview and on your live site'; box.appendChild(t); }
+  };
+
+  function requestForm(c, extra) {
+    return '<form class="wb-qt-req" novalidate><div class="wb-qt-h3">Get your written quote</div>' +
+      '<div class="wb-qt-grid2"><label>Your name<input name="name" required maxlength="120" autocomplete="name"></label><label>Phone<input name="phone" type="tel" maxlength="40" autocomplete="tel"></label></div>' +
+      '<label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label>' + (extra || '') +
+      '<label>Anything else we should know?<textarea name="notes" maxlength="800" rows="3"></textarea></label>' +
+      '<input name="company" class="wb-qt-hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<button type="submit" class="wb-qt-go">' + esc(c.btn) + '</button><div class="wb-qt-msg" role="status"></div></form>';
+  }
+  function wireRequest(box, c, ctx, summary, done) {
+    const f = box.querySelector('.wb-qt-req'); if (!f) return;
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const msg = f.querySelector('.wb-qt-msg'), btn = f.querySelector('button');
+      const d = {}; new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
+      if (!d.name || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(d.email || '')) { msg.textContent = 'Please add your name and a valid email.'; return; }
+      const sum = summary(d); if (!sum) { msg.textContent = 'Please check the details above first.'; return; }
+      btn.disabled = true; msg.textContent = 'Sending…';
+      Promise.resolve(ctx.onSubmit ? ctx.onSubmit({ name: d.name, email: d.email, phone: d.phone || '', company: d.company || '', message: (sum + (d.notes ? '\n\nCustomer notes: ' + d.notes : '')).slice(0, 2990) }) : null)
+        .then(() => { f.innerHTML = '<div class="wb-qt-done"><span>✓</span><b>Request sent</b><p>' + esc(c.success) + '</p></div>'; if (done) done(); })
+        .catch((er) => { msg.textContent = (er && er.message) || 'Sorry, that did not send. Please try again.'; btn.disabled = false; });
+    });
+  }
+  const line = (a, b, strong) => '<div class="wb-qt-line' + (strong ? ' tot' : '') + '"><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
+
+  /* ----- colour visualiser ----- */
+  function colours(box, c, ctx, after, still) {
+    const pal = WB.qtPalette(c.palette); if (!pal.length) pal.push(['Soft sage', '#b5bda7']);
+    const rooms = (Array.isArray(c.rooms) && c.rooms.length ? c.rooms : WB.QT_DEFAULTS.colours.rooms).filter((r) => ROOMS[r]);
+    if (!rooms.length) rooms.push('lounge');
+    const st = { room: rooms[0], surf: 'wall', orig: false, col: { wall: pal[0][1], feature: (pal[1] || pal[0])[1], trim: '#f4f0e5' } };
+    const name = (h) => (pal.find((p) => p[1] === h) || [h === '#f4f0e5' ? 'Classic white' : 'Your colour'])[0];
+    function share() { WB.qtPicked = { room: ROOMS[st.room], wall: name(st.col.wall) + ' ' + st.col.wall, feature: name(st.col.feature) + ' ' + st.col.feature, trim: name(st.col.trim) + ' ' + st.col.trim }; }
+    function draw() {
+      const ext = st.room === 'exterior', cur = st.col[st.surf];
+      const href = c.href ? (WB.resolveHref ? WB.resolveHref(c.href, ctx) : c.href) : '';
+      box.innerHTML = '<div class="wb-qt-card wb-qt-col">' +
+        '<div class="wb-qt-tabs" role="tablist">' + rooms.map((r) => '<button type="button" role="tab" data-q="room" data-v="' + r + '" aria-selected="' + (r === st.room) + '" class="' + (r === st.room ? 'on' : '') + '">' + ROOMS[r] + '</button>').join('') + '</div>' +
+        '<div class="wb-qt-scene" style="--wall:' + (st.orig ? '#e8dfce' : st.col.wall) + ';--feature:' + (st.orig ? '#e8dfce' : st.col.feature) + ';--trim:' + (st.orig ? '#f4f0e5' : st.col.trim) + '">' + sceneSvg(st.room) + '</div>' +
+        '<div class="wb-qt-ctl"><div class="wb-qt-seg">' + [['wall', ext ? 'Walls' : 'Main walls'], ['feature', ext ? 'Gable' : 'Feature wall'], ['trim', 'Trim']].map((s) => '<button type="button" data-q="surf" data-v="' + s[0] + '" class="' + (s[0] === st.surf ? 'on' : '') + '">' + s[1] + '</button>').join('') + '</div>' +
+        '<div class="wb-qt-sw">' + pal.map((p) => '<button type="button" data-q="col" data-v="' + p[1] + '" title="' + esc(p[0]) + '" aria-label="' + esc(p[0]) + '" aria-pressed="' + (cur === p[1]) + '" style="background:' + p[1] + '" class="' + (cur === p[1] ? 'on' : '') + '"></button>').join('') +
+        '<label class="wb-qt-own" title="Choose any colour"><input type="color" data-q="own" value="' + cur + '"><span>+</span></label></div>' +
+        '<div class="wb-qt-now"><i style="background:' + cur + '"></i><div><b>' + esc(name(cur)) + '</b><small>' + cur.toUpperCase() + ' · ' + ({ wall: ext ? 'walls' : 'main walls', feature: ext ? 'gable' : 'feature wall', trim: 'trim' }[st.surf]) + '</small></div>' +
+        '<button type="button" class="wb-qt-ghost" data-q="orig" aria-pressed="' + st.orig + '">' + (st.orig ? 'Back to my colours' : 'Show original') + '</button></div>' +
+        (c.btn ? '<a class="wb-qt-go" href="' + esc(href || '#') + '">' + esc(c.btn) + ' →</a>' : '') +
+        (c.note ? '<p class="wb-qt-note">' + esc(c.note) + '</p>' : '') + '</div></div>';
+      share(); after();
+    }
+    if (!still) {
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-q]'); if (!b || b.tagName === 'INPUT') return;
+        const q = b.dataset.q, v = b.dataset.v;
+        if (q === 'room') st.room = v; else if (q === 'surf') st.surf = v; else if (q === 'col') { st.col[st.surf] = v; st.orig = false; } else if (q === 'orig') st.orig = !st.orig; else return;
+        draw();
+      });
+      box.addEventListener('input', (e) => { if (e.target.dataset.q === 'own') { st.col[st.surf] = e.target.value; st.orig = false; const sc = box.querySelector('.wb-qt-scene'); sc.style.setProperty('--' + st.surf, e.target.value); } });
+      box.addEventListener('change', (e) => { if (e.target.dataset.q === 'own') draw(); });
+    }
+    draw();
+  }
+
+  /* ----- painting estimate ----- */
+  function paint(box, c, ctx, after, still) {
+    let id = 2;
+    const st = { mode: 'interior', rooms: [{ id: 1, name: 'Lounge room', l: 5, w: 4, h: 2.4, cond: 1, coats: 2, ceil: true, trim: false }], ext: { area: 120, cond: 1, coats: 2, access: '1' }, sent: false };
+    const sel = (k, v, opts) => '<select data-k="' + k + '">' + opts.map((o) => '<option value="' + o[0] + '"' + (String(v) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    const COND = [[1, 'Good · light preparation'], [1.2, 'Fair · extra preparation'], [1.45, 'Poor · lots of preparation']], COATS = [[2, '2 coats'], [3, '3 coats']];
+    function roomsHtml() {
+      return st.rooms.map((r) => '<div class="wb-qt-room" data-id="' + r.id + '"><div class="wb-qt-rh"><input data-k="name" value="' + esc(r.name) + '" maxlength="60" aria-label="Room name">' +
+        (st.rooms.length > 1 ? '<button type="button" class="wb-qt-x" data-q="del" aria-label="Remove room">✕</button>' : '') + '</div>' +
+        '<div class="wb-qt-grid3">' + [['l', 'Length (m)'], ['w', 'Width (m)'], ['h', 'Height (m)']].map((f) => '<label>' + f[1] + '<input type="number" data-k="' + f[0] + '" value="' + r[f[0]] + '" min="1" max="50" step="0.1" inputmode="decimal"></label>').join('') + '</div>' +
+        '<div class="wb-qt-grid2"><label>Surfaces' + sel('cond', r.cond, COND) + '</label><label>Finish' + sel('coats', r.coats, COATS) + '</label></div>' +
+        '<div class="wb-qt-chks"><label><input type="checkbox" data-k="ceil"' + (r.ceil ? ' checked' : '') + '>Ceiling</label><label><input type="checkbox" data-k="trim"' + (r.trim ? ' checked' : '') + '>Skirting</label></div></div>').join('') +
+        '<button type="button" class="wb-qt-ghost" data-q="add">+ Add a room</button>';
+    }
+    function extHtml() {
+      const e = st.ext;
+      return '<div class="wb-qt-room"><label>Wall area to paint (m²)<input type="number" data-x="area" value="' + e.area + '" min="1" max="5000" step="1" inputmode="decimal"></label>' +
+        '<div class="wb-qt-grid2"><label>Surfaces<select data-x="cond">' + COND.map((o) => '<option value="' + o[0] + '"' + (e.cond == o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+        '<label>Finish<select data-x="coats">' + COATS.map((o) => '<option value="' + o[0] + '"' + (e.coats == o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>' +
+        '<label>Access<select data-x="access"><option value="1"' + (e.access === '1' ? ' selected' : '') + '>Single storey</option><option value="1.25"' + (e.access === '1.25' ? ' selected' : '') + '>Two storeys</option><option value="visit"' + (e.access === 'visit' ? ' selected' : '') + '>Steep or difficult access</option></select></label>' +
+        '<p class="wb-qt-small">Not sure of the area? A typical single-storey home is about 100–150 m² of outside walls.</p></div>';
+    }
+    function result() {
+      const r = WB.qtPaintCalc(c, st);
+      if (!r.ok) return '<div class="wb-qt-res"><small>Your estimate</small><div class="wb-qt-big">' + (r.visit ? 'Site visit needed' : 'Check the sizes') + '</div><p class="wb-qt-small">' + (r.visit ? 'Difficult access needs a look in person. Send your request and we’ll arrange a visit.' : 'Sizes need to be between 1 and 50 metres.') + '</p></div>';
+      return '<div class="wb-qt-res"><small>Your estimate</small><div class="wb-qt-big">' + money(r.low) + ' – ' + money(r.high) + '</div><p class="wb-qt-small">' + (c.gst ? 'Includes GST' : 'No GST added') + ' · a planning guide, not a quote · ' + r.area.toFixed(0) + ' m² of walls</p>' +
+        '<div class="wb-qt-lines">' + line(st.mode === 'interior' ? 'Walls' : 'Exterior walls', money(r.walls)) + (r.ceilings ? line('Ceilings', money(r.ceilings)) : '') + (r.trims ? line('Skirting', money(r.trims)) : '') +
+        (r.minAdd ? line('Minimum job', money(r.minAdd)) : '') + (r.tax ? line('GST', money(r.tax)) : '') + line('Total', money(r.total), true) + '</div></div>';
+    }
+    function draw() {
+      box.innerHTML = '<div class="wb-qt-card wb-qt-est">' +
+        (c.ext ? '<div class="wb-qt-seg">' + [['interior', 'Inside'], ['exterior', 'Outside']].map((m) => '<button type="button" data-q="mode" data-v="' + m[0] + '" class="' + (st.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>').join('') + '</div>' : '') +
+        '<div class="wb-qt-cols"><div class="wb-qt-in">' + (st.mode === 'interior' ? roomsHtml() : extHtml()) + '</div><div class="wb-qt-out"><div class="wb-qt-resbox">' + result() + '</div>' +
+        (st.sent ? '<div class="wb-qt-done"><span>✓</span><b>Request sent</b><p>' + esc(c.success) + '</p></div>' : requestForm(c, '<label>Suburb<input name="suburb" maxlength="80" autocomplete="address-level2"></label>')) + '</div></div></div>';
+      wireRequest(box, c, ctx, summary, () => { st.sent = true; grow(); });
+      after();
+    }
+    const grow = () => after();
+    function summary(d) {
+      const r = WB.qtPaintCalc(c, st);
+      if (!r.ok && !r.visit) return '';
+      const P = WB.qtPicked;
+      return 'PAINTING QUOTE REQUEST' + (d.suburb ? '\nSuburb: ' + d.suburb : '') + '\n\n' + r.lines.join('\n') +
+        '\n\nOnline estimate: ' + (r.ok ? money(r.low) + ' – ' + money(r.high) + (c.gst ? ' incl. GST' : '') : 'site visit needed (difficult access)') +
+        (P ? '\nColour ideas (' + P.room + '): walls ' + P.wall + ', feature ' + P.feature + ', trim ' + P.trim : '') +
+        '\n\nThis is a planning estimate, not a quote. Please confirm after a site visit.';
+    }
+    if (!still) {
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-q]'); if (!b) return;
+        if (b.dataset.q === 'mode') { st.mode = b.dataset.v; draw(); }
+        if (b.dataset.q === 'add') { st.rooms.push({ id: id++, name: 'Room ' + (st.rooms.length + 1), l: 4, w: 3, h: 2.4, cond: 1, coats: 2, ceil: false, trim: false }); draw(); }
+        if (b.dataset.q === 'del') { const rid = +b.closest('.wb-qt-room').dataset.id; st.rooms = st.rooms.filter((r) => r.id !== rid); draw(); }
+      });
+      const upd = (e) => {
+        const t = e.target;
+        if (t.dataset.x) { st.ext[t.dataset.x] = t.dataset.x === 'access' ? t.value : Number(t.value); }
+        else if (t.dataset.k) { const room = st.rooms.find((r) => r.id === +t.closest('.wb-qt-room').dataset.id); if (!room) return; const k = t.dataset.k; room[k] = t.type === 'checkbox' ? t.checked : k === 'name' ? t.value : Number(t.value); }
+        else return;
+        const rb = box.querySelector('.wb-qt-resbox'); if (rb) rb.innerHTML = result();
+      };
+      box.addEventListener('input', upd); box.addEventListener('change', upd);
+    }
+    draw();
+  }
+
+  /* ----- moving estimate ----- */
+  function move(box, c, ctx, after, still) {
+    const st = { bedrooms: 3, living: 1, extra: 0, load: 1, km: 15, bulky: 0, packing: 0, from: { floors: 0, lift: false, carry: 10 }, to: { floors: 0, lift: false, carry: 10 }, fromS: '', toS: '', date: '', route: '', sent: false };
+    const num = (k, lab, v, min, max, step) => '<label>' + lab + '<input type="number" data-k="' + k + '" value="' + v + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" inputmode="decimal"></label>';
+    const end = (p, lab) => '<div class="wb-qt-end"><b>' + lab + '</b><div class="wb-qt-grid2">' + num(p + '.floors', 'Floors of stairs', st[p].floors, 0, 20) + num(p + '.carry', 'Carry to truck (m)', st[p].carry, 0, 250, 5) + '</div>' +
+      '<label class="wb-qt-chk1"><input type="checkbox" data-k="' + p + '.lift"' + (st[p].lift ? ' checked' : '') + '>There’s a lift</label></div>';
+    function input() { return { bedrooms: st.bedrooms, living: st.living, extra: st.extra, load: st.load, km: st.km, bulky: st.bulky, packing: st.packing, from: st.from, to: st.to }; }
+    function result() {
+      const r = WB.qtMoveCalc(c, input());
+      if (!r.ok) return '<div class="wb-qt-res"><small>Your estimate</small><div class="wb-qt-big">' + esc(r.err) + '</div></div>';
+      return '<div class="wb-qt-res"><small>Your estimate</small><div class="wb-qt-big">' + money(r.low) + ' – ' + money(r.high) + '</div><p class="wb-qt-small">' + (c.gst ? 'Includes GST' : 'No GST added') + ' · a planning guide, not a quote · about ' + r.volume.toFixed(0) + ' m³, ' + r.hours.toFixed(1) + ' crew hours</p>' +
+        '<div class="wb-qt-lines">' + line('Crew & truck (' + r.hours.toFixed(1) + ' h)', money(r.crew)) + line('Distance', money(r.vehicle)) + line('Call-out', money(r.callout)) + (r.extras ? line('Packing & bulky items', money(r.extras)) : '') +
+        (r.minAdd ? line('Minimum job', money(r.minAdd)) : '') + (r.tax ? line('GST', money(r.tax)) : '') + line('Total', money(r.total), true) + '</div>' +
+        (r.review ? '<p class="wb-qt-small wb-qt-warn">A bigger, longer or harder move: we’ll want to check the details with you.</p>' : '') + '</div>';
+    }
+    function draw() {
+      box.innerHTML = '<div class="wb-qt-card wb-qt-est"><div class="wb-qt-cols"><div class="wb-qt-in">' +
+        '<div class="wb-qt-h3">Your home</div><div class="wb-qt-grid3">' + num('bedrooms', 'Bedrooms', st.bedrooms, 0, 8) + num('living', 'Living & dining', st.living, 0, 6) + num('extra', 'Other rooms', st.extra, 0, 10) + '</div>' +
+        '<label>How full is it?<select data-k="load"><option value="0.8"' + (st.load === 0.8 ? ' selected' : '') + '>Light · fewer things</option><option value="1"' + (st.load === 1 ? ' selected' : '') + '>Average</option><option value="1.25"' + (st.load === 1.25 ? ' selected' : '') + '>Full · lots of things</option></select></label>' +
+        '<div class="wb-qt-h3">The trip</div><div class="wb-qt-grid2"><label>From (suburb)<input data-k="fromS" value="' + esc(st.fromS) + '" maxlength="80"></label><label>To (suburb)<input data-k="toS" value="' + esc(st.toS) + '" maxlength="80"></label></div>' +
+        '<div class="wb-qt-grid2">' + num('km', 'Driving distance (km)', st.km, 0, 3000, 0.1) + '<label>Moving date<input type="date" data-k="date" value="' + esc(st.date) + '"></label></div>' +
+        (c.route ? '<button type="button" class="wb-qt-ghost" data-q="route">Work out the distance</button><p class="wb-qt-small wb-qt-rt">' + esc(st.route) + '</p>' : '') +
+        end('from', 'Pick-up') + end('to', 'Drop-off') +
+        '<div class="wb-qt-grid2">' + num('bulky', 'Bulky items (piano, safe…)', st.bulky, 0, 20) + num('packing', 'Packing help (hours)', st.packing, 0, 30, 0.5) + '</div>' +
+        '</div><div class="wb-qt-out"><div class="wb-qt-resbox">' + result() + '</div>' +
+        (st.sent ? '<div class="wb-qt-done"><span>✓</span><b>Request sent</b><p>' + esc(c.success) + '</p></div>' : requestForm(c, '')) + '</div></div></div>';
+      wireRequest(box, c, ctx, summary, () => { st.sent = true; after(); });
+      after();
+    }
+    function summary() {
+      const r = WB.qtMoveCalc(c, input()); if (!r.ok) return '';
+      const acc = (p) => p.floors + ' floors of stairs' + (p.lift ? ' (lift)' : '') + ', ' + p.carry + ' m carry';
+      return 'MOVING QUOTE REQUEST\nFrom: ' + (st.fromS || '—') + '\nTo: ' + (st.toS || '—') + '\nDistance: ' + st.km + ' km' + (st.route ? ' (worked out online)' : '') + '\nPreferred date: ' + (st.date || 'to discuss') + ' (not reserved)' +
+        '\nHome: ' + st.bedrooms + ' bedrooms, ' + st.living + ' living/dining, ' + st.extra + ' other rooms, ' + ({ 0.8: 'light', 1: 'average', 1.25: 'full' }[st.load] || '') + ' contents' +
+        '\nPick-up access: ' + acc(st.from) + '\nDrop-off access: ' + acc(st.to) + '\nBulky items: ' + st.bulky + '; packing help: ' + st.packing + ' h' +
+        '\n\nOnline estimate: ' + money(r.low) + ' – ' + money(r.high) + (c.gst ? ' incl. GST' : '') + ' (about ' + r.volume.toFixed(0) + ' m³, ' + r.hours.toFixed(1) + ' crew hours)' +
+        '\n\nThis is a planning estimate, not a booking. Please confirm the written quote and moving-day availability.';
+    }
+    let lastGeo = 0;
+    async function geo(q) {
+      const wait = Math.max(0, 1100 - (Date.now() - lastGeo)); if (wait) await new Promise((r) => setTimeout(r, wait)); lastGeo = Date.now();
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&q=' + encodeURIComponent(q + ', Australia'));
+      const d = await r.json(); if (!d[0]) throw new Error('Couldn’t find “' + q + '”. Add the state, or type the kilometres.');
+      return { lat: +d[0].lat, lon: +d[0].lon };
+    }
+    if (!still) {
+      box.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-q]'); if (!b || b.dataset.q !== 'route') return;
+        const rt = box.querySelector('.wb-qt-rt');
+        if (!st.fromS || !st.toS) { rt.textContent = 'Type both suburbs first.'; return; }
+        b.disabled = true; rt.textContent = 'Working it out…';
+        try {
+          const a = await geo(st.fromS), z = await geo(st.toS);
+          const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + a.lon + ',' + a.lat + ';' + z.lon + ',' + z.lat + '?overview=false');
+          const d = await r.json(); if (d.code !== 'Ok' || !d.routes || !d.routes[0]) throw new Error('No road route found. Type the kilometres instead.');
+          st.km = Math.max(0.1, Math.round(d.routes[0].distance / 100) / 10); st.route = 'About ' + st.km + ' km by road (OpenStreetMap). We’ll confirm the route.';
+          draw();
+        } catch (er) { rt.textContent = (er && er.message) || 'That didn’t work. Type the kilometres instead.'; b.disabled = false; }
+      });
+      const upd = (e) => {
+        const t = e.target, k = t.dataset.k; if (!k) return;
+        if (k.indexOf('.') > 0) { const p = k.split('.'); st[p[0]][p[1]] = t.type === 'checkbox' ? t.checked : Number(t.value); }
+        else if (k === 'fromS' || k === 'toS' || k === 'date') { st[k] = t.value; if (k !== 'date') st.route = ''; }
+        else st[k] = Number(t.value);
+        const rb = box.querySelector('.wb-qt-resbox'); if (rb) rb.innerHTML = result();
+      };
+      box.addEventListener('input', upd); box.addEventListener('change', upd);
+    }
+    draw();
+  }
+
+  WB.QUOTE_CSS = `
+.wb-qt{display:block;color:var(--qt-fg);font-family:var(--f-body)}
+.wb-qt-card{background:var(--qt-card);border-radius:var(--qt-r);padding:24px;box-shadow:0 18px 50px -24px rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--qt-mut) 22%,transparent)}
+.wb-qt-muted{color:var(--qt-mut);margin:0;text-align:center}
+.wb-qt-tag{margin-top:10px;text-align:center;font-size:12px;color:var(--qt-mut);opacity:.8}
+.wb-qt-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.wb-qt-tabs button,.wb-qt-seg button{border:1px solid color-mix(in srgb,var(--qt-mut) 30%,transparent);background:transparent;color:var(--qt-fg);font:600 14px var(--f-body);padding:9px 15px;border-radius:999px;cursor:pointer}
+.wb-qt-tabs button.on,.wb-qt-seg button.on{background:var(--qt-acc);border-color:var(--qt-acc);color:var(--qt-on)}
+.wb-qt-scene{border-radius:calc(var(--qt-r) - 6px);overflow:hidden;line-height:0;margin-bottom:16px}
+.wb-qt-scene svg{width:100%;height:auto;display:block}
+.wb-qt-scene .wall{fill:var(--wall);transition:fill .3s}.wb-qt-scene .feature{fill:var(--feature);transition:fill .3s}.wb-qt-scene .trim{fill:var(--trim);transition:fill .3s}
+.wb-qt-seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.wb-qt-sw{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:14px}
+.wb-qt-sw button,.wb-qt-own{width:38px;height:38px;border-radius:50%;border:3px solid var(--qt-card);box-shadow:0 0 0 1px color-mix(in srgb,var(--qt-mut) 35%,transparent);cursor:pointer;padding:0}
+.wb-qt-sw button.on{box-shadow:0 0 0 3px var(--qt-acc)}
+.wb-qt-own{position:relative;display:grid;place-items:center;background:conic-gradient(#f66,#fd6,#6d6,#6df,#66f,#f6f,#f66);overflow:hidden}
+.wb-qt-own input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}.wb-qt-own span{font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);pointer-events:none}
+.wb-qt-now{display:flex;align-items:center;gap:12px;margin-bottom:14px}.wb-qt-now i{width:46px;height:46px;border-radius:12px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.wb-qt-now b{display:block;font-size:16px}.wb-qt-now small{color:var(--qt-mut);font-size:13px}.wb-qt-now .wb-qt-ghost{margin-left:auto}
+.wb-qt-ghost{border:1px solid color-mix(in srgb,var(--qt-mut) 35%,transparent);background:transparent;color:var(--qt-fg);font:600 14px var(--f-body);padding:9px 14px;border-radius:999px;cursor:pointer}
+.wb-qt-go{display:block;width:100%;text-align:center;border:0;background:var(--qt-acc);color:var(--qt-on);font:600 16px var(--f-body);padding:15px 20px;border-radius:999px;cursor:pointer;text-decoration:none;margin-top:6px}
+.wb-qt-go:disabled{opacity:.6}
+.wb-qt-note,.wb-qt-small{color:var(--qt-mut);font-size:13px;line-height:1.5;margin:10px 0 0}
+.wb-qt-warn{color:#b45309}
+.wb-qt-est label{display:block;font-size:13px;font-weight:600;color:var(--qt-mut);margin:0 0 10px}
+.wb-qt-est input:not([type=checkbox]),.wb-qt-est select,.wb-qt-est textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;font:15px var(--f-body);color:var(--qt-fg);background:var(--qt-field);border:1px solid color-mix(in srgb,var(--qt-mut) 25%,transparent);border-radius:12px;padding:11px 12px}
+.wb-qt-est textarea{resize:vertical}
+.wb-qt-cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;align-items:start}
+@container (max-width:640px){.wb-qt-cols{grid-template-columns:1fr}}
+.wb-qt{container-type:inline-size}
+.wb-qt-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wb-qt-grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.wb-qt-room,.wb-qt-end{background:var(--qt-field);border-radius:16px;padding:14px 14px 4px;margin-bottom:12px}
+.wb-qt-room .wb-qt-rh{display:flex;gap:8px;align-items:center;margin-bottom:8px}.wb-qt-room .wb-qt-rh input{margin:0;font-weight:700;background:var(--qt-card)}
+.wb-qt-room input,.wb-qt-room select,.wb-qt-end input{background:var(--qt-card)!important}
+.wb-qt-x{border:0;background:transparent;color:var(--qt-mut);font-size:16px;cursor:pointer;padding:6px}
+.wb-qt-chks{display:flex;gap:18px;margin:2px 0 10px}.wb-qt-chks label,.wb-qt-chk1{display:flex!important;align-items:center;gap:8px;font-weight:600;color:var(--qt-fg)!important;cursor:pointer}
+.wb-qt-chks input,.wb-qt-chk1 input{accent-color:var(--qt-acc);width:18px;height:18px;margin:0}
+.wb-qt-end b{display:block;margin-bottom:8px;font-size:15px}
+.wb-qt-h3{font:600 18px var(--f-head);margin:4px 0 10px;color:var(--qt-fg)}
+.wb-qt-res{background:var(--qt-field);border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.wb-qt-res small{text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:700;color:var(--qt-mut)}
+.wb-qt-big{font:600 30px/1.15 var(--f-head);margin:4px 0 2px;color:var(--qt-acc)}
+.wb-qt-lines{margin-top:10px;border-top:1px solid color-mix(in srgb,var(--qt-mut) 20%,transparent);padding-top:8px}
+.wb-qt-line{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0}.wb-qt-line.tot{font-weight:700;border-top:1px solid color-mix(in srgb,var(--qt-mut) 20%,transparent);margin-top:4px;padding-top:7px}
+.wb-qt-req .wb-qt-msg{font-size:14px;margin-top:8px;color:var(--qt-mut);min-height:1em}
+.wb-qt-hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
+.wb-qt-done{text-align:center;padding:10px 0}.wb-qt-done>span{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--qt-acc);color:var(--qt-on);font-size:26px;margin-bottom:8px}
+.wb-qt-done>b{display:block;font:600 22px var(--f-head);margin-bottom:4px}.wb-qt-done p{margin:0;color:var(--qt-mut)}
 `;
 })(window);
 
