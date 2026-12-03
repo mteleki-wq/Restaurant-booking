@@ -216,7 +216,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'slides', 'compare', 'story'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -353,7 +353,7 @@ body{min-height:100vh}
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
   const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, story: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -756,6 +756,14 @@ body{min-height:100vh}
         c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
+        break;
+      }
+      case 'queue': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-qt wb-qqb';
+        c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
+          ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
+        if (WB.queueBlock) WB.queueBlock(c, el, ctx, w);
         break;
       }
       case 'cart': {
@@ -1933,7 +1941,7 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -2580,6 +2588,300 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
 `;
 })(window);
 
+/* =====================================================================
+   Webescapade Site Builder — Scan & Queue (Platinum).
+   Guests scan the QR code (or open the website), put their name down and
+   watch their place in line on their phone. Staff see the queue on the
+   Queue board in the dashboard and press "Call" when a table is free:
+   the guest's phone rings and shows "Your table is ready".
+   Two modes: the builder's own queue, or a Restaurant Deluxe Scan & Queue
+   link (the website shows the live wait and sends guests to that page).
+   Live site → Supabase RPCs builder_q_*. Preview / demo → localStorage.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const WB = window.WB = window.WB || {};
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return Math.max(lo, Math.min(hi, isNaN(n) ? d : n)); };
+  const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  const mmss = (s) => { s = Math.max(0, s | 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+  WB.QQ_DEFAULTS = {
+    mode: 'own', title: 'Join the queue', text: 'No booking? Pop your name down and we’ll let you know on your phone as soon as your table is ready.',
+    btn: 'Join the queue', ready: 'Please come to the front counter and we’ll seat you.', closed: 'The queue is closed right now. Please ask us at the counter.',
+    hold: 10, pace: 8, maxParty: 10, askPhone: true, rdLink: ''
+  };
+  WB.qqCfg = (c) => Object.assign({}, WB.QQ_DEFAULTS, c && typeof c === 'object' ? c : {});
+  WB.qqFind = (site) => { // first Scan & Queue block on a site
+    let f = null;
+    ((site && site.pages) || []).forEach((p) => (p.sections || []).forEach((s) => (s.els || []).forEach((e) => { if (!f && e.t === 'queue') f = e; })));
+    return f;
+  };
+  WB.qqRd = (link) => { // Restaurant Deluxe Scan & Queue link → { slug, code, url }
+    try { const u = new URL(String(link || '').trim()); const v = u.searchParams.get('v'), w = u.searchParams.get('w'); if (/^https:$/.test(u.protocol) && v && w) return { slug: v, code: w, url: u.href }; } catch (e) { /* not a link */ }
+    return null;
+  };
+
+  /* ---------- the demo queue (Preview and the demo dashboard share it) ---------- */
+  function local(key, cfgFn) {
+    const K = 'wb.q.' + key;
+    const load = () => { let d = null; try { d = JSON.parse(localStorage.getItem(K)); } catch (e) { /* none */ } return d && d.rows ? d : { open: true, rows: [] }; };
+    const save = (d) => { try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) { /* full */ } };
+    const cfg = () => WB.qqCfg(cfgFn ? cfgFn() : {});
+    const nowIso = () => new Date().toISOString();
+    const tidy = (d) => { const old = Date.now() - 6 * 3600e3; d.rows.forEach((r) => { if (/^(waiting|called|coming)$/.test(r.status) && Date.parse(r.created_at) < old) { r.status = 'left'; r.finished_at = nowIso(); } }); };
+    const est = (d, ahead) => {
+      if (ahead <= 0) return 0;
+      let pace = num(cfg().pace, 8, 1, 60);
+      const s = d.rows.filter((r) => r.status === 'seated' && Date.parse(r.finished_at) > Date.now() - 7200e3).map((r) => Date.parse(r.finished_at)).sort();
+      if (s.length >= 4 && s[s.length - 1] > s[0]) pace = Math.max(2, Math.min(60, (s[s.length - 1] - s[0]) / 60000 / (s.length - 1)));
+      return Math.max(5, Math.min(240, Math.ceil(ahead * pace / 5) * 5));
+    };
+    const tok = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    const api = {
+      async info() { const d = load(); tidy(d); save(d); const n = d.rows.filter((r) => r.status === 'waiting').length; const c = cfg(); return { ok: true, open: d.open, waiting: n, est_minutes: est(d, n), hold_minutes: num(c.hold, 10, 2, 30), max_party: num(c.maxParty, 10, 1, 40) }; },
+      async join(name, party, phone, device) {
+        const d = load(); const c = cfg(); name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        if (!d.open) throw new Error('The queue is closed right now.');
+        if (!name) throw new Error('Please enter your name.');
+        if (!(party >= 1 && party <= num(c.maxParty, 10, 1, 40))) throw new Error('For a group this size, please talk to us at the counter.');
+        const mine = d.rows.find((r) => r.device === device && /^(waiting|called|coming)$/.test(r.status));
+        if (mine) return { ok: true, token: mine.token, resumed: true };
+        const r = { id: tok(), token: tok(), device, name, party, phone: String(phone || '').replace(/[^0-9+ ]/g, '').slice(0, 20) || null, source: 'online', status: 'waiting', created_at: nowIso() };
+        d.rows.push(r); save(d); return { ok: true, token: r.token, resumed: false };
+      },
+      async status(token) {
+        const d = load(); tidy(d); save(d); const w = d.rows.find((r) => r.token === token);
+        if (!w) return { ok: false, error: 'unknown_ticket' };
+        const ahead = w.status === 'waiting' ? d.rows.filter((r) => r.status === 'waiting' && d.rows.indexOf(r) < d.rows.indexOf(w)).length : 0;
+        return { ok: true, status: w.status, name: w.name, party: w.party, position: w.status === 'waiting' ? ahead + 1 : null, est_minutes: w.status === 'waiting' ? est(d, ahead) : null,
+          seconds_left: /^(called|coming)$/.test(w.status) ? Math.max(0, Math.floor((Date.parse(w.hold_until) - Date.now()) / 1000)) : null, open: d.open };
+      },
+      async respond(token, coming) { const d = load(); const w = d.rows.find((r) => r.token === token && /^(called|coming)$/.test(r.status)); if (w) { w.status = coming ? 'coming' : 'left'; w.responded_at = nowIso(); if (!coming) w.finished_at = nowIso(); save(d); } return { ok: !!w }; },
+      async leave(token) { const d = load(); const w = d.rows.find((r) => r.token === token && /^(waiting|called|coming)$/.test(r.status)); if (w) { w.status = 'left'; w.finished_at = nowIso(); save(d); } return { ok: !!w }; },
+      // owner side
+      async board() { const d = load(); tidy(d); save(d); const cut = Date.now() - 3 * 3600e3; return { ok: true, open: d.open, hold_minutes: num(cfg().hold, 10, 2, 30), now: nowIso(), rows: d.rows.filter((r) => /^(waiting|called|coming)$/.test(r.status) || Date.parse(r.finished_at) > cut).map((r) => { const x = Object.assign({}, r); delete x.token; delete x.device; return x; }) }; },
+      async add(name, party, phone) { const d = load(); name = String(name || '').trim().slice(0, 40); if (!name) throw new Error('Please enter a name.'); if (!(party >= 1 && party <= 40)) throw new Error('Party size must be 1 to 40.'); d.rows.push({ id: tok(), token: tok(), name, party, phone: phone || null, source: 'walkin', status: 'waiting', created_at: nowIso() }); save(d); return { ok: true }; },
+      async set(id, action) {
+        const d = load(); const w = d.rows.find((r) => r.id === id); if (!w) throw new Error('This guest is no longer in the queue.');
+        if (action === 'call') { w.status = 'called'; w.called_at = nowIso(); w.responded_at = null; w.hold_until = new Date(Date.now() + num(cfg().hold, 10, 2, 30) * 60000).toISOString(); }
+        else if (action === 'back') { w.status = 'waiting'; w.called_at = w.hold_until = w.responded_at = w.finished_at = null; }
+        else if (/^(seated|noshow|removed)$/.test(action)) { w.status = action; w.finished_at = nowIso(); }
+        save(d); return { ok: true };
+      },
+      async setOpen(open) { const d = load(); d.open = !!open; save(d); return { ok: true, open: d.open }; }
+    };
+    return api;
+  }
+  WB.qqLocal = local;
+
+  /* ---------- the live queue (published website) ---------- */
+  function live(B) {
+    const rpc = (fn, body) => fetch(B.rest + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key }, body: JSON.stringify(body) })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j && j.message) || 'Something went wrong. Please try again.'); return j; });
+    return {
+      info: () => rpc('builder_q_info', { p_slug: B.slug }),
+      join: (name, party, phone, device) => rpc('builder_q_join', { p_slug: B.slug, p_name: name, p_party: party, p_phone: phone || '', p_device: device }),
+      status: (token) => rpc('builder_q_status', { p_slug: B.slug, p_token: token }),
+      respond: (token, coming) => rpc('builder_q_respond', { p_slug: B.slug, p_token: token, p_coming: coming }),
+      leave: (token) => rpc('builder_q_leave', { p_slug: B.slug, p_token: token })
+    };
+  }
+  function rdInfo(B, rd) {
+    if (!B.live || !rd) return Promise.resolve(null);
+    return fetch(B.rest + '/rest/v1/rpc/rd_waitlist_info', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key }, body: JSON.stringify({ p_slug: rd.slug, p_code: rd.code }) })
+      .then((r) => r.json()).catch(() => null);
+  }
+
+  /* ---------- sound + vibration for "your table is ready" ---------- */
+  let AC = null, alertT = null, alertT0 = '';
+  const unlock = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } };
+  const beep = () => {
+    if (navigator.vibrate) try { navigator.vibrate([400, 150, 400, 150, 600]); } catch (e) { /* no vibration */ }
+    if (!AC) return;
+    [0, 0.28, 0.56].forEach((t, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = [880, 1175, 1568][i]; g.gain.setValueAtTime(0.0001, AC.currentTime + t); g.gain.exponentialRampToValueAtTime(0.35, AC.currentTime + t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + t + 0.25); o.connect(g).connect(AC.destination); o.start(AC.currentTime + t); o.stop(AC.currentTime + t + 0.3); });
+  };
+  const startAlert = () => { if (alertT) return; beep(); let n = 0; alertT0 = document.title; alertT = setInterval(() => { n++; if (n % 3 === 0) beep(); document.title = n % 2 ? '🔔 Your table is ready!' : alertT0; }, 1500); };
+  const stopAlert = () => { if (!alertT) return; clearInterval(alertT); document.title = alertT0; alertT = null; };
+
+  /* ---------- the block on the website ---------- */
+  WB.queueBlock = function (box, el, ctx, w) {
+    const c = WB.qqCfg(el.c), B = ctx.booking || {};
+    const still = !!(ctx.editor || ctx.thumb);
+    const grow = () => { if (w && WB.growSection) WB.growSection(w); };
+    const done = () => { if (still) box.querySelectorAll('button,input,select,a').forEach((n) => { n.tabIndex = -1; if (n.tagName !== 'A') n.disabled = true; }); grow(); };
+    if (!still && B.plan && B.plan !== 'platinum') {
+      box.innerHTML = '<div class="wb-qt-card"><p class="wb-qt-muted">' + (B.preview ? 'Scan & Queue is a Platinum feature. Upgrade to switch it on.' : 'Our online queue isn’t available right now. Please ask us at the counter.') + '</p></div>';
+      return grow();
+    }
+    const head = (open, stats) => '<div class="wb-qq-top"><span class="wb-qq-pill' + (open ? '' : ' off') + '"><i></i>' + (open ? 'Queue open' : 'Queue paused') + '</span></div>' +
+      '<h3 class="wb-qq-h">' + esc(c.title) + '</h3><p class="wb-qq-p">' + esc(c.text) + '</p>' + (stats || '');
+    const statLine = (i) => {
+      if (!i || !i.ok) return '<div class="wb-qq-stats"><div><b>–</b><small>groups waiting</small></div><div><b>–</b><small>estimated wait</small></div></div>';
+      return '<div class="wb-qq-stats"><div><b>' + (i.waiting | 0) + '</b><small>' + (i.waiting === 1 ? 'group' : 'groups') + ' waiting</small></div><div><b>' + (i.waiting ? '~' + (i.est_minutes | 0) + ' min' : 'No wait') + '</b><small>' + (i.waiting ? 'estimated wait' : 'right now') + '</small></div></div>';
+    };
+
+    /* Restaurant Deluxe mode: show the live wait, send guests to the Scan & Queue page */
+    if (c.mode === 'rd') {
+      const rd = WB.qqRd(c.rdLink);
+      const draw = (i) => {
+        const open = i ? i.open !== false : true;
+        box.innerHTML = '<div class="wb-qt-card wb-qq">' + head(open, statLine(i || (still || !B.live ? { ok: true, waiting: 3, est_minutes: 15 } : null))) +
+          (rd ? '<a class="wb-qt-go" href="' + esc(rd.url) + '" rel="noopener">' + esc(c.btn) + '</a>' : '<p class="wb-qt-note wb-qt-warn">Paste your Restaurant Deluxe Scan &amp; Queue link in this block’s settings.</p>') +
+          '<p class="wb-qt-note">You’ll see your place in line on your phone, and it will ring when your table is ready.</p></div>';
+        done();
+      };
+      draw(null);
+      if (!still && rd) rdInfo(B, rd).then((i) => { if (i && i.ok) draw(i); });
+      return;
+    }
+
+    /* our own queue */
+    if (still) { box.innerHTML = '<div class="wb-qt-card wb-qq">' + head(true, statLine({ ok: true, waiting: 3, est_minutes: 15 })) + form(c) + '</div><div class="wb-qt-tag">Platinum · try it in Preview and on your live site</div>'; return done(); }
+    const api = B.live ? live(B) : local(B.local || (ctx.site && ctx.site.name) || 'demo', () => (WB.qqFind(ctx.site) || {}).c);
+    const KEY = 'wbq.t.' + (B.slug || B.local || 'demo');
+    let dev = ''; try { dev = localStorage.getItem('wbq.dev') || ''; if (!dev) { dev = 'd' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('wbq.dev', dev); } } catch (e) { dev = 'd' + Math.random().toString(36).slice(2) + 'x'; }
+    let token = ''; try { token = localStorage.getItem(KEY) || ''; } catch (e) { /* private mode */ }
+    let timer = null, tick = null, last = null, overlay = null, hideOverlay = false;
+    const stop = () => { clearTimeout(timer); clearInterval(tick); };
+    const alive = () => document.body.contains(box);
+    const schedule = (fn, ms) => { clearTimeout(timer); timer = setTimeout(() => { if (!alive()) { stop(); stopAlert(); if (overlay) overlay.remove(); return; } fn(); }, document.hidden ? ms * 2 : ms); };
+
+    function showJoin(info) {
+      stopAlert(); removeOverlay();
+      const open = !info || info.open !== false;
+      box.innerHTML = '<div class="wb-qt-card wb-qq">' + head(open, statLine(info)) + (open ? form(c, info) : '<p class="wb-qq-closed">' + esc(c.closed) + '</p>') + '</div>';
+      grow();
+      if (!open) return schedule(refreshInfo, 30000);
+      const f = box.querySelector('form'), out = box.querySelector('.wb-qq-party b');
+      let party = 2;
+      box.querySelectorAll('[data-pp]').forEach((b) => { b.onclick = () => { party = Math.max(1, Math.min(info && info.max_party ? info.max_party : num(c.maxParty, 10, 1, 40), party + (+b.dataset.pp))); out.textContent = party; }; });
+      f.onsubmit = async (e) => {
+        e.preventDefault(); unlock();
+        if (f.website && f.website.value) return; // bots
+        const btn = f.querySelector('button[type=submit]'), err = f.querySelector('.wb-qq-err'); btn.disabled = true; err.textContent = '';
+        try {
+          const r = await api.join(f.qname.value, party, f.qphone ? f.qphone.value : '', dev);
+          token = r.token; try { localStorage.setItem(KEY, token); } catch (x) { /* private mode */ }
+          poll();
+        } catch (x) { err.textContent = x.message; btn.disabled = false; }
+      };
+      schedule(refreshInfo, 20000);
+    }
+    async function refreshInfo() { if (!alive()) return; let i = null; try { i = await api.info(); } catch (e) { /* offline */ } if (token) return; const f = box.querySelector('form');
+      if (f && i && last && i.open === last.open) { last = i; const st = box.querySelector('.wb-qq-stats'); if (st) st.outerHTML = statLine(i); return schedule(refreshInfo, 20000); }
+      last = i; showJoin(i); }
+
+    function removeOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
+    function showReady(s) {
+      const coming = s.status === 'coming';
+      const html = '<div class="wb-qq-ready-in"><div class="wb-qq-bell">🔔</div><h2>' + (coming ? 'See you in a moment, ' : 'Your table is ready, ') + esc(s.name) + '!</h2><p>' + esc(coming ? 'Show this screen at the counter.' : c.ready) + '</p>' +
+        '<div class="wb-qq-hold"><small>We’re holding it for</small><b data-cd>' + mmss(s.seconds_left) + '</b></div>' +
+        (coming ? '<div class="wb-qq-coming">✓ We know you’re on your way</div>' : '<button class="wb-qq-yes" data-r="1">I’m on my way</button><button class="wb-qq-no" data-r="0">Sorry, we can’t make it</button>') +
+        '<button class="wb-qq-x" data-hide aria-label="Hide">Hide</button></div>';
+      if (!hideOverlay) {
+        if (!overlay) { overlay = document.createElement('div'); overlay.className = 'wb-qq-ready'; overlay.setAttribute('role', 'alertdialog'); const cs = getComputedStyle(box); overlay.style.cssText = ['--qt-fg', '--qt-mut', '--qt-acc', '--qt-on', '--qt-card', '--qt-field', '--f-head', '--f-body'].map((k) => { const v = cs.getPropertyValue(k).trim(); return v ? k + ':' + v : ''; }).filter(Boolean).join(';'); document.body.appendChild(overlay); }
+        overlay.innerHTML = html;
+        overlay.querySelectorAll('[data-r]').forEach((b) => { b.onclick = async () => { b.disabled = true; stopAlert(); try { await api.respond(token, b.dataset.r === '1'); } catch (e) { /* retry on next poll */ } poll(); }; });
+        overlay.querySelector('[data-hide]').onclick = () => { hideOverlay = true; stopAlert(); removeOverlay(); };
+      }
+      box.innerHTML = '<div class="wb-qt-card wb-qq wb-qq-on">' + '<div class="wb-qq-big">🔔</div><h3 class="wb-qq-h">' + (coming ? 'See you in a moment!' : 'Your table is ready!') + '</h3><p class="wb-qq-p">' + esc(coming ? 'Show this screen at the counter.' : c.ready) + '</p>' +
+        '<div class="wb-qq-hold"><small>Held for</small><b data-cd>' + mmss(s.seconds_left) + '</b></div>' + (coming ? '' : '<button class="wb-qt-go" data-r="1">I’m on my way</button><button class="wb-qt-ghost wb-qq-leave" data-r="0">Sorry, we can’t make it</button>') + '</div>';
+      box.querySelectorAll('[data-r]').forEach((b) => { b.onclick = async () => { b.disabled = true; stopAlert(); try { await api.respond(token, b.dataset.r === '1'); } catch (e) { /* retry */ } poll(); }; });
+      if (!coming) startAlert(); else stopAlert();
+      let left = s.seconds_left | 0; clearInterval(tick);
+      tick = setInterval(() => { left = Math.max(0, left - 1); document.querySelectorAll('[data-cd]').forEach((n) => { n.textContent = mmss(left); }); }, 1000);
+      grow();
+    }
+    function showTicket(s) {
+      stopAlert(); removeOverlay(); hideOverlay = false; clearInterval(tick);
+      const next = s.position === 1;
+      box.innerHTML = '<div class="wb-qt-card wb-qq">' +
+        '<div class="wb-qq-top"><span class="wb-qq-pill"><i></i>You’re in the queue</span></div>' +
+        '<div class="wb-qq-pos"><b>' + (next ? 'Next' : ordinal(s.position)) + '</b><small>' + (next ? 'you’re first in line' : 'in line') + '</small></div>' +
+        '<div class="wb-qq-meta"><span>' + esc(s.name) + ' · ' + s.party + (s.party === 1 ? ' person' : ' people') + '</span><span>' + (s.est_minutes ? 'About ' + s.est_minutes + ' min' : 'Any moment now') + '</span></div>' +
+        '<p class="wb-qt-note">Keep this page open. Your phone will ring and this screen will change when your table is ready.</p>' +
+        '<button class="wb-qt-ghost wb-qq-snd">🔔 Test the sound</button> <button class="wb-qt-ghost wb-qq-leave">Leave the queue</button></div>';
+      box.querySelector('.wb-qq-snd').onclick = () => { unlock(); beep(); };
+      box.querySelector('.wb-qq-leave').onclick = async (e) => { if (!window.confirm('Leave the queue? You’ll lose your place.')) return; e.target.disabled = true; try { await api.leave(token); } catch (x) { /* ignore */ } forget(); refreshInfo(); };
+      grow();
+    }
+    function showEnd(s) {
+      stopAlert(); removeOverlay(); clearInterval(tick);
+      const t = { seated: ['🎉', 'Enjoy, ' + s.name + '!', 'You’ve been seated. Thanks for waiting with us.'], noshow: ['⏱️', 'We gave your table to the next guest', 'We couldn’t hold it any longer. You’re welcome to join the queue again.'], left: ['👋', 'You’ve left the queue', 'Hope to see you another time.'], removed: ['👋', 'You’re no longer in the queue', 'Please ask us at the counter if this is a mistake.'] }[s.status] || ['👋', 'Your ticket has ended', ''];
+      box.innerHTML = '<div class="wb-qt-card wb-qq"><div class="wb-qq-big">' + t[0] + '</div><h3 class="wb-qq-h">' + esc(t[1]) + '</h3><p class="wb-qq-p">' + esc(t[2]) + '</p><button class="wb-qt-go">Join the queue again</button></div>';
+      box.querySelector('.wb-qt-go').onclick = () => { forget(); refreshInfo(); };
+      grow();
+    }
+    function forget() { token = ''; last = null; try { localStorage.removeItem(KEY); } catch (e) { /* private */ } box.innerHTML = '<div class="wb-qt-card wb-qq"><p class="wb-qt-muted">Loading…</p></div>'; }
+    async function poll() {
+      if (!alive()) return;
+      if (!token) return refreshInfo();
+      let s = null; try { s = await api.status(token); } catch (e) { return schedule(poll, 8000); }
+      if (!s || !s.ok) { forget(); return refreshInfo(); }
+      if (s.status === 'waiting') showTicket(s);
+      else if (s.status === 'called' || s.status === 'coming') showReady(s);
+      else { showEnd(s); return; }
+      schedule(poll, s.status === 'waiting' ? 6000 : 4000);
+    }
+    box.innerHTML = '<div class="wb-qt-card wb-qq"><p class="wb-qt-muted">Loading the queue…</p></div>';
+    if (location.hash === '#queue') setTimeout(() => { if (alive()) box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 900);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && alive() && token) poll(); });
+    let tries = 0; const start = () => { if (alive()) return poll(); if (++tries < 100) setTimeout(start, 100); }; setTimeout(start, 0);
+  };
+
+  function form(c, info) {
+    const maxP = info && info.max_party ? info.max_party : num(c.maxParty, 10, 1, 40);
+    return '<form class="wb-qt-est wb-qq-f" novalidate><label>Your name<input name="qname" maxlength="40" autocomplete="given-name" placeholder="e.g. Sam" required></label>' +
+      '<label>How many people?<div class="wb-qq-party"><button type="button" data-pp="-1" aria-label="Fewer">−</button><b>2</b><button type="button" data-pp="1" aria-label="More">+</button></div></label>' +
+      (c.askPhone !== false ? '<label>Mobile <span class="wb-qq-opt">(optional, so we can call you)</span><input name="qphone" type="tel" maxlength="20" autocomplete="tel"></label>' : '') +
+      '<input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">' +
+      '<button class="wb-qt-go" type="submit">' + esc(c.btn) + '</button><p class="wb-qq-err" role="alert"></p>' +
+      '<p class="wb-qt-note">Groups of more than ' + maxP + ', please ask at the counter.</p></form>';
+  }
+
+  WB.QUEUE_CSS = `
+.wb-qq{position:relative}
+.wb-qq-top{display:flex;margin-bottom:10px}
+.wb-qq-pill{display:inline-flex;align-items:center;gap:7px;font:600 12.5px var(--f-body);letter-spacing:.02em;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}
+.wb-qq-pill i{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.6);animation:wbqqp 1.8s infinite}
+.wb-qq-pill.off{background:color-mix(in srgb,var(--qt-mut) 16%,transparent);color:var(--qt-mut)}.wb-qq-pill.off i{background:var(--qt-mut);animation:none}
+@keyframes wbqqp{70%{box-shadow:0 0 0 8px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+.wb-qq-h{font:700 26px/1.2 var(--f-head);margin:0 0 8px;color:var(--qt-fg);letter-spacing:-.01em}
+.wb-qq-p{margin:0 0 16px;color:var(--qt-mut);font-size:15.5px;line-height:1.55}
+.wb-qq-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.wb-qq-stats div{background:var(--qt-field);border-radius:16px;padding:14px;text-align:center}
+.wb-qq-stats b{display:block;font:700 28px/1.1 var(--f-head);color:var(--qt-acc)}.wb-qq-stats small{color:var(--qt-mut);font-size:13px}
+.wb-qq-party{display:flex;align-items:center;gap:14px;margin-top:6px}
+.wb-qq-party button{width:44px;height:44px;border-radius:50%;border:1px solid color-mix(in srgb,var(--qt-mut) 35%,transparent);background:var(--qt-field);color:var(--qt-fg);font:600 22px var(--f-body);cursor:pointer;line-height:1}
+.wb-qq-party b{font:700 26px var(--f-head);min-width:30px;text-align:center;color:var(--qt-fg)}
+.wb-qq-opt{font-weight:400}
+.wb-qq-err{color:#b91c1c;font-size:14px;margin:8px 0 0;min-height:0}.wb-qq-err:empty{display:none}
+.wb-qq-closed{background:var(--qt-field);border-radius:16px;padding:18px;margin:0;color:var(--qt-fg);text-align:center}
+.wb-qq-pos{text-align:center;margin:8px 0 14px}
+.wb-qq-pos b{display:inline-grid;place-items:center;width:132px;height:132px;border-radius:50%;background:var(--qt-acc);color:var(--qt-on);font:700 40px var(--f-head);box-shadow:0 0 0 10px color-mix(in srgb,var(--qt-acc) 16%,transparent)}
+.wb-qq-pos small{display:block;margin-top:14px;color:var(--qt-mut);font-size:14px}
+.wb-qq-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--qt-field);border-radius:14px;padding:12px 14px;font-weight:600;font-size:15px}
+.wb-qq .wb-qt-ghost{margin-top:12px}
+.wb-qq-big{font-size:46px;text-align:center;margin:4px 0 6px}.wb-qq-big+.wb-qq-h,.wb-qq-big~.wb-qq-p{text-align:center}
+.wb-qq-on{box-shadow:0 0 0 3px var(--qt-acc),0 18px 50px -24px rgba(0,0,0,.35)}
+.wb-qq-hold{text-align:center;margin:6px 0 14px}.wb-qq-hold small{display:block;color:var(--qt-mut);font-size:13px}.wb-qq-hold b{font:700 34px var(--f-head);color:var(--qt-fg)}
+.wb-qq-on .wb-qq-leave{display:block;margin:10px auto 0}
+.wb-qq-ready{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:var(--qt-acc,#c2410c);color:var(--qt-on,#fff);font-family:var(--f-body,system-ui,sans-serif);animation:wbqqf .35s ease}
+@keyframes wbqqf{from{opacity:0}}
+.wb-qq-ready-in{width:100%;max-width:420px;text-align:center}
+.wb-qq-bell{font-size:64px;animation:wbqqb 1s ease-in-out infinite}
+@keyframes wbqqb{0%,100%{transform:rotate(0)}20%{transform:rotate(-18deg)}40%{transform:rotate(14deg)}60%{transform:rotate(-8deg)}}
+.wb-qq-ready h2{font:700 32px/1.15 var(--f-head);margin:10px 0 8px;color:inherit}.wb-qq-ready p{font-size:17px;margin:0 0 18px;opacity:.92}
+.wb-qq-ready .wb-qq-hold small{color:inherit;opacity:.8}.wb-qq-ready .wb-qq-hold b{color:inherit;font-size:44px}
+.wb-qq-yes{display:block;width:100%;border:0;border-radius:999px;padding:17px;font:700 17px var(--f-body);background:var(--qt-on);color:var(--qt-acc);cursor:pointer;margin-bottom:10px}
+.wb-qq-no,.wb-qq-x{display:block;width:100%;border:1px solid currentColor;border-radius:999px;padding:13px;font:600 15px var(--f-body);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px;opacity:.9}
+.wb-qq-x{border:0;opacity:.7;text-decoration:underline}
+.wb-qq-coming{background:rgba(255,255,255,.18);border-radius:14px;padding:14px;font-weight:700;margin-bottom:12px}
+@media (prefers-reduced-motion:reduce){.wb-qq-bell,.wb-qq-pill i{animation:none}}
+`;
+})();
+
 </script>
 <script>
 /* Webescapade Site Builder — public viewer: renders one published website */
@@ -2677,7 +2979,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       pageHref: (s) => base + (s ? '&p=' + encodeURIComponent(s) : ''),
       onSubmit: submit,
       marketing: state.plan === 'platinum',
-      booking: localId ? { preview: true, plan: state.plan } : { live: true, slug: state.slug, plan: state.plan, rest: CFG.supabaseUrl.replace(/\/+$/, ''), key: CFG.supabaseKey, fn: CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking' },
+      booking: localId ? { preview: true, plan: state.plan, local: localId } : { live: true, slug: state.slug, plan: state.plan, rest: CFG.supabaseUrl.replace(/\/+$/, ''), key: CFG.supabaseKey, fn: CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking' },
       shop: state.shop
     });
     stop = WB.activate(mount.firstElementChild, {});
