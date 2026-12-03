@@ -670,11 +670,13 @@ body{min-height:100vh}
           card.innerHTML = '<div class="wb-prod-img">' + (img ? '<img alt="' + esc(p.name) + '" src="' + esc(img) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph">' + IMG_ICON + '</div>') + (kindTag ? '<span class="wb-prod-tag">' + kindTag + '</span>' : '') + (soldOut ? '<span class="wb-prod-tag so">Sold out</span>' : '') + '</div>' +
             '<div class="wb-prod-body"><div class="wb-prod-top"><h3 class="wb-prod-name">' + esc(p.name) + '</h3><span class="wb-prod-price">' + WB.money(p.price_cents) + '</span></div>' +
             (s.desc !== false && p.description ? '<p class="wb-prod-desc">' + esc(p.description) + '</p>' : '') +
+            ((p.tags && p.tags.length) || (p.no_post && p.kind === 'physical') ? '<div class="wb-prod-tags">' + (p.tags || []).filter((t) => TAGN[t]).map((t) => '<span class="t-' + t + '">' + TAGN[t] + '</span>').join('') + (p.no_post && p.kind === 'physical' ? '<span class="np">Pick up or local delivery</span>' : '') + '</div>' : '') +
             (p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') +
+            (p.message ? '<input class="wb-prod-msg" maxlength="60" aria-label="' + esc(cs.msgLabel || 'Message on the cake') + ' (optional)" placeholder="' + esc(cs.msgLabel || 'Message on the cake') + ' (optional)">' : '') +
             '<button type="button" class="wb-btn wb-bs-solid wb-hv-lift wb-prod-add" data-wb-add="' + esc(p.id) + '"' + (soldOut || !open ? ' disabled' : '') + '>' + esc(soldOut ? 'Sold out' : !open ? 'Coming soon' : (cs.label || (p.kind === 'voucher' ? 'Buy voucher' : 'Add to cart'))) + '</button></div>';
           c.appendChild(card);
         });
-        if (ctx.editor) c.querySelectorAll('button,select').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
+        if (ctx.editor) c.querySelectorAll('button,select,input').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
         if (list.length > 1) WB.growSection(w); // more products than the section was drawn for: let it grow
         break;
       }
@@ -1394,6 +1396,28 @@ body{min-height:100vh}
     grow(0); setTimeout(() => grow(8), 800); // again once fonts have loaded
   };
   WB.money = (c) => '$' + (Number(c || 0) / 100).toFixed(2);
+  // food & order-ahead options for shop products
+  WB.SHOP_TAGS = [['gf', 'Gluten-free'], ['df', 'Dairy-free'], ['v', 'Vegetarian'], ['vg', 'Vegan'], ['nuts', 'Contains nuts'], ['egg', 'Contains egg']];
+  const TAGN = Object.fromEntries(WB.SHOP_TAGS);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  WB.hm12 = (t) => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); if (!m) return t || ''; let h = +m[1]; const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (m[2] === '00' ? '' : ':' + m[2]) + ' ' + ap; };
+  WB.shopNotice = (w, items) => Math.max(Number.isFinite(+(w || {}).notice) ? +w.notice : 24, ...(items || []).map((p) => (p && Number.isFinite(+p.notice_hours) && p.notice_hours !== null ? +p.notice_hours : 0)));
+  WB.shopSlots = function (w, notice) { // the days and times customers can choose, in the visitor's local time
+    w = w || {};
+    const days = Array.isArray(w.days) && w.days.length ? w.days.map(Number) : [0, 1, 2, 3, 4, 5, 6];
+    const hm = (t, d) => { const m = /^(\d{1,2}):(\d\d)$/.exec(t || d); return (+m[1]) * 60 + (+m[2]); };
+    const from = hm(w.from, '09:00'), to = hm(w.to, '17:00'), step = Math.max(15, Math.min(120, +w.step || 30)), ahead = Math.max(1, Math.min(60, +w.ahead || 14));
+    const earliest = Date.now() + (notice || 0) * 3600e3, out = [];
+    for (let d = 0; d < 120 && out.length < ahead; d++) {
+      const day = new Date(); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + d);
+      if (days.indexOf(day.getDay()) < 0) continue;
+      const times = [];
+      for (let m = from; m <= to; m += step) { const t = new Date(day); t.setHours(Math.floor(m / 60), m % 60, 0, 0); if (t.getTime() >= earliest) times.push(pad2(Math.floor(m / 60)) + ':' + pad2(m % 60)); }
+      if (times.length) out.push({ date: day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate()), label: day.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }), times });
+    }
+    return out;
+  };
+  WB.dayLabel = (ymd) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(ymd || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' }) : ''; };
   const CHAT_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
   const CAL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
   // o: { plan, slug, chatUrl, apiKey, token, preview, host, box }
@@ -1536,7 +1560,8 @@ body{min-height:100vh}
     drawer.querySelector('.wb-x-bk-bg').onclick = close;
     const open = () => { draw(); drawer.classList.add('on'); };
     fab.onclick = open;
-    let fulfil = '';
+    let fulfil = '', whenDate = '', whenTime = '', note = '';
+    const W = cfg.when && cfg.when.on ? cfg.when : null;
     const count = () => cart.reduce((n, i) => n + i.qty, 0);
     function update() {
       const n = count();
@@ -1558,17 +1583,32 @@ body{min-height:100vh}
       if (!cart.length) { body.innerHTML = '<div class="wb-x-cempty">' + BAG_ICON + '<p>Your cart is empty.</p></div>'; return; }
       const sub = cart.reduce((s, i) => s + (prods.get(i.id).price_cents * i.qty), 0);
       const physical = cart.some((i) => prods.get(i.id).kind === 'physical');
-      const ms = physical ? methods(sub) : [];
+      const noPost = cart.some((i) => prods.get(i.id).kind === 'physical' && prods.get(i.id).no_post);
+      const ms = physical ? methods(sub).filter((m) => !(noPost && m.id === 'post')) : [];
       if (physical && !ms.some((m) => m.id === fulfil)) fulfil = ms.length === 1 ? ms[0].id : '';
       const sel = ms.find((m) => m.id === fulfil);
       const ship = sel ? sel.fee : 0;
-      let h = '<div class="wb-x-items">' + cart.map((i, n) => { const p = prods.get(i.id); return '<div class="wb-x-item">' + (safeImg(p.image) ? '<img alt="" src="' + esc(safeImg(p.image)) + '">' : '<i></i>') + '<div><b>' + esc(p.name) + '</b>' + (i.option ? '<span>' + esc(i.option) + '</span>' : '') + '<span>' + WB.money(p.price_cents) + '</span></div><div class="wb-x-qty"><button type="button" data-q="-1" data-n="' + n + '">−</button><em>' + i.qty + '</em><button type="button" data-q="1" data-n="' + n + '">+</button></div></div>'; }).join('') + '</div>';
+      let h = '<div class="wb-x-items">' + cart.map((i, n) => { const p = prods.get(i.id); return '<div class="wb-x-item">' + (safeImg(p.image) ? '<img alt="" src="' + esc(safeImg(p.image)) + '">' : '<i></i>') + '<div><b>' + esc(p.name) + '</b>' + (i.option ? '<span>' + esc(i.option) + '</span>' : '') + (i.message ? '<span class="wb-x-msg">“' + esc(i.message) + '”</span>' : '') + '<span>' + WB.money(p.price_cents) + '</span></div><div class="wb-x-qty"><button type="button" data-q="-1" data-n="' + n + '">−</button><em>' + i.qty + '</em><button type="button" data-q="1" data-n="' + n + '">+</button></div></div>'; }).join('') + '</div>';
       if (physical) {
         h += '<div class="wb-x-ful"><b>How would you like it?</b>' + (ms.length ? ms.map((m) => '<label class="' + (m.id === fulfil ? 'on' : '') + '"><input type="radio" name="wbful" value="' + m.id + '"' + (m.id === fulfil ? ' checked' : '') + '><span><b>' + esc(m.label) + '</b>' + (m.note ? '<small>' + esc(m.note) + '</small>' : '') + '</span><em>' + (m.fee ? WB.money(m.fee) : 'Free') + '</em></label>').join('') : '<p class="wb-x-err">Delivery options are not set up yet.</p>') + '</div>';
+        if (noPost && cfg.post && cfg.post.on) h += '<p class="wb-x-small" style="margin-top:-6px">Some items in your cart can’t be posted, so they’re pick up or local delivery only.</p>';
+        if (W && (fulfil === 'pickup' || fulfil === 'local')) {
+          const slots = WB.shopSlots(W, WB.shopNotice(W, cart.map((i) => prods.get(i.id))));
+          if (!slots.some((d) => d.date === whenDate)) { whenDate = ''; whenTime = ''; }
+          const day = slots.find((d) => d.date === whenDate);
+          if (day && day.times.indexOf(whenTime) < 0) whenTime = '';
+          h += '<div class="wb-x-when"><b>' + (fulfil === 'pickup' ? 'When will you pick it up?' : 'When should we deliver?') + '</b>' +
+            (slots.length ? '<div class="wb-x-when-r"><select name="wbday" aria-label="Day"><option value="">Choose a day</option>' + slots.map((d) => '<option value="' + d.date + '"' + (d.date === whenDate ? ' selected' : '') + '>' + esc(d.label) + '</option>').join('') + '</select>' +
+              '<select name="wbtime" aria-label="Time"' + (day ? '' : ' disabled') + '><option value="">Time</option>' + (day ? day.times.map((t) => '<option value="' + t + '"' + (t === whenTime ? ' selected' : '') + '>' + WB.hm12(t) + '</option>').join('') : '') + '</select></div>' : '<p class="wb-x-err">No times are available right now. Please contact us.</p>') +
+            (WB.shopNotice(W, cart.map((i) => prods.get(i.id))) >= 1 ? '<small>We need ' + (function (n) { return n % 24 === 0 && n >= 24 ? (n / 24) + (n === 24 ? ' day' : ' days') : n + (n === 1 ? ' hour' : ' hours'); })(WB.shopNotice(W, cart.map((i) => prods.get(i.id)))) + ' notice for this order.</small>' : '') + '</div>';
+        }
+
       }
       h += '<div class="wb-x-tot"><span>Subtotal</span><b>' + WB.money(sub) + '</b>' + (physical ? '<span>Delivery</span><b>' + (sel ? (ship ? WB.money(ship) : 'Free') : '—') + '</b>' : '') + '<span class="big">Total</span><b class="big">' + WB.money(sub + ship) + '</b></div>' +
+        (cfg.notes !== false ? '<label class="wb-x-note2"><b>Notes for us <small>(optional)</small></b><textarea name="wbnote" rows="2" maxlength="500" placeholder="Allergies, delivery instructions, anything we should know">' + esc(note) + '</textarea></label>' : '') +
+        (cfg.allergen ? '<p class="wb-x-small wb-x-allergen">⚠️ ' + esc(cfg.allergen) + '</p>' : '') +
         (err ? '<p class="wb-x-err">' + esc(err) + '</p>' : '') +
-        '<button type="button" class="wb-x-pay"' + (physical && !sel ? ' disabled' : '') + '>🔒 Checkout securely</button><p class="wb-x-small">Payments are processed by Stripe. Apple Pay, Google Pay and cards accepted.</p>';
+        '<button type="button" class="wb-x-pay"' + ((physical && !sel) || (W && (fulfil === 'pickup' || fulfil === 'local') && !(whenDate && whenTime)) ? ' disabled' : '') + '>🔒 Checkout securely</button><p class="wb-x-small">Payments are processed by Stripe. Apple Pay, Google Pay and cards accepted.</p>';
       body.innerHTML = h;
     }
     body.addEventListener('click', async (e) => {
@@ -1579,13 +1619,14 @@ body{min-height:100vh}
         if (o.preview) { draw('Preview only — on your live website this opens Stripe’s secure checkout.'); return; }
         pay.disabled = true; pay.textContent = 'Opening secure checkout…';
         try {
-          const r = await o.api('checkout', { slug: o.slug, items: cart.map((i) => ({ id: i.id, qty: i.qty, option: i.option })), fulfilment: fulfil });
+          const r = await o.api('checkout', { slug: o.slug, items: cart.map((i) => ({ id: i.id, qty: i.qty, option: i.option, message: i.message || '' })), fulfilment: fulfil, note: note.trim(), when: W && (fulfil === 'pickup' || fulfil === 'local') ? { date: whenDate, time: whenTime } : null });
           if (r && r.url) { location.href = r.url; return; }
           throw new Error('Checkout is not available right now.');
         } catch (er) { draw(er.message || 'Checkout is not available right now.'); }
       }
     });
-    body.addEventListener('change', (e) => { if (e.target.name === 'wbful') { fulfil = e.target.value; draw(); } });
+    body.addEventListener('change', (e) => { const n = e.target.name; if (n === 'wbful') { fulfil = e.target.value; draw(); } if (n === 'wbday') { whenDate = e.target.value; whenTime = ''; draw(); } if (n === 'wbtime') { whenTime = e.target.value; draw(); } });
+    body.addEventListener('input', (e) => { if (e.target.name === 'wbnote') note = e.target.value; });
     const onClick = (e) => {
       const add = e.target.closest && e.target.closest('[data-wb-add]');
       if (add && !add.disabled) {
@@ -1593,12 +1634,14 @@ body{min-height:100vh}
         const id = add.dataset.wbAdd, p = prods.get(id); if (!p) return;
         const card = add.closest('.wb-prod'); const opt = card && card.querySelector('.wb-prod-opt');
         const option = opt ? opt.value : '';
-        const ex = cart.find((i) => i.id === id && i.option === option);
+        const msgIn = card && card.querySelector('.wb-prod-msg'); const message = msgIn ? msgIn.value.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
+        const ex = cart.find((i) => i.id === id && i.option === option && (i.message || '') === message);
         const inCart = cart.filter((i) => i.id === id).reduce((s, i) => s + i.qty, 0);
         const label = add.dataset.label || (add.dataset.label = add.textContent);
         const flash = (txt) => { add.textContent = txt; clearTimeout(add._t); add._t = setTimeout(() => { add.textContent = label; }, 1800); };
         if (p.stock != null && inCart >= p.stock) { flash(p.stock > 0 ? 'Only ' + p.stock + ' in stock' : 'No more in stock'); return; }
-        if (ex) ex.qty++; else cart.push({ id, qty: 1, option });
+        if (ex) ex.qty++; else cart.push(message ? { id, qty: 1, option, message } : { id, qty: 1, option });
+        if (msgIn) msgIn.value = '';
         save();
         flash('✓ Added');
         open();
@@ -1626,9 +1669,11 @@ body{min-height:100vh}
         let h = paid ? '<div class="wb-x-tick">✓</div><h2>Thank you' + (r.customer && r.customer.name ? ', ' + esc(String(r.customer.name).split(' ')[0]) : '') + '!</h2><p>Your order is confirmed. Bookmark this page to come back to your order any time.</p>'
           : r.status === 'cancelled' ? '<h2>Order not completed</h2><p>The payment was not finished, so you have not been charged.</p>'
           : '<h2>Payment still processing</h2><p>This can take a minute. Refresh this page shortly — keep this link to come back to your order.</p>';
-        h += '<div class="wb-x-osum">' + r.items.map((i) => '<div><span>' + esc(i.name) + (i.option ? ' — ' + esc(i.option) : '') + ' × ' + i.qty + '</span><b>' + WB.money(i.price_cents * i.qty) + '</b></div>').join('') +
+        if (r.ready_date) h += '<div class="wb-x-owhen">' + (r.fulfilment === 'local' ? '🚚 Delivery' : '🛍️ Pick up') + ': <b>' + esc(WB.dayLabel(r.ready_date)) + (r.ready_time ? ', ' + esc(WB.hm12(r.ready_time)) : '') + '</b></div>';
+        h += '<div class="wb-x-osum">' + r.items.map((i) => '<div><span>' + esc(i.name) + (i.option ? ' — ' + esc(i.option) : '') + ' × ' + i.qty + (i.message ? '<small style="display:block;opacity:.75">“' + esc(i.message) + '”</small>' : '') + '</span><b>' + WB.money(i.price_cents * i.qty) + '</b></div>').join('') +
           (r.fulfilment ? '<div><span>' + esc({ post: 'Postage', local: 'Local delivery', pickup: 'Pick up' }[r.fulfilment] || r.fulfilment) + '</span><b>' + (r.shipping_cents ? WB.money(r.shipping_cents) : 'Free') + '</b></div>' : '') +
           '<div class="t"><span>Total</span><b>' + WB.money(r.total_cents) + '</b></div></div>';
+        if (r.note) h += '<p class="wb-x-small" style="text-align:left"><b>Your notes:</b> ' + esc(r.note) + '</p>';
         if (r.vouchers && r.vouchers.length) h += '<div class="wb-x-ocodes"><b>Your gift voucher' + (r.vouchers.length > 1 ? 's' : '') + '</b>' + r.vouchers.map((v) => '<div><code>' + esc(v.code) + '</code><span>' + esc(v.product_name || '') + ' · ' + WB.money(v.amount_cents) + '</span></div>').join('') + '<small>Keep these codes safe — show them when you visit.</small></div>';
         if (r.downloads && r.downloads.length) h += '<div class="wb-x-ocodes"><b>Your downloads</b>' + r.downloads.map((d) => '<div><a href="' + esc(d.url) + '" target="_blank" rel="noopener">⬇ ' + esc(d.name) + '</a></div>').join('') + '<small>Links last 7 days. Open this page again any time for fresh links — bookmark it.</small></div>';
         h += '<button type="button" class="wb-x-pay">Back to the website</button>';
@@ -1890,6 +1935,13 @@ body{min-height:100vh}
 .wb-prod-name{margin:0;font:600 18px/1.25 var(--f-head)}
 .wb-prod-price{font:700 17px var(--f-body);color:var(--c-accent);white-space:nowrap}
 .wb-prod-desc{margin:0;font-size:14px;line-height:1.55;color:color-mix(in srgb,var(--p-fg) 70%,transparent);flex:1}
+.wb-prod-tags{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 2px}.wb-prod-tags span{font:600 11px/1 var(--f-body);padding:5px 8px;border-radius:999px;background:color-mix(in srgb,#16a34a 13%,transparent);color:#15803d}.wb-prod-tags .t-nuts,.wb-prod-tags .t-egg{background:color-mix(in srgb,#d97706 15%,transparent);color:#b45309}.wb-prod-tags .np{background:color-mix(in srgb,var(--c-muted) 15%,transparent);color:var(--c-muted)}
+.wb-prod-msg{width:100%;padding:9px 11px;border-radius:calc(var(--radius) * .6);border:1px dashed color-mix(in srgb,var(--c-muted) 55%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body);box-sizing:border-box}
+.wb-x-msg{font-style:italic}
+.wb-x-when{margin:0 0 14px}.wb-x-when>b{display:block;margin-bottom:8px}.wb-x-when-r{display:flex;gap:8px}.wb-x-when select{flex:1;min-width:0;padding:11px 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:15px var(--f-body)}.wb-x-when small{display:block;margin-top:6px;color:var(--c-muted);font-size:12.5px}
+.wb-x-note2{display:block;margin:0 0 12px}.wb-x-note2 b{display:block;margin-bottom:6px;font-size:14px}.wb-x-note2 small{font-weight:400;color:var(--c-muted)}.wb-x-note2 textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body);resize:vertical}
+.wb-x-allergen{text-align:left!important}
+.wb-x-owhen{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--c-accent) 12%,transparent);font-size:15px}
 .wb-prod-opt{width:100%;padding:9px 11px;border-radius:calc(var(--radius) * .6);border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body)}
 .wb-prod-add{height:44px;border-radius:calc(var(--radius) * .7);font-weight:600;font-size:14.5px;margin-top:4px;width:100%}
 .wb-prod-add[disabled]{opacity:.55;cursor:default}
@@ -2949,7 +3001,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     let orders = []; try { orders = JSON.parse(localStorage.getItem(key)) || []; } catch (e) { orders = []; }
     if (action === 'checkout') {
       const prods = state.shop.products;
-      const items = body.items.map((i) => { const p = prods.find((x) => x.id === i.id); return { id: p.id, name: p.name, option: i.option, qty: i.qty, price_cents: p.price_cents, kind: p.kind }; });
+      const items = body.items.map((i) => { const p = prods.find((x) => x.id === i.id); return { id: p.id, name: p.name, option: i.option, message: i.message || '', qty: i.qty, price_cents: p.price_cents, kind: p.kind }; });
       const sub = items.reduce((t, i) => t + i.price_cents * i.qty, 0);
       const cfg = state.site.shop || {};
       let ship = 0;
@@ -2958,7 +3010,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
       const vouchers = [];
       items.filter((i) => i.kind === 'voucher').forEach((i) => { for (let n = 0; n < i.qty; n++) vouchers.push({ code: 'GV-' + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(), product_name: i.name, amount_cents: i.price_cents }); });
-      orders.unshift({ id, token, status: 'paid', items, fulfilment: body.fulfilment || null, subtotal_cents: sub, shipping_cents: ship, total_cents: sub + ship, fee_cents: 0, customer: { name: 'Demo customer', email: 'demo@example.com' }, vouchers, created_at: new Date().toISOString(), paid_at: new Date().toISOString() });
+      orders.unshift({ id, token, status: 'paid', items, note: body.note || null, ready_date: body.when ? body.when.date : null, ready_time: body.when ? body.when.time : null, fulfilment: body.fulfilment || null, subtotal_cents: sub, shipping_cents: ship, total_cents: sub + ship, fee_cents: 0, customer: { name: 'Demo customer', email: 'demo@example.com' }, vouchers, created_at: new Date().toISOString(), paid_at: new Date().toISOString() });
       localStorage.setItem(key, JSON.stringify(orders.slice(0, 100)));
       return Promise.resolve({ url: '?local=' + encodeURIComponent(localId) + '&order=' + id + '&t=' + token });
     }

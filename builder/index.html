@@ -432,6 +432,8 @@ a{color:var(--ui-a2)}
 .qb-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .qb-done{margin-top:12px;color:var(--ui-m)}.qb-done summary{cursor:pointer;font-size:13px}.qb-di{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid var(--ui-line);font-size:13px}
 @media(max-width:640px){.qb-i{grid-template-columns:36px 1fr}.qb-a{grid-column:1/-1;justify-content:flex-start}.qb-sum{grid-template-columns:repeat(2,1fr)}}
+.seg.wrap{display:flex;flex-wrap:wrap}.seg.wrap button{opacity:.5;text-decoration:line-through}.seg.wrap button.on{opacity:1;text-decoration:none;background:#6d5cf0;color:#fff}
+.pm-tags{display:flex;flex-wrap:wrap;gap:6px}.pm-tags label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-line);border-radius:999px;font-size:13px;cursor:pointer}.pm-tags input{margin:0}
 
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
@@ -1201,11 +1203,13 @@ a{color:var(--ui-a2)}
           card.innerHTML = '<div class="wb-prod-img">' + (img ? '<img alt="' + esc(p.name) + '" src="' + esc(img) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph">' + IMG_ICON + '</div>') + (kindTag ? '<span class="wb-prod-tag">' + kindTag + '</span>' : '') + (soldOut ? '<span class="wb-prod-tag so">Sold out</span>' : '') + '</div>' +
             '<div class="wb-prod-body"><div class="wb-prod-top"><h3 class="wb-prod-name">' + esc(p.name) + '</h3><span class="wb-prod-price">' + WB.money(p.price_cents) + '</span></div>' +
             (s.desc !== false && p.description ? '<p class="wb-prod-desc">' + esc(p.description) + '</p>' : '') +
+            ((p.tags && p.tags.length) || (p.no_post && p.kind === 'physical') ? '<div class="wb-prod-tags">' + (p.tags || []).filter((t) => TAGN[t]).map((t) => '<span class="t-' + t + '">' + TAGN[t] + '</span>').join('') + (p.no_post && p.kind === 'physical' ? '<span class="np">Pick up or local delivery</span>' : '') + '</div>' : '') +
             (p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') +
+            (p.message ? '<input class="wb-prod-msg" maxlength="60" aria-label="' + esc(cs.msgLabel || 'Message on the cake') + ' (optional)" placeholder="' + esc(cs.msgLabel || 'Message on the cake') + ' (optional)">' : '') +
             '<button type="button" class="wb-btn wb-bs-solid wb-hv-lift wb-prod-add" data-wb-add="' + esc(p.id) + '"' + (soldOut || !open ? ' disabled' : '') + '>' + esc(soldOut ? 'Sold out' : !open ? 'Coming soon' : (cs.label || (p.kind === 'voucher' ? 'Buy voucher' : 'Add to cart'))) + '</button></div>';
           c.appendChild(card);
         });
-        if (ctx.editor) c.querySelectorAll('button,select').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
+        if (ctx.editor) c.querySelectorAll('button,select,input').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
         if (list.length > 1) WB.growSection(w); // more products than the section was drawn for: let it grow
         break;
       }
@@ -1925,6 +1929,28 @@ a{color:var(--ui-a2)}
     grow(0); setTimeout(() => grow(8), 800); // again once fonts have loaded
   };
   WB.money = (c) => '$' + (Number(c || 0) / 100).toFixed(2);
+  // food & order-ahead options for shop products
+  WB.SHOP_TAGS = [['gf', 'Gluten-free'], ['df', 'Dairy-free'], ['v', 'Vegetarian'], ['vg', 'Vegan'], ['nuts', 'Contains nuts'], ['egg', 'Contains egg']];
+  const TAGN = Object.fromEntries(WB.SHOP_TAGS);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  WB.hm12 = (t) => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); if (!m) return t || ''; let h = +m[1]; const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (m[2] === '00' ? '' : ':' + m[2]) + ' ' + ap; };
+  WB.shopNotice = (w, items) => Math.max(Number.isFinite(+(w || {}).notice) ? +w.notice : 24, ...(items || []).map((p) => (p && Number.isFinite(+p.notice_hours) && p.notice_hours !== null ? +p.notice_hours : 0)));
+  WB.shopSlots = function (w, notice) { // the days and times customers can choose, in the visitor's local time
+    w = w || {};
+    const days = Array.isArray(w.days) && w.days.length ? w.days.map(Number) : [0, 1, 2, 3, 4, 5, 6];
+    const hm = (t, d) => { const m = /^(\d{1,2}):(\d\d)$/.exec(t || d); return (+m[1]) * 60 + (+m[2]); };
+    const from = hm(w.from, '09:00'), to = hm(w.to, '17:00'), step = Math.max(15, Math.min(120, +w.step || 30)), ahead = Math.max(1, Math.min(60, +w.ahead || 14));
+    const earliest = Date.now() + (notice || 0) * 3600e3, out = [];
+    for (let d = 0; d < 120 && out.length < ahead; d++) {
+      const day = new Date(); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + d);
+      if (days.indexOf(day.getDay()) < 0) continue;
+      const times = [];
+      for (let m = from; m <= to; m += step) { const t = new Date(day); t.setHours(Math.floor(m / 60), m % 60, 0, 0); if (t.getTime() >= earliest) times.push(pad2(Math.floor(m / 60)) + ':' + pad2(m % 60)); }
+      if (times.length) out.push({ date: day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate()), label: day.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }), times });
+    }
+    return out;
+  };
+  WB.dayLabel = (ymd) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(ymd || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' }) : ''; };
   const CHAT_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
   const CAL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
   // o: { plan, slug, chatUrl, apiKey, token, preview, host, box }
@@ -2067,7 +2093,8 @@ a{color:var(--ui-a2)}
     drawer.querySelector('.wb-x-bk-bg').onclick = close;
     const open = () => { draw(); drawer.classList.add('on'); };
     fab.onclick = open;
-    let fulfil = '';
+    let fulfil = '', whenDate = '', whenTime = '', note = '';
+    const W = cfg.when && cfg.when.on ? cfg.when : null;
     const count = () => cart.reduce((n, i) => n + i.qty, 0);
     function update() {
       const n = count();
@@ -2089,17 +2116,32 @@ a{color:var(--ui-a2)}
       if (!cart.length) { body.innerHTML = '<div class="wb-x-cempty">' + BAG_ICON + '<p>Your cart is empty.</p></div>'; return; }
       const sub = cart.reduce((s, i) => s + (prods.get(i.id).price_cents * i.qty), 0);
       const physical = cart.some((i) => prods.get(i.id).kind === 'physical');
-      const ms = physical ? methods(sub) : [];
+      const noPost = cart.some((i) => prods.get(i.id).kind === 'physical' && prods.get(i.id).no_post);
+      const ms = physical ? methods(sub).filter((m) => !(noPost && m.id === 'post')) : [];
       if (physical && !ms.some((m) => m.id === fulfil)) fulfil = ms.length === 1 ? ms[0].id : '';
       const sel = ms.find((m) => m.id === fulfil);
       const ship = sel ? sel.fee : 0;
-      let h = '<div class="wb-x-items">' + cart.map((i, n) => { const p = prods.get(i.id); return '<div class="wb-x-item">' + (safeImg(p.image) ? '<img alt="" src="' + esc(safeImg(p.image)) + '">' : '<i></i>') + '<div><b>' + esc(p.name) + '</b>' + (i.option ? '<span>' + esc(i.option) + '</span>' : '') + '<span>' + WB.money(p.price_cents) + '</span></div><div class="wb-x-qty"><button type="button" data-q="-1" data-n="' + n + '">−</button><em>' + i.qty + '</em><button type="button" data-q="1" data-n="' + n + '">+</button></div></div>'; }).join('') + '</div>';
+      let h = '<div class="wb-x-items">' + cart.map((i, n) => { const p = prods.get(i.id); return '<div class="wb-x-item">' + (safeImg(p.image) ? '<img alt="" src="' + esc(safeImg(p.image)) + '">' : '<i></i>') + '<div><b>' + esc(p.name) + '</b>' + (i.option ? '<span>' + esc(i.option) + '</span>' : '') + (i.message ? '<span class="wb-x-msg">“' + esc(i.message) + '”</span>' : '') + '<span>' + WB.money(p.price_cents) + '</span></div><div class="wb-x-qty"><button type="button" data-q="-1" data-n="' + n + '">−</button><em>' + i.qty + '</em><button type="button" data-q="1" data-n="' + n + '">+</button></div></div>'; }).join('') + '</div>';
       if (physical) {
         h += '<div class="wb-x-ful"><b>How would you like it?</b>' + (ms.length ? ms.map((m) => '<label class="' + (m.id === fulfil ? 'on' : '') + '"><input type="radio" name="wbful" value="' + m.id + '"' + (m.id === fulfil ? ' checked' : '') + '><span><b>' + esc(m.label) + '</b>' + (m.note ? '<small>' + esc(m.note) + '</small>' : '') + '</span><em>' + (m.fee ? WB.money(m.fee) : 'Free') + '</em></label>').join('') : '<p class="wb-x-err">Delivery options are not set up yet.</p>') + '</div>';
+        if (noPost && cfg.post && cfg.post.on) h += '<p class="wb-x-small" style="margin-top:-6px">Some items in your cart can’t be posted, so they’re pick up or local delivery only.</p>';
+        if (W && (fulfil === 'pickup' || fulfil === 'local')) {
+          const slots = WB.shopSlots(W, WB.shopNotice(W, cart.map((i) => prods.get(i.id))));
+          if (!slots.some((d) => d.date === whenDate)) { whenDate = ''; whenTime = ''; }
+          const day = slots.find((d) => d.date === whenDate);
+          if (day && day.times.indexOf(whenTime) < 0) whenTime = '';
+          h += '<div class="wb-x-when"><b>' + (fulfil === 'pickup' ? 'When will you pick it up?' : 'When should we deliver?') + '</b>' +
+            (slots.length ? '<div class="wb-x-when-r"><select name="wbday" aria-label="Day"><option value="">Choose a day</option>' + slots.map((d) => '<option value="' + d.date + '"' + (d.date === whenDate ? ' selected' : '') + '>' + esc(d.label) + '</option>').join('') + '</select>' +
+              '<select name="wbtime" aria-label="Time"' + (day ? '' : ' disabled') + '><option value="">Time</option>' + (day ? day.times.map((t) => '<option value="' + t + '"' + (t === whenTime ? ' selected' : '') + '>' + WB.hm12(t) + '</option>').join('') : '') + '</select></div>' : '<p class="wb-x-err">No times are available right now. Please contact us.</p>') +
+            (WB.shopNotice(W, cart.map((i) => prods.get(i.id))) >= 1 ? '<small>We need ' + (function (n) { return n % 24 === 0 && n >= 24 ? (n / 24) + (n === 24 ? ' day' : ' days') : n + (n === 1 ? ' hour' : ' hours'); })(WB.shopNotice(W, cart.map((i) => prods.get(i.id)))) + ' notice for this order.</small>' : '') + '</div>';
+        }
+
       }
       h += '<div class="wb-x-tot"><span>Subtotal</span><b>' + WB.money(sub) + '</b>' + (physical ? '<span>Delivery</span><b>' + (sel ? (ship ? WB.money(ship) : 'Free') : '—') + '</b>' : '') + '<span class="big">Total</span><b class="big">' + WB.money(sub + ship) + '</b></div>' +
+        (cfg.notes !== false ? '<label class="wb-x-note2"><b>Notes for us <small>(optional)</small></b><textarea name="wbnote" rows="2" maxlength="500" placeholder="Allergies, delivery instructions, anything we should know">' + esc(note) + '</textarea></label>' : '') +
+        (cfg.allergen ? '<p class="wb-x-small wb-x-allergen">⚠️ ' + esc(cfg.allergen) + '</p>' : '') +
         (err ? '<p class="wb-x-err">' + esc(err) + '</p>' : '') +
-        '<button type="button" class="wb-x-pay"' + (physical && !sel ? ' disabled' : '') + '>🔒 Checkout securely</button><p class="wb-x-small">Payments are processed by Stripe. Apple Pay, Google Pay and cards accepted.</p>';
+        '<button type="button" class="wb-x-pay"' + ((physical && !sel) || (W && (fulfil === 'pickup' || fulfil === 'local') && !(whenDate && whenTime)) ? ' disabled' : '') + '>🔒 Checkout securely</button><p class="wb-x-small">Payments are processed by Stripe. Apple Pay, Google Pay and cards accepted.</p>';
       body.innerHTML = h;
     }
     body.addEventListener('click', async (e) => {
@@ -2110,13 +2152,14 @@ a{color:var(--ui-a2)}
         if (o.preview) { draw('Preview only — on your live website this opens Stripe’s secure checkout.'); return; }
         pay.disabled = true; pay.textContent = 'Opening secure checkout…';
         try {
-          const r = await o.api('checkout', { slug: o.slug, items: cart.map((i) => ({ id: i.id, qty: i.qty, option: i.option })), fulfilment: fulfil });
+          const r = await o.api('checkout', { slug: o.slug, items: cart.map((i) => ({ id: i.id, qty: i.qty, option: i.option, message: i.message || '' })), fulfilment: fulfil, note: note.trim(), when: W && (fulfil === 'pickup' || fulfil === 'local') ? { date: whenDate, time: whenTime } : null });
           if (r && r.url) { location.href = r.url; return; }
           throw new Error('Checkout is not available right now.');
         } catch (er) { draw(er.message || 'Checkout is not available right now.'); }
       }
     });
-    body.addEventListener('change', (e) => { if (e.target.name === 'wbful') { fulfil = e.target.value; draw(); } });
+    body.addEventListener('change', (e) => { const n = e.target.name; if (n === 'wbful') { fulfil = e.target.value; draw(); } if (n === 'wbday') { whenDate = e.target.value; whenTime = ''; draw(); } if (n === 'wbtime') { whenTime = e.target.value; draw(); } });
+    body.addEventListener('input', (e) => { if (e.target.name === 'wbnote') note = e.target.value; });
     const onClick = (e) => {
       const add = e.target.closest && e.target.closest('[data-wb-add]');
       if (add && !add.disabled) {
@@ -2124,12 +2167,14 @@ a{color:var(--ui-a2)}
         const id = add.dataset.wbAdd, p = prods.get(id); if (!p) return;
         const card = add.closest('.wb-prod'); const opt = card && card.querySelector('.wb-prod-opt');
         const option = opt ? opt.value : '';
-        const ex = cart.find((i) => i.id === id && i.option === option);
+        const msgIn = card && card.querySelector('.wb-prod-msg'); const message = msgIn ? msgIn.value.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
+        const ex = cart.find((i) => i.id === id && i.option === option && (i.message || '') === message);
         const inCart = cart.filter((i) => i.id === id).reduce((s, i) => s + i.qty, 0);
         const label = add.dataset.label || (add.dataset.label = add.textContent);
         const flash = (txt) => { add.textContent = txt; clearTimeout(add._t); add._t = setTimeout(() => { add.textContent = label; }, 1800); };
         if (p.stock != null && inCart >= p.stock) { flash(p.stock > 0 ? 'Only ' + p.stock + ' in stock' : 'No more in stock'); return; }
-        if (ex) ex.qty++; else cart.push({ id, qty: 1, option });
+        if (ex) ex.qty++; else cart.push(message ? { id, qty: 1, option, message } : { id, qty: 1, option });
+        if (msgIn) msgIn.value = '';
         save();
         flash('✓ Added');
         open();
@@ -2157,9 +2202,11 @@ a{color:var(--ui-a2)}
         let h = paid ? '<div class="wb-x-tick">✓</div><h2>Thank you' + (r.customer && r.customer.name ? ', ' + esc(String(r.customer.name).split(' ')[0]) : '') + '!</h2><p>Your order is confirmed. Bookmark this page to come back to your order any time.</p>'
           : r.status === 'cancelled' ? '<h2>Order not completed</h2><p>The payment was not finished, so you have not been charged.</p>'
           : '<h2>Payment still processing</h2><p>This can take a minute. Refresh this page shortly — keep this link to come back to your order.</p>';
-        h += '<div class="wb-x-osum">' + r.items.map((i) => '<div><span>' + esc(i.name) + (i.option ? ' — ' + esc(i.option) : '') + ' × ' + i.qty + '</span><b>' + WB.money(i.price_cents * i.qty) + '</b></div>').join('') +
+        if (r.ready_date) h += '<div class="wb-x-owhen">' + (r.fulfilment === 'local' ? '🚚 Delivery' : '🛍️ Pick up') + ': <b>' + esc(WB.dayLabel(r.ready_date)) + (r.ready_time ? ', ' + esc(WB.hm12(r.ready_time)) : '') + '</b></div>';
+        h += '<div class="wb-x-osum">' + r.items.map((i) => '<div><span>' + esc(i.name) + (i.option ? ' — ' + esc(i.option) : '') + ' × ' + i.qty + (i.message ? '<small style="display:block;opacity:.75">“' + esc(i.message) + '”</small>' : '') + '</span><b>' + WB.money(i.price_cents * i.qty) + '</b></div>').join('') +
           (r.fulfilment ? '<div><span>' + esc({ post: 'Postage', local: 'Local delivery', pickup: 'Pick up' }[r.fulfilment] || r.fulfilment) + '</span><b>' + (r.shipping_cents ? WB.money(r.shipping_cents) : 'Free') + '</b></div>' : '') +
           '<div class="t"><span>Total</span><b>' + WB.money(r.total_cents) + '</b></div></div>';
+        if (r.note) h += '<p class="wb-x-small" style="text-align:left"><b>Your notes:</b> ' + esc(r.note) + '</p>';
         if (r.vouchers && r.vouchers.length) h += '<div class="wb-x-ocodes"><b>Your gift voucher' + (r.vouchers.length > 1 ? 's' : '') + '</b>' + r.vouchers.map((v) => '<div><code>' + esc(v.code) + '</code><span>' + esc(v.product_name || '') + ' · ' + WB.money(v.amount_cents) + '</span></div>').join('') + '<small>Keep these codes safe — show them when you visit.</small></div>';
         if (r.downloads && r.downloads.length) h += '<div class="wb-x-ocodes"><b>Your downloads</b>' + r.downloads.map((d) => '<div><a href="' + esc(d.url) + '" target="_blank" rel="noopener">⬇ ' + esc(d.name) + '</a></div>').join('') + '<small>Links last 7 days. Open this page again any time for fresh links — bookmark it.</small></div>';
         h += '<button type="button" class="wb-x-pay">Back to the website</button>';
@@ -2421,6 +2468,13 @@ a{color:var(--ui-a2)}
 .wb-prod-name{margin:0;font:600 18px/1.25 var(--f-head)}
 .wb-prod-price{font:700 17px var(--f-body);color:var(--c-accent);white-space:nowrap}
 .wb-prod-desc{margin:0;font-size:14px;line-height:1.55;color:color-mix(in srgb,var(--p-fg) 70%,transparent);flex:1}
+.wb-prod-tags{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 2px}.wb-prod-tags span{font:600 11px/1 var(--f-body);padding:5px 8px;border-radius:999px;background:color-mix(in srgb,#16a34a 13%,transparent);color:#15803d}.wb-prod-tags .t-nuts,.wb-prod-tags .t-egg{background:color-mix(in srgb,#d97706 15%,transparent);color:#b45309}.wb-prod-tags .np{background:color-mix(in srgb,var(--c-muted) 15%,transparent);color:var(--c-muted)}
+.wb-prod-msg{width:100%;padding:9px 11px;border-radius:calc(var(--radius) * .6);border:1px dashed color-mix(in srgb,var(--c-muted) 55%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body);box-sizing:border-box}
+.wb-x-msg{font-style:italic}
+.wb-x-when{margin:0 0 14px}.wb-x-when>b{display:block;margin-bottom:8px}.wb-x-when-r{display:flex;gap:8px}.wb-x-when select{flex:1;min-width:0;padding:11px 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:15px var(--f-body)}.wb-x-when small{display:block;margin-top:6px;color:var(--c-muted);font-size:12.5px}
+.wb-x-note2{display:block;margin:0 0 12px}.wb-x-note2 b{display:block;margin-bottom:6px;font-size:14px}.wb-x-note2 small{font-weight:400;color:var(--c-muted)}.wb-x-note2 textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body);resize:vertical}
+.wb-x-allergen{text-align:left!important}
+.wb-x-owhen{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--c-accent) 12%,transparent);font-size:15px}
 .wb-prod-opt{width:100%;padding:9px 11px;border-radius:calc(var(--radius) * .6);border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body)}
 .wb-prod-add{height:44px;border-radius:calc(var(--radius) * .7);font-weight:600;font-size:14.5px;margin-top:4px;width:100%}
 .wb-prod-add[disabled]{opacity:.55;cursor:default}
@@ -4146,24 +4200,35 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       pages: [{ name: 'Home', slug: '', sections: secs }]
     };
     if (o.pickup) site.shop = { pickup: { on: true, note: o.pickup } };
+    if (o.shopCfg) site.shop = Object.assign(site.shop || {}, JSON.parse(JSON.stringify(o.shopCfg)));
     return site;
   }
   const prod = (name, desc, price, img, opts) => ({ name, description: desc, price_cents: Math.round(price * 100), kind: 'physical', image: SMP + 'fd-' + img, options: opts || [], stock: null, active: true });
-  T.modern_cakes = { label: 'Modern & dynamic — cake shop & bakery', desc: 'Order online, pick up at the counter; cake spotlight, scroll story', palette: 'blush', fonts: 'editorial', dynamic: true, food: true,
-    products: [prod('Raspberry layer cake', 'Three layers of chocolate sponge, raspberry cream and fresh berries. Serves 10–12.', 68, 'ck-cake.jpg', ['Whole cake', 'Half cake']), prod('Cupcake box of 6', 'Vanilla, pistachio and lemon cupcakes with buttercream.', 32, 'ck-cupcakes.jpg', ['Mixed', 'All vanilla', 'All pistachio']), prod('Macaron box of 12', 'Six flavours, made fresh every morning.', 36, 'ck-macarons.jpg'), prod('Berry custard tart', 'Buttery pastry, vanilla custard, seasonal berries. Serves 8.', 48, 'ck-tart.jpg'), prod('Celebration cake', 'Lemon sponge with vanilla buttercream. Add a message at checkout.', 85, 'ck-celebrate.jpg', ['20 cm', '25 cm'])],
+  const food = (p, x) => Object.assign(p, x);
+  T.modern_cakes = { label: 'Modern & dynamic — cake shop & bakery', desc: 'Order online with a pick-up or delivery time; cakes, chocolates & biscuits; post for chocolates', palette: 'blush', fonts: 'editorial', dynamic: true, food: true,
+    products: [
+      food(prod('Raspberry layer cake', 'Three layers of chocolate sponge, raspberry cream and fresh berries. Serves 10–12.', 68, 'ck-cake.jpg', ['Whole cake', 'Half cake']), { no_post: true, message: true, tags: ['v', 'egg'] }),
+      food(prod('Celebration cake', 'Lemon sponge with vanilla buttercream, decorated with your message. Please order 3 days ahead.', 85, 'ck-celebrate.jpg', ['20 cm', '25 cm']), { no_post: true, message: true, tags: ['v', 'egg'], notice_hours: 72 }),
+      food(prod('Cupcake box of 6', 'Vanilla, pistachio and lemon cupcakes with buttercream.', 32, 'ck-cupcakes.jpg', ['Mixed', 'All vanilla', 'All pistachio']), { no_post: true, tags: ['v', 'egg'] }),
+      food(prod('Macaron box of 12', 'Six flavours, made fresh every morning.', 36, 'ck-macarons.jpg'), { no_post: true, tags: ['gf', 'nuts', 'egg'] }),
+      food(prod('Chocolate truffles, box of 12', 'Hand-rolled dark, milk and salted caramel truffles, gift-boxed with a ribbon. We can post them.', 39, 'ck-chocolates.jpg'), { tags: ['gf'] }),
+      food(prod('Cookie & shortbread tin', 'Choc-chip cookies and butter shortbread stars. Keeps for two weeks, so it’s perfect for posting.', 28, 'ck-biscuits.jpg'), { tags: ['v', 'egg'] }),
+      food(prod('Berry custard tart', 'Buttery pastry, vanilla custard, seasonal berries. Serves 8.', 48, 'ck-tart.jpg'), { no_post: true, tags: ['v', 'egg'] })
+    ],
     build: () => foodSite({
-    name: 'Sweet Layers', eyebrow: 'Cake shop & bakery · Sydney', title: 'Baked fresh. Made to share.', text: 'Cakes, cupcakes, macarons and tarts, made by hand every morning. Order online and collect from the counter.',
+    name: 'Sweet Layers', eyebrow: 'Cake shop & bakery · Sydney', title: 'Baked fresh. Made to share.', text: 'Cakes, cupcakes, chocolates and biscuits, made by hand every morning. Order online, pick your time, and collect it, have it delivered, or send it in the post.',
     hero: 'ck-cabinet.jpg', b1: 'Order online', b1href: '#shop', b2: 'See the cabinet', b2href: '#highlights', headCta: 'Order now',
     words: 'We believe every celebration deserves a cake that’s made by hand, with real butter, real fruit and a lot of love.',
     spot: ['The raspberry layer cake.', 'Three layers, fresh berries, and our most-loved cake for birthdays.', 'cut-cake.webp'],
-    galTitle: 'Fresh in the cabinet.', gallery: [['Layer cakes', 'Whole cakes and slices, every day.', 'ck-cake.jpg'], ['Cupcakes', 'Little cakes with big buttercream.', 'ck-cupcakes.jpg'], ['Macarons', 'Six flavours, made every morning.', 'ck-macarons.jpg'], ['Tarts', 'Buttery pastry and seasonal fruit.', 'ck-tart.jpg']],
-    story: [['1. Scan or tap', 'Scan the QR code at the counter, or order from home.', 'ck-qr.jpg'], ['2. Choose and pay', 'Pick your cakes and pay securely on your phone.', 'ck-cupcakes.jpg'], ['3. Pick up', 'We box it up. Collect it at the counter, no waiting.', 'ck-pickup.jpg']],
-    shop: ['Order online', 'Order now, pick up at the counter.'],
+    galTitle: 'Fresh in the cabinet.', gallery: [['Layer cakes', 'Whole cakes and slices, every day.', 'ck-cake.jpg'], ['Cupcakes', 'Little cakes with big buttercream.', 'ck-cupcakes.jpg'], ['Macarons', 'Six flavours, made every morning.', 'ck-macarons.jpg'], ['Chocolates & biscuits', 'Hand-rolled truffles and cookie tins. We post them too.', 'ck-chocolates.jpg']],
+    story: [['1. Scan or tap', 'Scan the QR code at the counter, or order from home.', 'ck-qr.jpg'], ['2. Choose and pay', 'Pick your cakes and pay securely on your phone.', 'ck-cupcakes.jpg'], ['3. Pick up or delivery', 'Choose a day and time. Collect it at the counter, or we deliver. Chocolates and biscuits can go in the post.', 'ck-pickup.jpg']],
+    shop: ['Order online', 'Choose a day and time. Pick up, delivery, or post for chocolates and biscuits.'],
     menu: ['Price list', 'In the cabinet today', [['Cake slice', '$9', 'Ask what’s in the cabinet today'], ['Cupcake', '$6', 'Vanilla, pistachio or lemon'], ['Macaron', '$3.50', 'Six flavours'], ['Custom cakes', 'from $85', 'Birthdays, weddings and celebrations. Order 3 days ahead']]],
     tilt: ['Birthdays & celebrations', 'Make their day.', 'Custom cakes with your message, colours and flavours. Order three days ahead.', 'cut-cupcake.webp'],
     statsTitle: 'Baked with love.', stats: [['8', 'Years baking'], ['40,000', 'Cakes made'], ['4.9★', 'Average rating']],
     quote: ['The best birthday cake we’ve ever had. Ordered on my phone, picked it up on the way home. So easy.', 'Hannah L. — Google review'], dark: '#3a2430',
-    pickup: 'Collect from the counter: 12 Example Street, Tue–Sun 7am–4pm', footer: 'Cake shop & bakery · Sydney<br>Open Tue–Sun 7am–4pm' }) };
+    pickup: 'Collect from the counter: 12 Example Street, Tue–Sun 7am–4pm', footer: 'Cake shop & bakery · Sydney<br>Open Tue–Sun 7am–4pm',
+    shopCfg: { post: { on: true, fee: '12', freeOver: '80' }, local: { on: true, fee: '10', note: 'Within 10 km of the shop' }, when: { on: true, days: [0, 2, 3, 4, 5, 6], from: '08:00', to: '15:30', notice: 24, step: 30 }, allergen: 'Our kitchen uses nuts, gluten, eggs and dairy. Please tell us about any allergies in the notes.' } }) };
   T.modern_cafe = { label: 'Modern & dynamic — coffee shop & café', desc: 'Order ahead and pick up, Scan & Queue for tables, coffee spotlight, menu', palette: 'ivory', fonts: 'warm', dynamic: true, food: true,
     products: [prod('Flat white', 'Our house blend with silky milk.', 5.5, 'cf-latte.jpg', ['Regular', 'Large', 'Oat milk', 'Almond milk']), prod('Cappuccino', 'Rich espresso, velvety foam, a dusting of chocolate.', 5.5, 'cf-latte.jpg', ['Regular', 'Large', 'Oat milk']), prod('Butter croissant', 'Flaky and golden, baked this morning.', 6, 'cf-pastry.jpg'), prod('House blend beans 250 g', 'Chocolate, caramel and a little citrus. Whole bean or ground.', 18, 'cf-beans.jpg', ['Whole bean', 'Ground'])],
     build: () => foodSite({
@@ -5968,7 +6033,7 @@ WB.AI_DEMO_PLAN = function (a) {
     async shopOn() { const { data, error } = await sb.rpc('builder_my_shop'); return !error && !!data; },
     async products(siteId) { const { data, error } = await sb.from('builder_products').select('*').eq('site_id', siteId).order('sort').order('created_at'); if (error) throw friendly(error); return data || []; },
     async saveProduct(siteId, p) {
-      const row = { site_id: siteId, name: p.name, description: p.description || null, price_cents: p.price_cents, kind: p.kind, image: p.image || null, options: p.options || [], stock: p.stock == null || p.stock === '' ? null : p.stock, file_path: p.file_path || null, file_name: p.file_name || null, active: p.active !== false, sort: p.sort || 0 };
+      const row = { site_id: siteId, name: p.name, description: p.description || null, price_cents: p.price_cents, kind: p.kind, image: p.image || null, options: p.options || [], stock: p.stock == null || p.stock === '' ? null : p.stock, file_path: p.file_path || null, file_name: p.file_name || null, active: p.active !== false, sort: p.sort || 0, no_post: !!p.no_post, message: !!p.message, tags: p.tags || [], notice_hours: p.notice_hours == null || p.notice_hours === '' ? null : p.notice_hours };
       const q = p.id ? sb.from('builder_products').update(row).eq('id', p.id) : sb.from('builder_products').insert(row);
       const { data, error } = await q.select().single(); if (error) throw friendly(error); return data;
     },
@@ -7931,6 +7996,18 @@ WB.AI_DEMO_PLAN = function (a) {
           (sh.local && sh.local.on ? '<div class="i-2"><label class="field"><span>Delivery $</span><input class="inp" inputmode="decimal" data-site="shop.local.fee" value="' + esc(sh.local.fee || '') + '" placeholder="8"></label><label class="field"><span>Area</span><input class="inp" data-site="shop.local.note" value="' + esc(sh.local.note || '') + '" placeholder="Within 10 km"></label></div>' : '') +
           '<label class="i-chk">Pick up<input type="checkbox" data-site="shop.pickup.on"' + (sh.pickup && sh.pickup.on ? ' checked' : '') + '></label>' +
           (sh.pickup && sh.pickup.on ? '<label class="field"><span>Pick-up details</span><input class="inp" data-site="shop.pickup.note" value="' + esc(sh.pickup.note || '') + '" placeholder="12 Example St, Tue–Sun 10am–4pm"></label>' : '') +
+          '</div>' +
+          '<h4>' + I('cal') + ' Order ahead</h4><div class="i-body" style="padding:0">' +
+          '<label class="i-chk">Customers choose a day and time<input type="checkbox" data-site="shop.when.on"' + (sh.when && sh.when.on ? ' checked' : '') + '></label>' +
+          (sh.when && sh.when.on ? (function () { const w = sh.when, days = Array.isArray(w.days) && w.days.length ? w.days.map(String) : ['0', '1', '2', '3', '4', '5', '6'];
+            return '<p class="i-note" style="margin:0 0 8px">For pick up and local delivery. Customers only see times that give you enough notice.</p>' +
+              '<div class="field"><span>Open days</span><div class="seg wrap">' + [['1','Mon'],['2','Tue'],['3','Wed'],['4','Thu'],['5','Fri'],['6','Sat'],['0','Sun']].map((d) => '<button type="button" data-shopday="' + d[0] + '" class="' + (days.indexOf(d[0]) >= 0 ? 'on' : '') + '">' + d[1] + '</button>').join('') + '</div></div>' +
+              '<div class="i-2"><label class="field"><span>From</span><input class="inp" type="time" step="900" data-site="shop.when.from" value="' + esc(w.from || '09:00') + '"></label><label class="field"><span>Until</span><input class="inp" type="time" step="900" data-site="shop.when.to" value="' + esc(w.to || '17:00') + '"></label></div>' +
+              '<div class="i-2"><label class="field"><span>Notice needed</span><select class="inp" data-site="shop.when.notice">' + [['0', 'None'], ['1', '1 hour'], ['2', '2 hours'], ['4', '4 hours'], ['12', '12 hours'], ['24', '1 day'], ['48', '2 days'], ['72', '3 days'], ['168', '1 week']].map((x) => '<option value="' + x[0] + '"' + (String(w.notice == null ? 24 : w.notice) === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>' +
+              '<label class="field"><span>Time slots every</span><select class="inp" data-site="shop.when.step">' + [['15', '15 min'], ['30', '30 min'], ['60', '1 hour']].map((x) => '<option value="' + x[0] + '"' + (String(w.step || 30) === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label></div>' +
+              '<p class="i-note" style="margin:0 0 8px">A product can ask for more notice, e.g. 3 days for a custom cake: set it in the product.</p>'; })() : '') +
+          '<label class="i-chk">Notes box at checkout<input type="checkbox" data-site="shop.notes"' + (sh.notes !== false ? ' checked' : '') + '></label>' +
+          '<label class="field"><span>Allergen note in the cart (optional)</span><input class="inp" data-site="shop.allergen" value="' + esc(sh.allergen || '') + '" placeholder="Made in a kitchen that uses nuts, gluten, eggs and dairy."></label>' +
           '</div><p class="i-note" style="margin-top:8px">Gift vouchers and downloads need no delivery — customers get their codes and download links straight after paying.</p>' +
           '<h4>' + I('mail') + ' Orders</h4><div class="i-acts"><button class="btn sm pri" data-shop="orders">View orders &amp; vouchers</button></div>' +
           '<h4>' + I('grid') + ' Counter QR code</h4><p class="i-note" style="margin:0 0 8px">Print it for your counter or window. Customers scan it, choose, pay on their phone, then pick up at the counter.</p><div class="i-acts"><button class="btn sm" data-shop="qr">Make my QR code</button></div>' +
@@ -7954,6 +8031,8 @@ WB.AI_DEMO_PLAN = function (a) {
     lpane.addEventListener('click', async (e) => {
       const t = e.target;
       const add = t.closest('[data-add]'); if (add) return addElement(add.dataset.add);
+      const sd = t.closest('[data-shopday]');
+      if (sd) { const v = sd.dataset.shopday; return change(() => { S.site.shop = S.site.shop || {}; const w = S.site.shop.when = S.site.shop.when || { on: true }; let d = Array.isArray(w.days) && w.days.length ? w.days.map(String) : ['0', '1', '2', '3', '4', '5', '6']; d = d.indexOf(v) >= 0 ? d.filter((x) => x !== v) : d.concat(v); if (!d.length) return; w.days = d.map(Number); }, { left: true }); }
       const sa = t.closest('[data-shop]');
       if (sa) {
         if (sa.dataset.shop === 'add') return productModal(null);
@@ -8056,7 +8135,7 @@ WB.AI_DEMO_PLAN = function (a) {
       }
       if (t.dataset.site) {
         const path = t.dataset.site; const v = t.type === 'checkbox' ? t.checked : t.value;
-        const relist = /^(booking\.system|booking\.venue|booking\.url|chat\.on|shop\.(post|local|pickup)\.on)$/.test(path);
+        const relist = /^(booking\.system|booking\.venue|booking\.url|chat\.on|shop\.(post|local|pickup|when)\.on)$/.test(path);
         change(() => {
           setPath(S.site, path, v === false ? false : v);
           if (path === 'name') { S.site.name = v || 'My website'; }
@@ -8148,7 +8227,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (S.tab === 'shop') renderLeft();
     }
     function productModal(p) {
-      p = Object.assign({ name: '', kind: 'physical', price_cents: 0, description: '', image: '', options: [], stock: null, active: true }, p || {});
+      p = Object.assign({ name: '', kind: 'physical', price_cents: 0, description: '', image: '', options: [], stock: null, active: true, tags: [], no_post: false, message: false, notice_hours: null }, p || {});
       const m = modal('<h2>' + (p.id ? 'Edit product' : 'Add a product') + '</h2>' +
         '<div class="i-2"><label class="field"><span>Name</span><input class="inp" id="pm-name" maxlength="120" value="' + esc(p.name) + '" placeholder="e.g. House-made granola"></label>' +
         '<label class="field"><span>Type</span><select class="inp" id="pm-kind"><option value="physical">Product (posted / pick up)</option><option value="voucher">Gift voucher</option><option value="digital">Digital download</option></select></label></div>' +
@@ -8158,10 +8237,14 @@ WB.AI_DEMO_PLAN = function (a) {
         '<label class="field"><span>Options (optional, separated by commas)</span><input class="inp" id="pm-opts" value="' + esc((p.options || []).join(', ')) + '" placeholder="Small, Medium, Large"></label>' +
         '<div class="field"><span>Photo</span><div style="display:flex;gap:10px;align-items:center"><div class="i-thumb" id="pm-thumb" style="width:110px;height:84px;flex:none;' + (p.image ? 'background-image:url(&quot;' + esc(p.image) + '&quot;)' : '') + '">' + (p.image ? '' : 'No photo') + '</div><button class="btn sm" id="pm-img">' + I('image') + 'Upload photo</button></div></div>' +
         '<div class="field" id="pm-filebox"><span>Download file</span><div style="display:flex;gap:10px;align-items:center"><span class="muted" id="pm-fname">' + esc(p.file_name || 'No file yet') + '</span><button class="btn sm" id="pm-file">Upload file</button></div><small class="muted">PDF, ebook, audio, video or zip — up to 100 MB. Buyers get a private link after paying.</small></div>' +
+        '<div id="pm-food"><div class="field"><span>Dietary &amp; allergens</span><div class="pm-tags">' + WB.SHOP_TAGS.map((t) => '<label><input type="checkbox" value="' + t[0] + '"' + ((p.tags || []).indexOf(t[0]) >= 0 ? ' checked' : '') + '>' + t[1] + '</label>').join('') + '</div></div>' +
+        '<label class="i-chk">Can’t be posted (pick up or local delivery only)<input type="checkbox" id="pm-nopost"' + (p.no_post ? ' checked' : '') + '></label>' +
+        '<label class="i-chk">Customers can add a message (e.g. on a cake)<input type="checkbox" id="pm-msg"' + (p.message ? ' checked' : '') + '></label>' +
+        '<label class="field"><span>Notice needed for this product (hours)</span><input class="inp" id="pm-notice" inputmode="numeric" value="' + (p.notice_hours == null ? '' : p.notice_hours) + '" placeholder="Leave empty = your shop’s usual notice"></label></div>' +
         '<label class="i-chk" style="margin-top:6px">Show this product on my website<input type="checkbox" id="pm-active"' + (p.active !== false ? ' checked' : '') + '></label>' +
         '<div class="acts"><button class="btn ghost" data-x>Cancel</button><button class="btn pri" id="pm-save">Save product</button></div>');
       const kindSel = $('#pm-kind', m); kindSel.value = p.kind;
-      const syncKind = () => { $('#pm-filebox', m).style.display = kindSel.value === 'digital' ? '' : 'none'; };
+      const syncKind = () => { $('#pm-filebox', m).style.display = kindSel.value === 'digital' ? '' : 'none'; $('#pm-food', m).style.display = kindSel.value === 'physical' ? '' : 'none'; };
       kindSel.onchange = syncKind; syncKind();
       $('[data-x]', m).onclick = () => m.close();
       $('#pm-img', m).onclick = async () => {
@@ -8185,12 +8268,16 @@ WB.AI_DEMO_PLAN = function (a) {
         if (!(price >= 50)) return toast('Please enter a price of at least $0.50.', 'bad');
         if (stockRaw && !/^\d+$/.test(stockRaw)) return toast('Stock must be a whole number (or empty for unlimited).', 'bad');
         if (kindSel.value === 'digital' && !p.file_path) return toast('Please upload the file buyers will download.', 'bad');
+        const noticeRaw = $('#pm-notice', m).value.trim();
+        if (noticeRaw && !(/^\d+$/.test(noticeRaw) && +noticeRaw <= 720)) return toast('Notice must be a number of hours (up to 720), or empty.', 'bad');
+        const phys = kindSel.value === 'physical';
         const btn = $('#pm-save', m); btn.disabled = true;
         try {
           await Store.saveProduct(S.row.id, Object.assign(p, {
             name, kind: kindSel.value, price_cents: price, description: $('#pm-desc', m).value.trim(),
             options: $('#pm-opts', m).value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 20),
             stock: stockRaw === '' ? null : parseInt(stockRaw, 10), active: $('#pm-active', m).checked,
+            tags: phys ? Array.from(m.querySelectorAll('.pm-tags input:checked')).map((x) => x.value) : [], no_post: phys && $('#pm-nopost', m).checked, message: phys && $('#pm-msg', m).checked, notice_hours: phys && noticeRaw !== '' ? parseInt(noticeRaw, 10) : null,
             sort: p.id ? p.sort : (S.products || []).length
           }));
           m.remove(); toast('Product saved', 'ok'); await loadProducts();
@@ -8212,7 +8299,9 @@ WB.AI_DEMO_PLAN = function (a) {
           const c = o.customer || {}, a = c.address || null;
           const codes = data.vouchers.filter((v) => v.order_id === o.id);
           const n = frag('<div class="msg"><div class="h"><span><b style="color:#fff">' + WB.money(o.total_cents) + '</b> · ' + esc(c.name || 'Customer') + (c.email ? ' · <a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + (c.phone ? ' · ' + esc(c.phone) : '') + '</span><span>' + new Date(o.paid_at || o.created_at).toLocaleString() + '</span></div>' +
-            '<p>' + (o.items || []).map((i) => esc(i.qty + ' × ' + i.name + (i.option ? ' (' + i.option + ')' : ''))).join('<br>') + '</p>' +
+            (o.ready_date ? '<p style="margin:6px 0;color:#fde68a;font-weight:600">' + (o.fulfilment === 'local' ? '🚚 Deliver ' : '🛍️ Pick up ') + esc(WB.dayLabel(o.ready_date)) + (o.ready_time ? ', ' + esc(WB.hm12(o.ready_time)) : '') + '</p>' : '') +
+            '<p>' + (o.items || []).map((i) => esc(i.qty + ' × ' + i.name + (i.option ? ' (' + i.option + ')' : '')) + (i.message ? ' <i style="color:#c4b5fd">“' + esc(i.message) + '”</i>' : '')).join('<br>') + '</p>' +
+            (o.note ? '<p class="muted" style="font-size:13px">📝 ' + esc(o.note) + '</p>' : '') +
             (o.fulfilment ? '<p class="muted" style="font-size:13px">' + esc(ful[o.fulfilment] || o.fulfilment) + (a ? ': ' + esc([a.line1, a.line2, a.city, a.state, a.postal_code].filter(Boolean).join(', ')) : '') + '</p>' : '') +
             (codes.length ? '<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' + codes.map((v) => '<label class="i-chk" style="justify-content:flex-start;gap:10px"><code style="font-size:14px;color:#c4b5fd">' + esc(v.code) + '</code> ' + WB.money(v.amount_cents) + ' — used<input type="checkbox" data-v="' + esc(v.code) + '"' + (v.redeemed_at ? ' checked' : '') + '></label>').join('') + '</div>' : '') +
             '<div style="margin-top:10px;display:flex;gap:8px;align-items:center"><select class="sel-sm" data-o="' + esc(o.id) + '">' + [['pending', 'Awaiting payment'], ['paid', 'Paid — to do'], ['fulfilled', 'Sent / collected'], ['refunded', 'Refunded'], ['cancelled', 'Cancelled']].map((x) => '<option value="' + x[0] + '"' + (o.status === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select>' +
