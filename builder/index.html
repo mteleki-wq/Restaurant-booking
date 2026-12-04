@@ -6164,6 +6164,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async bookings(row) { const k = 'wb.bk.' + row.id; let a = null; try { a = JSON.parse(localStorage.getItem(k)); } catch (e) { /* none */ } if (!a) { a = WB.BK_DEMO ? WB.BK_DEMO() : []; localStorage.setItem(k, JSON.stringify(a)); } return a; },
       async bookDecide(row, id, decision) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[decision]; b.decided_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, emailed: true }; },
       tables(row) { return WB.tablesLocal(row); },
+      async help(p) { return WB.helpLocal(p); },
       queue(row) { return WB.qqLocal(row.id, () => { let d = null; try { d = (JSON.parse(localStorage.getItem('wb.site.' + row.id)) || {}).draft; } catch (e) { /* none */ } return (WB.qqFind(d || row.draft) || {}).c; }); },
       async deleteMessage(row, m) { const a = (await this.messages(row)).filter((x) => x.id !== m.id); localStorage.setItem('wb.msg.' + row.slug, JSON.stringify(a)); },
       viewUrl(row) { return CFG.viewerUrl + '?local=' + encodeURIComponent(row.id); },
@@ -6230,6 +6231,10 @@ WB.AI_DEMO_PLAN = function (a) {
     async bookDecide(row, id, decision) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify({ action: 'decide', id, decision }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t work. Please try again.'); return j;
+    },
+    async help(p) {
+      const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-help', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(p) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'The Help assistant is busy. Please try again.'); return j;
     },
     tables(row) {
       const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw friendly(error); return data; };
@@ -6386,7 +6391,7 @@ WB.AI_DEMO_PLAN = function (a) {
      AUTH + DASHBOARD
      ===================================================================== */
   let destroyEditor = null;
-  function setView(html) { if (destroyEditor) { destroyEditor(); destroyEditor = null; } app.innerHTML = ''; const n = frag(html); app.appendChild(n); return n; }
+  function setView(html) { if (destroyEditor) { destroyEditor(); destroyEditor = null; } app.innerHTML = ''; const n = frag(html); app.appendChild(n); setTimeout(() => { if (WB.helpSync) WB.helpSync(); }, 0); return n; }
 
   function showAuth() {
     const v = setView('<div class="auth"><div class="auth-card"><div class="logo"><i></i>Webescapade Site Builder</div><h1>Welcome</h1><p class="muted" style="margin:0 0 20px">' + (storedDest() ? 'Sign in to open the website you asked for.' : 'Sign in to build and edit your website.') + '</p>' +
@@ -10314,6 +10319,225 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       async unlink() { localStorage.removeItem(K); return status(); },
       async setPassword() { throw new Error('Demo mode: passwords are set once online saving is set up.'); }
     };
+  };
+})();
+
+/* =====================================================================
+   Webescapade Site Builder — Help assistant (everyone, signed in).
+   A round Help bubble on "Your websites" and in the editor. Answers
+   "how do I…" questions, with "Show me" buttons that open the right tab
+   or panel and make the button glow, lesson video links, and
+   "Send to Marc" when it can't help.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const D = () => WB.__hub;
+  const LESSONS = [['xKKhU8QLnG8', 'Getting started'], ['lH0xCeD1RCE', 'Text & photos'], ['54onfcv6Qrk', 'Sections & components'], ['siX19L462rg', 'Your look'], ['mrerFNhOi1A', 'Pages, menu & phones'], ['ZGktSt3G4X8', 'Platinum: bookings & AI'], ['g1kPhEfzYHs', 'Your online shop'], ['VduCIH5b7Yo', 'Import a menu or price list'], ['xb1Ic5CBR1k', 'Your website from your resume'], ['wduWjpCg4hA', 'Your live menu on your website'], ['islUhuxWorY', 'Build your website with AI'], ['9YCn4Wwr0vU', 'Showcase'], ['ug9tb06Gzck', 'Enhance your photos'], ['iUpmdaWVho8', 'Scan & Queue'], ['HaeIKC8VhkU', 'Areas & Just ask'], ['b-rLNH-AIKc', 'Order & pay at the table']];
+  WB.HELP_LESSONS = LESSONS;
+  const TABS = { add: 'Add tab', sections: 'Sections tab', theme: 'Theme tab', pages: 'Pages tab', extras: 'Platinum tab', shop: 'Shop tab', settings: 'Site tab' };
+  const ADDN = { livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
+  const LABEL = (a) => TABS[a] || (a.indexOf('add-') === 0 ? 'Add → ' + (ADDN[a.slice(4)] || a.slice(4)) : ({
+    publish: 'Publish button', preview: 'Preview button', tables: 'Order & pay at the table', enhance: '✨ Enhance photo', 'import-menu': 'Import menu / price list', 'import-resume': 'Build from a resume',
+    booking: 'Online bookings', chat: 'AI assistant', 'shop-qr': 'Shop QR code', 'shop-add': 'Add product', 'shop-orders': 'Shop orders', newsite: 'New website', insights: 'Insights & customers',
+    bookings: 'Bookings', queueboard: 'Queue board', messages: 'Messages' })[a] || a);
+  const SUGGEST = ['How do I set up order at the table?', 'How do I add my menu?', 'How do I change the colours?', 'How do I publish my website?'];
+
+  const CSS = '#wbh-b{position:fixed;right:18px;bottom:18px;z-index:950;height:52px;min-width:52px;padding:0 18px 0 14px;border:0;border-radius:999px;display:flex;align-items:center;gap:8px;background:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee);color:#fff;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 12px 34px rgba(59,130,246,.45)}#wbh-b svg{width:22px;height:22px}#wbh-b:hover{filter:brightness(1.08)}' +
+    '#wbh{position:fixed;right:18px;bottom:82px;z-index:951;width:370px;max-width:calc(100vw - 24px);height:560px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:#15151f;border:1px solid rgba(255,255,255,.12);border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;font:14px/1.5 Inter,system-ui,sans-serif;color:#e8e6f5;animation:wbhIn .25s ease}' +
+    '@keyframes wbhIn{from{opacity:0;transform:translateY(12px)}}#wbh .h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}#wbh .h i{width:32px;height:32px;border-radius:10px;background:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee);display:grid;place-items:center;font-style:normal}#wbh .h b{display:block;color:#fff}#wbh .h small{color:#9d9ab8;font-size:12px}#wbh .h button{margin-left:auto;background:none;border:0;color:#9d9ab8;font-size:20px;cursor:pointer}' +
+    '#wbh .m{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}#wbh .q,#wbh .a{max-width:88%;padding:10px 13px;border-radius:14px}#wbh .q{align-self:flex-end;background:#3b3870;color:#fff;border-bottom-right-radius:4px}#wbh .a{align-self:flex-start;background:#22222f;border-bottom-left-radius:4px}#wbh .a b{color:#fff}#wbh .a ol{margin:6px 0 0;padding-left:18px}#wbh .a p{margin:0 0 6px}#wbh .a p:last-child{margin:0}' +
+    '#wbh .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#wbh .acts button,#wbh .acts a{border:1px solid rgba(139,92,246,.6);background:rgba(139,92,246,.14);color:#e3dcff;border-radius:999px;padding:6px 11px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none}#wbh .acts button.go{background:linear-gradient(120deg,#8b5cf6,#3b82f6);border-color:transparent;color:#fff}' +
+    '#wbh .sg{display:flex;flex-wrap:wrap;gap:6px}#wbh .sg button{border:1px solid rgba(255,255,255,.14);background:transparent;color:#d6d3ee;border-radius:999px;padding:6px 11px;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer;text-align:left}' +
+    '#wbh form.in{display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.08)}#wbh form.in input{flex:1;background:#0f0f17;border:1px solid rgba(255,255,255,.12);border-radius:12px;color:#fff;padding:10px 12px;font:14px Inter,system-ui,sans-serif;outline:none}#wbh form.in input:focus{border-color:#8b5cf6}#wbh form.in button{border:0;border-radius:12px;background:#8b5cf6;color:#fff;font-weight:600;padding:0 14px;cursor:pointer}' +
+    '#wbh .ft{display:flex;justify-content:space-between;align-items:center;padding:0 14px 10px;font-size:12px;color:#8d8aa8}#wbh .ft button{background:none;border:0;color:#b9b0ff;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0}' +
+    '#wbh .hf{background:#1c1c28;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:12px}#wbh .hf textarea,#wbh .hf input{width:100%;box-sizing:border-box;margin-top:6px;background:#0f0f17;border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;padding:8px 10px;font:13.5px Inter,system-ui,sans-serif}#wbh .hf textarea{min-height:70px;resize:vertical}#wbh .hf .r{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}#wbh .hf .r button{border:0;border-radius:10px;padding:8px 12px;font-weight:600;cursor:pointer}' +
+    '#wbh .dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#9d9ab8;animation:wbhD 1s infinite}#wbh .dots span:nth-child(2){animation-delay:.15s}#wbh .dots span:nth-child(3){animation-delay:.3s}@keyframes wbhD{50%{opacity:.25}}' +
+    '.wb-glow{position:relative;z-index:5;outline:3px solid #a78bfa!important;outline-offset:3px;border-radius:10px;animation:wbGlow 1.1s ease-in-out infinite}@keyframes wbGlow{50%{outline-color:#22d3ee;box-shadow:0 0 0 6px rgba(34,211,238,.25),0 0 24px rgba(139,92,246,.8)}}' +
+    '@media(max-width:560px){#wbh{right:12px;bottom:78px;height:70vh}#wbh-b{right:12px;bottom:12px}#wbh-b span{display:none}#wbh-b{padding:0 14px}}';
+
+  let msgs = [], open = false, busy = false, box = null, btn = null;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  function md(t) {
+    const lines = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split(/\n/);
+    let h = '', ol = false;
+    lines.forEach((l) => {
+      const m = l.match(/^\s*\d+[.)]\s+(.*)$/);
+      if (m) { if (!ol) { h += '<ol>'; ol = true; } h += '<li>' + m[1] + '</li>'; return; }
+      if (ol) { h += '</ol>'; ol = false; }
+      if (l.trim()) h += '<p>' + l.replace(/^\s*[-•]\s+/, '• ') + '</p>';
+    });
+    return h + (ol ? '</ol>' : '');
+  }
+
+  /* ---------- where the person is ---------- */
+  const ED = () => (window.__wbEditor && document.querySelector('.ed')) ? window.__wbEditor : null;
+  const DASH = () => document.querySelector('.dash');
+  const wait = (fn, ms) => new Promise((res) => { const t0 = Date.now(); (function loop() { const v = fn(); if (v || Date.now() - t0 > (ms || 4000)) return res(v); setTimeout(loop, 80); })(); });
+  function glow(el, note) {
+    if (!el) return false;
+    document.querySelectorAll('.wb-glow').forEach((n) => n.classList.remove('wb-glow'));
+    try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+    el.classList.add('wb-glow'); setTimeout(() => el.classList.remove('wb-glow'), 7000);
+    if (note) D().toast(note, '', 4500);
+    return true;
+  }
+  async function toTab(t) {
+    const E = ED(); if (!E) return null;
+    const b = document.querySelector('.ed-left .tabs [data-tab="' + t + '"]'); if (!b) return null;
+    if (E.S.tab !== t) b.click();
+    if (window.innerWidth < 900) document.querySelector('.ed') && document.querySelector('.ed').classList.add('show-left');
+    await new Promise((r) => setTimeout(r, 120));
+    return b;
+  }
+  async function toEditor() {
+    if (ED()) return true;
+    const edits = document.querySelectorAll('.dash [data-a="edit"]');
+    if (edits.length === 1) { edits[0].click(); return !!(await wait(() => ED() && document.querySelector('.ed-left .tabs'), 6000)); }
+    if (edits.length) { edits.forEach((e) => e.classList.add('wb-glow')); setTimeout(() => edits.forEach((e) => e.classList.remove('wb-glow')), 7000); D().toast('Open a website with Edit first, then ask me again.', '', 5000); }
+    else glow(document.querySelector('.dash .newcard'), 'Start a website first.');
+    return false;
+  }
+  async function toDash() {
+    if (DASH()) return true;
+    const back = document.querySelector('.ed-top [data-a="back"]'); if (!back) return false;
+    back.click(); return !!(await wait(() => DASH() && document.querySelector('.dash .card, .dash .newcard'), 6000));
+  }
+  async function dashBtn(a, note) {
+    if (!(await toDash())) return;
+    const all = [...document.querySelectorAll('.dash [data-a="' + a + '"]')];
+    if (!all.length) return D().toast(note || 'That button shows on your website card once the feature is set up.', '', 5000);
+    all.forEach((e, i) => { if (i) { e.classList.add('wb-glow'); setTimeout(() => e.classList.remove('wb-glow'), 7000); } });
+    glow(all[0]);
+  }
+  WB.helpGo = async function (a) {
+    if (TABS[a]) { if (await toEditor()) glow(await toTab(a)); return; }
+    if (a.indexOf('add-') === 0) { if (!(await toEditor())) return; await toTab('add'); glow(document.querySelector('.ed-left [data-add="' + a.slice(4) + '"]') || document.querySelector('.ed-left .tabs [data-tab="add"]')); return; }
+    switch (a) {
+      case 'publish': case 'preview': if (await toEditor()) glow(document.querySelector('.ed-top [data-a="' + a + '"]')); return;
+      case 'tables': {
+        const E = ED();
+        if (E) return WB.openTables(Object.assign({}, E.S.row, { draft: E.S.site }));
+        const b = [...document.querySelectorAll('.dash [data-a="tables"]')];
+        if (b.length === 1) return b[0].click();
+        if (b.length) return dashBtn('tables');
+        return glow(document.querySelector('.dash .newcard'), 'Start a website first, then set up table ordering.');
+      }
+      case 'enhance': {
+        if (!(await toEditor())) return; const E = ED();
+        const pg = E.S.site.pages.find((p) => p.id === E.S.pageId) || E.S.site.pages[0];
+        const ims = []; (pg.sections || []).forEach((s) => (s.els || []).forEach((e) => { if (e.t === 'image') ims.push(e); }));
+        const im = ims.find((e) => e.c && e.c.src) || ims[0];
+        if (!im) return D().toast('Add a photo first (Add tab → Image), then click it and press ✨ Enhance photo.', '', 6000);
+        if (!(im.c && im.c.src)) { E.select({ el: im.id }); return glow(await wait(() => document.querySelector('[data-ea="img"]'), 2500), 'Add your photo with Replace first, then press ✨ Enhance photo.'); }
+        E.select({ el: im.id }); const node = document.querySelector('#cv .wb-el[data-id="' + im.id + '"]'); if (node) try { node.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* */ }
+        glow(await wait(() => document.querySelector('[data-ia="enhance"]'), 2500), 'Press ✨ Enhance photo to open the photo studio.'); return;
+      }
+      case 'import-menu': case 'import-resume': if (!(await toEditor())) return; await toTab('sections'); glow(document.querySelector('.ed-left [data-import="' + a.slice(7) + '"]') || document.querySelector('.ed-left .tabs [data-tab="sections"]')); return;
+      case 'booking': case 'chat': {
+        if (!(await toEditor())) return; await toTab('extras');
+        const el = document.querySelector('.ed-left [data-site="' + (a === 'booking' ? 'booking.system' : 'chat.on') + '"]');
+        glow(el ? (el.closest('label') || el) : document.querySelector('.ed-left .tabs [data-tab="extras"]')); return;
+      }
+      case 'shop-qr': case 'shop-add': case 'shop-orders': {
+        if (!(await toEditor())) return; await toTab('shop');
+        const el = await wait(() => document.querySelector('.ed-left [data-shop="' + a.slice(5) + '"]'), 2500);
+        glow(el || document.querySelector('.ed-left .tabs [data-tab="shop"]'), el ? '' : 'Set up the Shop first in this tab.'); return;
+      }
+      case 'newsite': if (await toDash()) glow(document.querySelector('.dash .newcard')); return;
+      case 'insights': return dashBtn('hub');
+      case 'bookings': return dashBtn('bk', 'The Bookings button appears once your website has a booking form.');
+      case 'queueboard': return dashBtn('queue', 'The Queue button appears once your website has a Scan & Queue block.');
+      case 'messages': return dashBtn('msg');
+    }
+  };
+
+  /* ---------- chat ---------- */
+  function ctx() { const E = ED(); return { where: E ? 'editor' : 'dashboard', tab: E ? E.S.tab : '', plan: E ? (E.S.plan || '') : '' }; }
+  function draw() {
+    const m = box.querySelector('.m');
+    let h = '<div class="a"><p>Hi! I’m here to help while you build. Ask me how to do anything, and I’ll show you where it is.</p></div>';
+    if (!msgs.length) h += '<div class="sg">' + SUGGEST.map((s) => '<button type="button" data-s="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>';
+    msgs.forEach((x, i) => {
+      if (x.role === 'user') { h += '<div class="q">' + esc(x.content) + '</div>'; return; }
+      let acts = (x.actions || []).map((a) => '<button type="button" class="go" data-go="' + esc(a) + '">👉 Show me: ' + esc(LABEL(a)) + '</button>').join('');
+      (x.lessons || []).forEach((n) => { const L = LESSONS[n - 1]; if (L) acts += '<a href="https://youtu.be/' + L[0] + '" target="_blank" rel="noopener">▶ Lesson ' + n + ': ' + esc(L[1]) + '</a>'; });
+      if (x.handoff) acts += '<button type="button" data-hand="' + i + '">✉️ Send to Marc</button>';
+      h += '<div class="a">' + (x.err ? '<p style="color:#ffb4b4">' + esc(x.content) + '</p>' : md(x.content)) + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+    });
+    if (busy) h += '<div class="a dots"><span></span><span></span><span></span></div>';
+    if (box.dataset.hf) h += handForm();
+    m.innerHTML = h; m.scrollTop = m.scrollHeight;
+  }
+  function handForm() {
+    const last = [...msgs].reverse().find((x) => x.role === 'user');
+    return '<div class="hf"><b style="color:#fff">Send your question to Marc</b><div style="font-size:12.5px;color:#9d9ab8;margin-top:2px">He replies to the email you signed in with, usually within one business day.</div>' +
+      '<textarea data-hq maxlength="1200" placeholder="What do you need help with?">' + esc(last ? last.content : '') + '</textarea><input data-hp maxlength="30" placeholder="Phone (optional)" inputmode="tel">' +
+      '<div class="r"><button type="button" data-hx style="background:transparent;color:#b9b0ff">Cancel</button><button type="button" data-hs style="background:#8b5cf6;color:#fff">Send to Marc</button></div></div>';
+  }
+  async function ask(text) {
+    text = String(text || '').trim(); if (!text || busy) return;
+    msgs.push({ role: 'user', content: text }); busy = true; delete box.dataset.hf; draw();
+    try {
+      const r = await D().Store.help(Object.assign({ messages: msgs.filter((x) => !x.err).map((x) => ({ role: x.role, content: x.content })).slice(-10) }, ctx()));
+      msgs.push({ role: 'assistant', content: r.reply, actions: r.actions || [], lessons: r.lessons || [], handoff: !!r.handoff });
+    } catch (e) { msgs.push({ role: 'assistant', content: e.message || 'Sorry, something went wrong.', err: true, handoff: true }); }
+    busy = false; draw();
+  }
+  async function sendHand() {
+    const q = box.querySelector('[data-hq]').value.trim(); const ph = box.querySelector('[data-hp]').value.trim();
+    if (!q) return box.querySelector('[data-hq]').focus();
+    const E = ED(); const c = ctx();
+    busy = true; draw();
+    try {
+      const r = await D().Store.help({ handoff: { message: q, phone: ph, site: E ? (E.S.row.name || '') : '', where: c.where + (c.tab ? ' / ' + c.tab : '') } });
+      delete box.dataset.hf; msgs.push({ role: 'assistant', content: r.reply || 'Sent! Marc will be in touch.' });
+    } catch (e) { msgs.push({ role: 'assistant', content: e.message, err: true }); }
+    busy = false; draw();
+  }
+  function toggle(on) {
+    open = on == null ? !open : on;
+    if (!open) { if (box) box.remove(); box = null; return; }
+    box = document.createElement('div'); box.id = 'wbh';
+    box.innerHTML = '<div class="h"><i>💬</i><div><b>Help</b><small>Ask how to do anything in the builder</small></div><button type="button" data-c aria-label="Close">×</button></div><div class="m"></div>' +
+      '<form class="in"><input maxlength="500" placeholder="e.g. How do I add my opening hours?" aria-label="Your question"><button>Ask</button></form>' +
+      '<div class="ft"><span>Answers can be wrong — check before you publish.</span><button type="button" data-hand="-1">Send to Marc</button></div>';
+    document.body.appendChild(box);
+    box.querySelector('[data-c]').onclick = () => toggle(false);
+    const f = box.querySelector('form.in'); f.onsubmit = (e) => { e.preventDefault(); const i = f.querySelector('input'); const v = i.value; i.value = ''; ask(v); };
+    box.addEventListener('click', (e) => {
+      const s = e.target.closest('[data-s]'); if (s) return ask(s.dataset.s);
+      const g = e.target.closest('[data-go]'); if (g) { if (window.innerWidth < 700) toggle(false); return WB.helpGo(g.dataset.go); }
+      if (e.target.closest('[data-hand]')) { box.dataset.hf = '1'; return draw(); }
+      if (e.target.closest('[data-hx]')) { delete box.dataset.hf; return draw(); }
+      if (e.target.closest('[data-hs]')) return sendHand();
+    });
+    draw(); setTimeout(() => f.querySelector('input').focus(), 50);
+  }
+
+  /* show the bubble on "Your websites" and in the editor, hide it on the sign-in screen */
+  WB.helpSync = function () {
+    if (!document.getElementById('wbh-css')) { const st = document.createElement('style'); st.id = 'wbh-css'; st.textContent = CSS; document.head.appendChild(st); }
+    const show = !!(document.querySelector('.dash') || document.querySelector('.ed'));
+    if (show && !btn) {
+      btn = document.createElement('button'); btn.id = 'wbh-b'; btn.type = 'button'; btn.title = 'Help';
+      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.1-2.4 3.4"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg><span>Help</span>';
+      btn.onclick = () => toggle();
+      document.body.appendChild(btn);
+    }
+    if (!show) { if (btn) btn.remove(); btn = null; toggle(false); }
+  };
+
+  /* demo mode: a few canned answers so the bubble can be tried without the server */
+  WB.helpLocal = async function (p) {
+    await new Promise((r) => setTimeout(r, 700));
+    if (p.handoff) return { reply: 'Demo mode: in the live builder this goes straight to Marc.' };
+    const q = (p.messages[p.messages.length - 1].content || '').toLowerCase();
+    if (/table|qr|order at/.test(q)) return { reply: 'Open the **Platinum** tab and press **Set up table ordering**. Start the free trial, then follow the 5 steps: accept the terms, add your menu, and press **Print QR codes** for one card per table.', actions: ['tables'], lessons: [16] };
+    if (/menu/.test(q)) return { reply: 'Go to the **Sections** tab and press **Import menu / price list** to bring in a PDF or Word menu. On Restaurant Deluxe? Add a **Live menu** block from the **Add** tab instead.', actions: ['import-menu', 'add-livemenu'], lessons: [8] };
+    if (/colou?r|font/.test(q)) return { reply: 'Open the **Theme** tab: pick one of the colour themes or your own colours, and a font pair. It changes the whole website at once.', actions: ['theme'], lessons: [4] };
+    if (/publish|live/.test(q)) return { reply: 'Press **Publish** at the top right. Your website goes live straight away; publish again after any change.', actions: ['publish'], lessons: [1] };
+    if (/photo|picture|image/.test(q)) return { reply: 'Click the photo on the page, then **Replace** to change it, or **✨ Enhance photo** to make it look its best.', actions: ['enhance'], lessons: [13] };
+    return { reply: 'I’m not sure about that one. Press **Send to Marc** and he’ll help you directly.', handoff: true };
   };
 })();
 
