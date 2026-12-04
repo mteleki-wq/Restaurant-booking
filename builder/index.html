@@ -434,6 +434,13 @@ a{color:var(--ui-a2)}
 @media(max-width:640px){.qb-i{grid-template-columns:36px 1fr}.qb-a{grid-column:1/-1;justify-content:flex-start}.qb-sum{grid-template-columns:repeat(2,1fr)}}
 .seg.wrap{display:flex;flex-wrap:wrap}.seg.wrap button{opacity:.5;text-decoration:line-through}.seg.wrap button.on{opacity:1;text-decoration:none;background:#6d5cf0;color:#fff}
 .pm-tags{display:flex;flex-wrap:wrap;gap:6px}.pm-tags label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--ui-line);border-radius:999px;font-size:13px;cursor:pointer}.pm-tags input{margin:0}
+/* photo studio: areas & just ask */
+.pst-ask form{display:flex;gap:6px}.pst-ask .inp{flex:1;min-width:0;padding:9px 11px}
+.pst-plat{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:linear-gradient(100deg,#7c5cff,#ff5ca8);color:#fff;padding:3px 7px;border-radius:999px;margin-left:6px;vertical-align:middle}
+.pst-akinds{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.pst-akinds .btn{font-size:12px;padding:6px 9px}
+.pst-alist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pst-achip{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer}.pst-achip.on{border-color:#ff40a0;background:rgba(255,64,160,.16)}
+.pst-aed{border-top:1px solid rgba(255,255,255,.08);padding-top:8px}
 
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
@@ -5531,6 +5538,145 @@ WB.AI_DEMO_PLAN = function (a) {
       WB.studioGrade(canvas, s.mode === 'none' ? Object.assign({}, s.grade, { bars: false, vig: 0 }) : s.grade);
       if (s.mode === 'none') { const x = canvas.getContext('2d'); x.globalCompositeOperation = 'destination-in'; x.drawImage(s.cut, 0, 0, canvas.width, canvas.height); x.globalCompositeOperation = 'source-over'; }
     }
+    canvas._areaMasks = s.areas && s.areas.length ? WB.studioAreas(canvas, s.areas, s.areaShow) : null;
+  };
+
+
+  /* ---------- Areas: change one part of the picture (sky, bright or dark parts, a spot you tap, or painted) ----------
+   * Each area = { kind, x, y, tol, soft, paint: [[x, y, r, add]], light, contrast, warm, sat, blur }  (x, y, r: 0..1 of the picture)
+   * Masks are found on the finished picture, at a small size, then smoothed up. */
+  WB.AREA_KINDS = [['sky', '☁️', 'Sky'], ['bright', '🔆', 'Bright parts'], ['dark', '🌑', 'Dark parts'], ['top', '⬆️', 'Top'], ['bottom', '⬇️', 'Bottom'], ['centre', '🎯', 'Centre'], ['edges', '🖼️', 'Around the edges'], ['all', '🖼', 'Whole photo'], ['point', '👆', 'A spot you tap']];
+  WB.areaName = (a) => { const k = WB.AREA_KINDS.find((x) => x[0] === a.kind); return k ? k[2] : 'Area'; };
+  function smallLab(canvas, maxSide) {
+    const k = Math.min(1, maxSide / Math.max(canvas.width, canvas.height));
+    const w = Math.max(8, Math.round(canvas.width * k)), h = Math.max(8, Math.round(canvas.height * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(canvas, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data, n = w * h;
+    const L = new Float32Array(n), A = new Float32Array(n), Bb = new Float32Array(n), al = new Float32Array(n);
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    for (let i = 0; i < n; i++) {
+      const r = lin(d[i * 4]), gg = lin(d[i * 4 + 1]), b = lin(d[i * 4 + 2]);
+      const X = (r * 0.4124 + gg * 0.3576 + b * 0.1805) / 0.95047, Y = r * 0.2126 + gg * 0.7152 + b * 0.0722, Z = (r * 0.0193 + gg * 0.1192 + b * 0.9505) / 1.08883;
+      const fx = f(X), fy = f(Y), fz = f(Z);
+      L[i] = 116 * fy - 16; A[i] = 500 * (fx - fy); Bb[i] = 200 * (fy - fz); al[i] = d[i * 4 + 3] / 255;
+    }
+    return { w, h, L, A, B: Bb, al };
+  }
+  function grow(P, seeds, thr, accept) {
+    const { w, h, L, A, B } = P, n = w * h, m = new Float32Array(n), q = new Int32Array(n);
+    let qh = 0, qt = 0, sl = 0, sa = 0, sb = 0, cnt = 0;
+    for (const i of seeds) { if (m[i]) continue; m[i] = 1; q[qt++] = i; sl += L[i]; sa += A[i]; sb += B[i]; cnt++; }
+    if (!cnt) return m;
+    while (qh < qt) {
+      const i = q[qh++], x = i % w, y = (i / w) | 0;
+      const ml = sl / cnt, ma = sa / cnt, mb = sb / cnt;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+        if (j < 0 || m[j]) continue;
+        const dl = L[j] - ml, da = A[j] - ma, db = B[j] - mb;
+        const dMean = Math.sqrt(dl * dl * 0.6 + da * da + db * db);
+        const el = L[j] - L[i], ea = A[j] - A[i], eb = B[j] - B[i];
+        const dStep = Math.sqrt(el * el + ea * ea + eb * eb);
+        if (dMean < thr && dStep < Math.max(2.5, thr * 0.35) && (!accept || accept(j))) { m[j] = 1; q[qt++] = j; if (cnt < 4000) { sl += L[j]; sa += A[j]; sb += B[j]; cnt++; } }
+      }
+    }
+    return m;
+  }
+  const sstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function areaMask(P, a) {
+    const { w, h, L } = P, n = w * h, tol = a.tol == null ? 0.5 : a.tol;
+    let m = new Float32Array(n);
+    if (a.kind === 'all') m.fill(1);
+    else if (a.kind === 'bright') { const lo = 55 + (1 - tol) * 20; for (let i = 0; i < n; i++) m[i] = sstep(lo, lo + 18, L[i]); }
+    else if (a.kind === 'dark') { const hi = 25 + tol * 20; for (let i = 0; i < n; i++) m[i] = 1 - sstep(hi - 18, hi, L[i]); }
+    else if (a.kind === 'top' || a.kind === 'bottom') { const e = 0.35 + tol * 0.3; for (let y = 0; y < h; y++) { const v = a.kind === 'top' ? 1 - sstep(e - 0.18, e + 0.12, y / h) : sstep(1 - e - 0.12, 1 - e + 0.18, y / h); for (let x = 0; x < w; x++) m[y * w + x] = v; } }
+    else if (a.kind === 'centre' || a.kind === 'edges') {
+      const r0 = 0.25 + tol * 0.25;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (x / w - 0.5) / 0.5, dy = (y / h - 0.5) / 0.5, d = Math.sqrt(dx * dx + dy * dy); const v = 1 - sstep(r0, r0 + 0.45, d); m[y * w + x] = a.kind === 'centre' ? v : 1 - v; }
+    } else if (a.kind === 'sky') {
+      // start from the top edge where it looks like sky, then grow through similar, smooth colour
+      const seeds = [];
+      for (let y = 0; y < Math.max(1, Math.round(h * 0.06)); y++) for (let x = 0; x < w; x++) { const i = y * w + x; const chroma = Math.hypot(P.A[i], P.B[i]); if (L[i] > 38 && (P.B[i] < 4 || chroma < 14)) seeds.push(i); }
+      if (seeds.length > w * 0.15) m = grow(P, seeds, 5 + tol * 12, (j) => L[j] > 30 && ((j / w) | 0) < h * 0.85);
+    } else if (a.kind === 'point' && a.x != null) {
+      const sx = Math.max(0, Math.min(w - 1, Math.round(a.x * w))), sy = Math.max(0, Math.min(h - 1, Math.round(a.y * h)));
+      const seeds = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = sx + dx, y = sy + dy; if (x >= 0 && y >= 0 && x < w && y < h) seeds.push(y * w + x); }
+      m = grow(P, seeds, 4 + tol * 16);
+    }
+    for (const p of a.paint || []) {  // painted on top: add or take away
+      const cx = p[0] * w, cy = p[1] * h, r = Math.max(1, p[2] * Math.max(w, h));
+      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++) {
+        const d = Math.hypot(x - cx, y - cy) / r; if (d > 1) continue; const v = 1 - sstep(0.6, 1, d), i = y * w + x;
+        m[i] = p[3] ? Math.max(m[i], v) : m[i] * (1 - v);
+      }
+    }
+    for (let i = 0; i < n; i++) m[i] *= P.al[i];
+    return m;
+  }
+  function maskCanvas(P, m, W, H, soft) {
+    const c = document.createElement('canvas'); c.width = P.w; c.height = P.h;
+    const g = c.getContext('2d'), id = g.createImageData(P.w, P.h);
+    for (let i = 0; i < m.length; i++) { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = 255; id.data[i * 4 + 3] = Math.round(m[i] * 255); }
+    g.putImageData(id, 0, 0);
+    const o = document.createElement('canvas'); o.width = W; o.height = H;
+    const og = o.getContext('2d'); og.imageSmoothingQuality = 'high';
+    const px = (0.4 + (soft == null ? 0.5 : soft) * 2.6) * Math.max(W, H) / 220;
+    og.filter = 'blur(' + px.toFixed(1) + 'px)'; og.drawImage(c, 0, 0, W, H); og.filter = 'none';
+    return o;
+  }
+  WB.studioAreasActive = (areas) => (areas || []).some((a) => a.light || a.contrast || a.warm || a.sat || a.blur);
+  // apply the areas to a finished picture; returns the masks (for showing an area while editing)
+  WB.studioAreas = function (canvas, areas, want) {
+    if (!areas || !areas.length) return [];
+    const W = canvas.width, H = canvas.height, P = smallLab(canvas, 220), masks = [];
+    const ctx = canvas.getContext('2d');
+    areas.forEach((a, ix) => {
+      const need = (want != null && want === ix) || a.light || a.contrast || a.warm || a.sat || a.blur;
+      if (!need) { masks.push(null); return; }
+      const mk = maskCanvas(P, areaMask(P, a), W, H, a.soft);
+      masks.push(mk);
+      if (!(a.light || a.contrast || a.warm || a.sat || a.blur)) return;
+      const t = document.createElement('canvas'); t.width = W; t.height = H;
+      const tg = t.getContext('2d');
+      tg.filter = 'brightness(' + (1 + (a.light || 0) * 0.6).toFixed(3) + ') contrast(' + (1 + (a.contrast || 0) * 0.5).toFixed(3) + ') saturate(' + Math.max(0, 1 + (a.sat || 0)).toFixed(3) + ')' + (a.blur ? ' blur(' + (a.blur * Math.max(W, H) / 120).toFixed(1) + 'px)' : '');
+      tg.drawImage(canvas, 0, 0); tg.filter = 'none';  // on top of the areas before it
+      if (a.warm) warmth(tg, W, H, a.warm, 'soft-light');
+      tg.globalCompositeOperation = 'destination-in'; tg.drawImage(mk, 0, 0);
+      ctx.drawImage(t, 0, 0);
+    });
+    return masks;
+  };
+  // a few numbers about the picture, so the assistant knows what it is looking at (no pixels are sent)
+  WB.studioAreaStats = function (canvas) {
+    const P = smallLab(canvas, 120), out = {};
+    const mean = (k) => { const m = areaMask(P, { kind: k, tol: 0.5 }); let s = 0, c = 0, sa = 0; for (let i = 0; i < m.length; i++) { s += m[i] * P.L[i]; sa += m[i] * Math.hypot(P.A[i], P.B[i]); c += m[i]; } return c > P.w * P.h * 0.02 ? { brightness: Math.round(s / c), colour: Math.round(sa / c), share: Math.round(c / (P.w * P.h) * 100) } : null; };
+    ['all', 'sky', 'top', 'bottom', 'centre', 'edges'].forEach((k) => { out[k] = mean(k); });
+    return out;
+  };
+  // understand a request in plain words (works offline; the AI assistant does the same with more nuance)
+  WB.studioAskLocal = function (text) {
+    const t = String(text || '').toLowerCase(), res = [];
+    const kindOf = (s) => /sky|cloud/.test(s) ? 'sky' : /shadow|dark part|dark area/.test(s) ? 'dark' : /highlight|bright part|bright area|window/.test(s) ? 'bright' : /backgr|around|edge|corner|surround/.test(s) ? 'edges' : /food|dish|plate|centre|center|middle|subject|cake|product|person|face/.test(s) ? 'centre' : /\btop\b|upper/.test(s) ? 'top' : /bottom|table|floor|ground|lower|foreground/.test(s) ? 'bottom' : /whole|everything|photo|picture|image|all\b|overall/.test(s) ? 'all' : null;
+    let last = 'all';
+    for (const part of t.split(/\band\b|,|;|\bbut\b|\balso\b|\bthen\b/)) {
+      const s = part.trim(); if (!s) continue;
+      const k = kindOf(s) || last; last = k;
+      const amt = /\b(a little|slightly|a bit|a touch|bit)\b/.test(s) ? 0.2 : /\b(much|a lot|very|really|way)\b/.test(s) ? 0.6 : 0.35;
+      const a = { kind: k };
+      if (/lighter|brighter|lift|lighten|brighten|too dark|more light/.test(s)) a.light = amt;
+      if (/darker|darken|too bright|too light|less light|moody|blown/.test(s)) a.light = -amt;
+      if (/warmer|warm\b|golden|sunny/.test(s)) a.warm = amt * 1.4;
+      if (/cooler|\bcool\b|colder/.test(s)) a.warm = -amt * 1.4;
+      if (/bluer|more blue/.test(s)) { a.warm = -amt; a.sat = amt * 0.8; }
+      if (/more colou?r|vivid|vibrant|saturat|richer|pop/.test(s)) a.sat = amt * 1.2;
+      if (/less colou?r|muted|washed|desaturat|grey|gray/.test(s)) a.sat = /washed/.test(s) ? amt * 1.2 : -amt * 1.2;
+      if (/more contrast|punch|crisp|sharper|sharpen|clearer/.test(s)) a.contrast = amt;
+      if (/less contrast|flatter|softer contrast/.test(s)) a.contrast = -amt;
+      if (/blur|soft focus|out of focus|bokeh/.test(s)) a.blur = amt;
+      if (Object.keys(a).length > 1) res.push(a);
+    }
+    return res;
   };
 
   /* ---------- 3D turn ----------
@@ -5980,6 +6126,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async setVoucher(code, used) { Object.keys(localStorage).filter((k) => k.indexOf('wb.orders.') === 0).forEach((k) => { const a = JSON.parse(localStorage.getItem(k) || '[]'); a.forEach((x) => (x.vouchers || []).forEach((c) => { if (c.code === code) c.redeemed_at = used ? nowIso() : null; })); localStorage.setItem(k, JSON.stringify(a)); }); },
       // ---- business hub (demo data in demo mode) ----
       async hubAccess() { return { platinum: true, insights: true, crm: true, reason: '', system: 'restaurant', code: 'demo', venue: 'Demo restaurant', demo: true }; },
+      async photoAsk() { return null; },
       async crmSync() { return { ok: true }; },
       async contacts(siteId) { try { const a = JSON.parse(localStorage.getItem('wb.contacts.' + siteId) || 'null'); if (a) return a; } catch (e) { /* demo */ } const d = WB.HUB_DEMO_CONTACTS(); localStorage.setItem('wb.contacts.' + siteId, JSON.stringify(d)); return d; },
       async contactSet(siteId, id, sub, notes) { const a = await this.contacts(siteId); const c = a.find((x) => x.id === id); if (!c) return; if (sub && c.unsub_at) throw new Error('This person unsubscribed, so only they can sign up again.'); if (sub != null) { if (sub && !c.subscribed) { c.consent_source = 'added by owner'; c.consent_at = nowIso(); } c.subscribed = sub; } if (notes != null) c.notes = notes; localStorage.setItem('wb.contacts.' + siteId, JSON.stringify(a)); },
@@ -6030,6 +6177,12 @@ WB.AI_DEMO_PLAN = function (a) {
     async plan() { const { data, error } = await sb.rpc('builder_my_plan'); if (error) return 'standard'; return data || 'standard'; },
     async token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : ''; },
     chatUrl() { return CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-chat'; },
+    async photoAsk(body) {
+      const res = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-photo-ask', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(body) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'The assistant is not available right now.');
+      return j;
+    },
     async shopOn() { const { data, error } = await sb.rpc('builder_my_shop'); return !error && !!data; },
     async products(siteId) { const { data, error } = await sb.from('builder_products').select('*').eq('site_id', siteId).order('sort').order('created_at'); if (error) throw friendly(error); return data || []; },
     async saveProduct(siteId, p) {
@@ -7376,12 +7529,13 @@ WB.AI_DEMO_PLAN = function (a) {
       const m = modal((o.cutout ? '<h2>✂️ Remove the background</h2>' : '<h2>✨ Enhance your photo</h2>') +
         '<div class="pst"><div class="pst-left"><div class="pst-view"><canvas id="pst-cv"></canvas><div class="pst-busy" id="pst-busy" hidden><div class="bgx-spin"></div><b id="pst-st">Finding your dish…</b><span id="pst-sub"></span><div class="bgx-bar"><i id="pst-bar"></i></div></div><div class="pst-hint" id="pst-hint" hidden></div></div>' +
           '<div class="pst-h" style="margin-top:12px">3. Make it shine <button class="btn sm" id="pst-auto">✨ Auto fix</button></div>' +
-          '<div class="pst-tabs">' + [['look', 'Look'], ['light', 'Light'], ['colour', 'Colour'], ['detail', 'Detail'], ['pos', 'Position'], ['layout', 'Depth & layout']].map((x) => '<button class="pst-tab" data-tab="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+          '<div class="pst-tabs">' + [['look', 'Look'], ['light', 'Light'], ['colour', 'Colour'], ['detail', 'Detail'], ['areas', '🎯 Areas'], ['pos', 'Position'], ['layout', 'Depth & layout']].map((x) => '<button class="pst-tab" data-tab="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
           '<div class="pst-pane" data-pane="look"><div class="pst-looks">' + WB.LOOKS.map((l) => '<button class="pst-look" data-look="' + l.id + '"><canvas></canvas><span>' + esc(l.name) + '</span></button>').join('') + '</div>' +
             rangeG('k', 'Strength', 0, 1.5, 0.01) + rangeG('vig', 'Vignette', 0, 1, 0.01) + '<div class="pst-row"><label class="i-chk">Cinema bars<input type="checkbox" id="pst-bars"></label></div></div>' +
           '<div class="pst-pane" data-pane="light">' + range('bright', 'Exposure', 0.6, 1.6, 0.01) + range('contrast', 'Contrast', 0.7, 1.5, 0.01) + rangeG('hl', 'Highlights', -1, 1, 0.02) + rangeG('shd', 'Shadows', -1, 1, 0.02) + '</div>' +
           '<div class="pst-pane" data-pane="colour">' + range('warm', 'Warmth', -1, 1, 0.02) + rangeG('tint', 'Tint', -1, 1, 0.02) + range('sat', 'Saturation', 0.5, 1.8, 0.01) + '</div>' +
           '<div class="pst-pane" data-pane="detail">' + rangeG('clarity', 'Clarity', 0, 1, 0.01) + rangeG('sharpen', 'Sharpen', 0, 1, 0.01) + rangeG('fade', 'Fade', 0, 1, 0.01) + rangeG('grain', 'Grain', 0, 1, 0.01) + '</div>' +
+          '<div class="pst-pane" data-pane="areas"><div id="pst-areas"></div></div>' +
           '<div class="pst-pane" data-pane="pos"><div class="pst-g2">3D angle</div>' + range('rx', 'Tilt back', -50, 50, 0.5) + '<div class="pst-scale"><span>top towards you</span><span>top away</span></div>' + range('ry', 'Turn', -50, 50, 0.5) + '<div class="pst-scale"><span>left side away</span><span>right side away</span></div>' + range('lens', 'Lens', 0.7, 4, 0.02) + '<div class="pst-scale"><span>close-up, strong depth</span><span>far, flat</span></div>' +
             '<div class="pst-row"><button class="btn sm" id="pst-3d">🧊 Drag in 3D</button></div>' +
             '<div class="pst-g2">Your dish</div>' + range('size', 'Size', 0.2, 1.4, 0.01) + range('rot', 'Rotate', -45, 45, 0.5) + range('tilt', 'Table angle', 0.5, 1.4, 0.01) + '<div class="pst-scale"><span>flatter</span><span>taller</span></div>' + range('persp', 'Perspective', -0.4, 0.6, 0.01) + '<div class="pst-scale"><span>far side bigger</span><span>far side smaller</span></div>' +
@@ -7416,6 +7570,7 @@ WB.AI_DEMO_PLAN = function (a) {
       $('[data-x]', m).onclick = () => { closed = true; m.close(); };
       const cv = $('#pst-cv', m);
       const st = { mode: 'original', keep: 'whole', aspect: 'orig', size: 0.62, x: 0.5, y: 0.86, shadow: true, match: true, bright: 1, contrast: 1, sat: 1, warm: 0, blur: 1.6, dark: 0.35, brush: null, bsize: 4, tol: 0.45, tab: 'look', cursor: null,
+        areas: [], areaSel: null, areaTool: null, showMask: true, abr: 0.05,
         focus: null, range: 0.25, bokeh: 0, bgblur: 0, rot: 0, tilt: 1, persp: 0, flip: false, rx: 0, ry: 0, lens: 1.4, d3: false, bgZoom: 1, bgX: 0, bgY: 0, shStr: 1, shSoft: 1, shDir: 0,
         grade: { look: 'none', k: 1, hl: 0, shd: 0, tint: 0, clarity: 0, sharpen: 0, fade: 0, vig: 0, grain: 0, bars: false } };
       try { st.orig = await WB.studioImage(src); } catch (e) { $('.pst-view', m).innerHTML = '<div class="bgx-wait"><b>Sorry</b><span>' + esc(e.message) + '</span></div>'; return; }
@@ -7436,7 +7591,9 @@ WB.AI_DEMO_PLAN = function (a) {
               }
               return;
             }
-            WB.studioRender(cv, st, 900);
+            WB.studioRender(cv, Object.assign({}, st, { areaShow: st.tab === 'areas' && st.showMask ? st.areaSel : null }), 900);
+            const mk = st.tab === 'areas' && st.showMask && st.areaSel != null && cv._areaMasks ? cv._areaMasks[st.areaSel] : null;
+            if (mk) { const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const g = t.getContext('2d'); g.fillStyle = 'rgba(255,64,160,.42)'; g.fillRect(0, 0, t.width, t.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(mk, 0, 0); cv.getContext('2d').drawImage(t, 0, 0); }
           } catch (e) { console.warn(e); }
           lookThumbs();
         });
@@ -7613,9 +7770,78 @@ WB.AI_DEMO_PLAN = function (a) {
         WB.studioMask(sel); draw();
         return [x, y];
       }
+      // ---- Areas: change one part of the picture ----
+      const AS = [['light', 'Light', 'darker', 'lighter'], ['contrast', 'Contrast', 'softer', 'punchier'], ['warm', 'Warmth', 'cooler', 'warmer'], ['sat', 'Colour', 'muted', 'richer']];
+      function applyAsk(list, absolute) {
+        let last = null;
+        for (const r of list || []) {
+          if (!r || !WB.AREA_KINDS.some((k) => k[0] === r.kind) || r.kind === 'point') continue;
+          let a = st.areas.find((x) => x.kind === r.kind && !(x.paint && x.paint.length));
+          if (!a) { a = { kind: r.kind, tol: 0.5, soft: 0.5 }; st.areas.push(a); }
+          for (const k of ['light', 'contrast', 'warm', 'sat', 'blur']) if (r[k] != null && isFinite(+r[k])) { const v = absolute ? +r[k] : (a[k] || 0) + +r[k]; a[k] = Math.max(k === 'blur' ? 0 : -1, Math.min(1, Math.round(v * 100) / 100)); }
+          last = st.areas.indexOf(a);
+        }
+        if (last != null) { st.areaSel = last; st.showMask = false; }
+        return last != null;
+      }
+      function areasUI() {
+        const box = $('#pst-areas', m); if (!box) return;
+        const a = st.areaSel != null ? st.areas[st.areaSel] : null;
+        const plat = S.plan === 'platinum';
+        let h = '<div class="pst-ask"><div class="pst-g2" style="margin-top:0">💬 Just ask <span class="pst-plat">Platinum</span></div><form id="pst-askf"><input class="inp" id="pst-askq" maxlength="200" placeholder="e.g. make the sky a bit lighter and the plate warmer"><button class="btn sm pri" id="pst-askb">Ask</button></form><p class="pst-note" id="pst-askn">' + (plat ? 'Only your words are sent, never your photo. You can fine-tune the result below.' : 'Type what you want and it’s done for you. Comes with Platinum.') + '</p></div>' +
+          '<div class="pst-g2">Or pick an area</div><div class="pst-akinds">' + WB.AREA_KINDS.map((k) => '<button class="btn sm' + (k[0] === 'point' && st.areaTool === 'pick' ? ' pri' : '') + '" data-akind="' + k[0] + '">' + k[1] + ' ' + k[2] + '</button>').join('') + '</div>' +
+          (st.areaTool === 'pick' ? '<p class="pst-note">👆 Tap the part of the photo you want to change, e.g. the wall or the table.</p>' : '');
+        if (st.areas.length) h += '<div class="pst-alist">' + st.areas.map((x, i) => '<button class="pst-achip' + (i === st.areaSel ? ' on' : '') + '" data-asel="' + i + '">' + esc(WB.areaName(x)) + (WB.studioAreasActive([x]) ? ' •' : '') + '</button>').join('') + '</div>';
+        if (a) {
+          h += '<div class="pst-aed">' + AS.map((x) => '<label class="pst-r"><span>' + x[1] + '</span><input type="range" data-av="' + x[0] + '" min="-1" max="1" step="0.02" value="' + (a[x[0]] || 0) + '"></label><div class="pst-scale"><span>' + x[2] + '</span><span>' + x[3] + '</span></div>').join('') +
+            '<label class="pst-r"><span>Blur</span><input type="range" data-av="blur" min="0" max="1" step="0.02" value="' + (a.blur || 0) + '"></label>' +
+            (/^(sky|point|bright|dark|top|bottom|centre|edges)$/.test(a.kind) ? '<label class="pst-r"><span>Reach</span><input type="range" data-av="tol" min="0" max="1" step="0.02" value="' + (a.tol == null ? 0.5 : a.tol) + '"></label>' : '') +
+            '<label class="pst-r"><span>Soft edges</span><input type="range" data-av="soft" min="0" max="1" step="0.02" value="' + (a.soft == null ? 0.5 : a.soft) + '"></label>' +
+            '<div class="pst-row" style="flex-wrap:wrap;gap:6px"><button class="btn sm' + (st.areaTool === 'paint-add' ? ' pri' : '') + '" data-atool="paint-add">🖌️ Paint more</button><button class="btn sm' + (st.areaTool === 'paint-erase' ? ' pri' : '') + '" data-atool="paint-erase">🧽 Paint less</button><button class="btn sm' + (st.showMask ? ' pri' : '') + '" id="pst-ashow">👁️ Show area</button><button class="btn sm ghost" id="pst-adel">🗑 Remove</button></div>' +
+            (/^paint/.test(st.areaTool || '') ? '<label class="pst-r"><span>Brush size</span><input type="range" id="pst-abr" min="0.01" max="0.2" step="0.005" value="' + st.abr + '"></label>' : '') +
+            (a.kind === 'sky' && cv._areaMasks && cv._areaMasks[st.areaSel] === null ? '' : '') + '</div>';
+        } else h += '<p class="pst-note">Change just one part of your photo: make the sky lighter, the table darker, or the food richer. The pink shows which part is selected.</p>';
+        box.innerHTML = h;
+        $$('[data-akind]', box).forEach((b) => b.onclick = () => {
+          const k = b.dataset.akind;
+          if (k === 'point') { st.areaTool = st.areaTool === 'pick' ? null : 'pick'; return areasUI(); }
+          st.areas.push({ kind: k, tol: 0.5, soft: 0.5 }); st.areaSel = st.areas.length - 1; st.areaTool = null; st.showMask = true; areasUI(); draw();
+          if (k === 'sky') setTimeout(() => { const mk = cv._areaMasks && cv._areaMasks[st.areaSel]; if (!mk) return; const g = mk.getContext('2d'), d = g.getImageData(0, 0, mk.width, mk.height).data; let s2 = 0; for (let i = 3; i < d.length; i += 64) s2 += d[i]; if (s2 / (d.length / 64) < 4) { const n = $('#pst-askn', m); if (n) n.textContent = 'No clear sky found. Try “Top”, or tap the sky with “A spot you tap”.'; } }, 400);
+        });
+        $$('[data-asel]', box).forEach((b) => b.onclick = () => { st.areaSel = +b.dataset.asel; st.areaTool = null; st.showMask = true; areasUI(); draw(); });
+        $$('[data-av]', box).forEach((r) => r.oninput = () => { if (!a) return; a[r.dataset.av] = +r.value; if (/^(light|contrast|warm|sat|blur)$/.test(r.dataset.av)) st.showMask = false; draw(); const c = $('[data-asel="' + st.areaSel + '"]', box); if (c) c.textContent = WB.areaName(a) + (WB.studioAreasActive([a]) ? ' •' : ''); });
+        $$('[data-atool]', box).forEach((b) => b.onclick = () => { st.areaTool = st.areaTool === b.dataset.atool ? null : b.dataset.atool; st.showMask = true; areasUI(); draw(); });
+        const bs = $('#pst-abr', box); if (bs) bs.oninput = () => { st.abr = +bs.value; };
+        const sh = $('#pst-ashow', box); if (sh) sh.onclick = () => { st.showMask = !st.showMask; areasUI(); draw(); };
+        const dl = $('#pst-adel', box); if (dl) dl.onclick = () => { st.areas.splice(st.areaSel, 1); st.areaSel = st.areas.length ? st.areas.length - 1 : null; st.areaTool = null; areasUI(); draw(); };
+        const f = $('#pst-askf', box);
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          const q = $('#pst-askq', box).value.trim(); if (!q) return;
+          if (!plat) return upgradeModal({ title: 'Just ask is a Platinum feature', text: 'Type what you want, like <b>“make the sky lighter and the food warmer”</b>, and the photo studio does it for you. You can still change any area yourself with the sliders, free. <b>Just ask</b> comes with <b>Platinum</b>.' });
+          const btn = $('#pst-askb', box), note = $('#pst-askn', box); btn.disabled = true; note.textContent = 'Working on it…';
+          let r = null;
+          try { r = await Store.photoAsk({ text: q, stats: WB.studioAreaStats(cv), areas: st.areas.filter((x) => x.kind !== 'point').map((x) => ({ kind: x.kind, light: x.light || 0, contrast: x.contrast || 0, warm: x.warm || 0, sat: x.sat || 0, blur: x.blur || 0 })) }); } catch (x) { r = { error: x.message }; }
+          let ok = false, msg = '';
+          if (r && Array.isArray(r.areas)) { ok = applyAsk(r.areas, true); msg = r.reply || ''; }
+          if (!ok) { ok = applyAsk(WB.studioAskLocal(q), false); if (r && r.error && !ok) msg = r.error; }
+          areasUI(); draw();
+          const n2 = $('#pst-askn', m); if (n2) n2.textContent = ok ? (msg || 'Done. Fine-tune it with the sliders, or ask for more.') : (msg || 'Sorry, I didn’t catch that. Try something like “make the sky lighter” or “darker background”.');
+          if (ok) { const qi = $('#pst-askq', m); if (qi) qi.value = ''; }
+        };
+      }
+      areasUI();
       // ---- drag / paint on the picture ----
       let drag = null;
+      const npos = (e) => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
       cv.addEventListener('pointerdown', (e) => {
+        if (st.tab === 'areas' && st.areaTool && !st.brush) {
+          const [nx, ny] = npos(e);
+          if (st.areaTool === 'pick') { st.areas.push({ kind: 'point', x: nx, y: ny, tol: 0.5, soft: 0.5 }); st.areaSel = st.areas.length - 1; st.areaTool = null; st.showMask = true; areasUI(); draw(); return; }
+          const a = st.areas[st.areaSel]; if (!a) return;
+          a.paint = a.paint || []; a.paint.push([nx, ny, st.abr, st.areaTool === 'paint-add' ? 1 : 0]);
+          drag = { areaPaint: true, last: [nx, ny] }; cv.setPointerCapture(e.pointerId); draw(); return;
+        }
         if (st.brush && sel) {
           if (st.brush === 'show') return;
           if (/^wand/.test(st.brush)) return wand(e);
@@ -7628,6 +7854,7 @@ WB.AI_DEMO_PLAN = function (a) {
       cv.addEventListener('pointermove', (e) => {
         if (/^(add|erase|refine)$/.test(st.brush || '')) { const r = cv.getBoundingClientRect(); st.cursor = [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; if (!drag) draw(); }
         if (!drag) return;
+        if (drag.areaPaint) { const [nx, ny] = npos(e), a = st.areas[st.areaSel]; if (a && Math.hypot(nx - drag.last[0], ny - drag.last[1]) > st.abr * 0.35) { a.paint.push([nx, ny, st.abr, st.areaTool === 'paint-add' ? 1 : 0]); drag.last = [nx, ny]; draw(); } return; }
         if (drag.paint) { drag.last = paint(e, drag.last); return; }
         if (drag.d3) { st.ry = Math.max(-50, Math.min(50, drag.ry + (e.clientX - drag.x) / drag.w * 110)); st.rx = Math.max(-50, Math.min(50, drag.rx - (e.clientY - drag.y) / drag.h * 110)); draw(); return; }
         st.x = Math.max(0.02, Math.min(0.98, drag.sx + (e.clientX - drag.x) / drag.w)); st.y = Math.max(0.1, Math.min(1.3, drag.sy + (e.clientY - drag.y) / drag.h)); draw();
@@ -7638,7 +7865,7 @@ WB.AI_DEMO_PLAN = function (a) {
       $$('[data-k]', m).forEach((r) => r.oninput = () => { st[r.dataset.k] = +r.value; draw(); });
       $$('[data-g]', m).forEach((r) => r.oninput = () => { st.grade[r.dataset.g] = +r.value; draw(); });
       $('#pst-bars', m).onchange = (e) => { st.grade.bars = e.target.checked; draw(); };
-      $$('.pst-tab', m).forEach((b) => b.onclick = () => { st.tab = b.dataset.tab; sync(); lookThumbs(); });
+      $$('.pst-tab', m).forEach((b) => b.onclick = () => { const was = st.tab; st.tab = b.dataset.tab; if (st.tab !== 'areas') st.areaTool = null; sync(); lookThumbs(); if (was === 'areas' || st.tab === 'areas') { areasUI(); draw(); } });
       $$('.pst-look', m).forEach((b) => b.onclick = () => { st.grade.look = b.dataset.look; if (st.grade.look !== 'none' && !st.grade.k) st.grade.k = 1; sync(); draw(); });
       $('#pst-shadow', m).onchange = (e) => { st.shadow = e.target.checked; draw(); };
       $('#pst-flip', m).onclick = () => { st.flip = !st.flip; sync(); draw(); };
@@ -7660,7 +7887,7 @@ WB.AI_DEMO_PLAN = function (a) {
         use.disabled = true; use.textContent = 'Saving…';
         try {
           const png = st.mode === 'none';
-          const out = document.createElement('canvas'); WB.studioRender(out, st, 1600);
+          const out = document.createElement('canvas'); WB.studioRender(out, Object.assign({}, st, { areaShow: null }), 1600);
           const blob = await new Promise((r) => out.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.88));
           if (!blob) throw new Error('Could not create the picture. Please try again.');
           if (blob.size > 5e6) throw new Error('The picture is too large (over 5 MB). Try a smaller photo.');
