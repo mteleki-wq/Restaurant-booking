@@ -6163,6 +6163,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async messages(row) { try { return JSON.parse(localStorage.getItem('wb.msg.' + row.slug)) || []; } catch (e) { return []; } },
       async bookings(row) { const k = 'wb.bk.' + row.id; let a = null; try { a = JSON.parse(localStorage.getItem(k)); } catch (e) { /* none */ } if (!a) { a = WB.BK_DEMO ? WB.BK_DEMO() : []; localStorage.setItem(k, JSON.stringify(a)); } return a; },
       async bookDecide(row, id, decision) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[decision]; b.decided_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, emailed: true }; },
+      tables(row) { return WB.tablesLocal(row); },
       queue(row) { return WB.qqLocal(row.id, () => { let d = null; try { d = (JSON.parse(localStorage.getItem('wb.site.' + row.id)) || {}).draft; } catch (e) { /* none */ } return (WB.qqFind(d || row.draft) || {}).c; }); },
       async deleteMessage(row, m) { const a = (await this.messages(row)).filter((x) => x.id !== m.id); localStorage.setItem('wb.msg.' + row.slug, JSON.stringify(a)); },
       viewUrl(row) { return CFG.viewerUrl + '?local=' + encodeURIComponent(row.id); },
@@ -6229,6 +6230,12 @@ WB.AI_DEMO_PLAN = function (a) {
     async bookDecide(row, id, decision) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify({ action: 'decide', id, decision }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t work. Please try again.'); return j;
+    },
+    tables(row) {
+      const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw friendly(error); return data; };
+      return { status: () => call('builder_tables_status', { p_site: row.id }), start: (name, n, pay) => call('builder_tables_start', { p_site: row.id, p_name: name, p_tables: n, p_pay: pay }),
+        link: (venue) => call('builder_tables_link', { p_site: row.id, p_venue: venue }), unlink: () => call('builder_tables_unlink', { p_site: row.id }),
+        setPassword: async (pw) => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw friendly(error); } };
     },
     queue(row) {
       const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw friendly(error); return data; };
@@ -6433,7 +6440,7 @@ WB.AI_DEMO_PLAN = function (a) {
       const c = frag('<div class="scard"><div class="thumb"><div class="tpv"></div><span class="tletter">' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</span><small class="' + (r.published_at ? 'live' : '') + '">' + (r.published_at ? '● LIVE' : 'DRAFT') + '</small></div>' +
         '<div class="meta"><b>' + esc(r.name) + '</b><span>/' + esc(r.slug) + ' · edited ' + new Date(r.updated_at).toLocaleDateString() + '</span></div>' +
         '<div class="acts"><button class="btn sm pri" data-a="edit">' + I('edit') + 'Edit</button>' + (r.published_at ? '<button class="btn sm" data-a="view">' + I('ext') + 'View</button>' : '') +
-        '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
+        '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
       c.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-a]'); const a = b ? b.dataset.a : (ev.target.closest('.thumb') ? 'edit' : null);
         if (a === 'edit') openEditor(r.id);
@@ -6441,6 +6448,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (a === 'msg') showMessages(r);
         if (a === 'bk') WB.openBookings(r);
         if (a === 'queue') WB.openQueue(r);
+        if (a === 'tables') WB.openTables(r);
         if (a === 'hub') WB.openHub(r);
         if (a === 'dup') {
           try {
@@ -9207,7 +9215,7 @@ WB.AI_DEMO_PLAN = function (a) {
   window.addEventListener('error', (e) => { console.error(e.error || e.message); });
   boot();
   WB.qrPoster = qrPoster;
-  WB.__hub = { Store, modal, toast, confirmBox, esc, frag, $, $$, I, pickImages, uploadFiles, chooseImages, CFG };
+  WB.__hub = { upgradeModal, loadQrLib, Store, modal, toast, confirmBox, esc, frag, $, $$, I, pickImages, uploadFiles, chooseImages, CFG };
 })();
 
 /* =====================================================================
@@ -10124,6 +10132,186 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     }
     tick = setInterval(() => { if (!m.isConnected) return clearInterval(tick); const now = Date.now() + skew; m.querySelectorAll('[data-left]').forEach((n) => { const l = Math.floor((Date.parse(n.dataset.left) - now) / 1000); n.textContent = (l < 0 ? 'Hold time over ' : 'Held for ') + mmss(Math.abs(l)); n.closest('.qb-i').classList.toggle('late', l < 0); }); }, 1000);
     load(true);
+  };
+})();
+
+/* =====================================================================
+   Webescapade Site Builder — Order & pay at the table (Restaurant Deluxe).
+   Opened from the "Table ordering" button on a website card.
+   Platinum add-on: $69 / month on top of Platinum, setup fee + GST,
+   14-day free trial. Uses the Restaurant Deluxe venue, menu manager,
+   kitchen screens and table QR codes — nothing is duplicated here.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const D = () => WB.__hub;
+  const RD = 'https://webescapade.com/Resto-order-test/';
+  WB.TABLES_PRICE = { monthly: 69, setup: 400, setupPay: 500, trialDays: 14 };
+  const fmtDate = (d) => { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
+
+  const CSS = '.tb h3{margin:0 0 6px;font-size:16px}.tb-hero{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin:4px 0 16px}' +
+    '.tb-feat{margin:0;padding:0;list-style:none;display:grid;gap:8px}.tb-feat li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45}.tb-feat li b{color:#fff}.tb-feat i{font-style:normal;flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:rgba(124,108,240,.18)}' +
+    '.tb-price{border:1px solid rgba(124,108,240,.45);background:linear-gradient(160deg,rgba(124,108,240,.16),rgba(124,108,240,.04));border-radius:16px;padding:16px}.tb-price .big{font-size:30px;font-weight:800;color:#fff;letter-spacing:-.02em}.tb-price .big small{font-size:13px;font-weight:600;color:var(--ui-muted,#9aa)}.tb-price p{margin:6px 0 0;font-size:13px;line-height:1.5}' +
+    '.tb-form{border-top:1px solid rgba(255,255,255,.08);padding-top:14px;display:grid;grid-template-columns:1fr 130px;gap:10px 12px}.tb-form .full{grid-column:1/-1}.tb-pay{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tb-pay label{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px;cursor:pointer;font-size:13px;line-height:1.4}.tb-pay label b{display:block;color:#fff;font-size:14px;margin-bottom:2px}.tb-pay input{margin-right:6px}.tb-pay label:has(input:checked){border-color:#7c6cf0;background:rgba(124,108,240,.12)}' +
+    '.tb-steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.tb-step{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:12px 14px}.tb-step .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:rgba(255,255,255,.08);color:#fff}.tb-step.done .n{background:#22a06b}.tb-step b{color:#fff}.tb-step p{margin:2px 0 0;font-size:13px;line-height:1.45}.tb-step .acts2{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}' +
+    '.tb-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 4px}.tb-pill{font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.08)}.tb-pill.ok{background:rgba(34,160,107,.2);color:#5fe0a6}.tb-pill.wait{background:rgba(242,170,60,.18);color:#f5c36b}' +
+    '.tb-code{font-family:ui-monospace,Menlo,monospace;background:rgba(255,255,255,.08);border-radius:8px;padding:3px 8px;color:#fff}.tb-small{font-size:12.5px;line-height:1.5}.tb details{margin-top:14px;font-size:13px}.tb summary{cursor:pointer;color:#b9b0ff}' +
+    '@media(max-width:640px){.tb-hero,.tb-pay,.tb-form{grid-template-columns:1fr}.tb-step{grid-template-columns:30px 1fr}.tb-step .acts2{grid-column:1/-1;justify-content:flex-start}}';
+
+  const FEATURES = [
+    ['📱', '<b>Scan, order and pay at the table.</b> Guests scan the QR code on their table, see your menu with photos and send the order from their phone.'],
+    ['👩‍🍳', '<b>Straight to the kitchen and bar.</b> Orders land on your kitchen, bar and counter screens, split by station.'],
+    ['🍽️', '<b>One live menu.</b> Change a dish, price or sold-out once — the table menu and your website update together.'],
+    ['💳', '<b>Pay at the counter or on the phone.</b> Start with paying at the counter, switch on card payments when you are ready.'],
+    ['🚫', '<b>No commission.</b> One flat monthly price, whatever you sell.']
+  ];
+
+  WB.openTables = function (row) {
+    const { modal, Store, esc, toast, confirmBox, $ } = D();
+    const api = Store.tables(row);
+    const m = modal('<style>' + CSS + '</style><div class="tb"><div class="bkm-h"><div><small>ORDER &amp; PAY AT THE TABLE</small><h2>' + esc(row.name || 'Website') + '</h2></div><button class="btn sm ghost" data-x>Close</button></div><div class="tb-b"><div class="spin"></div></div></div>', { wide: true, sticky: true });
+    $('[data-x]', m).onclick = () => m.close();
+    const body = $('.tb-b', m);
+    let st = null;
+
+    async function load(fn) {
+      body.innerHTML = '<div class="spin"></div>';
+      try { st = await (fn ? fn() : api.status()); draw(); } catch (e) { body.innerHTML = '<p style="color:var(--ui-bad)">' + esc(e.message) + '</p><div class="acts"><button class="btn" data-r>Try again</button></div>'; $('[data-r]', body).onclick = () => load(); }
+    }
+
+    function pitch() {
+      const P = WB.TABLES_PRICE;
+      return '<div class="tb-hero"><ul class="tb-feat">' + FEATURES.map((f) => '<li><i>' + f[0] + '</i><span>' + f[1] + '</span></li>').join('') + '</ul>' +
+        '<div class="tb-price"><div class="muted tb-small" style="font-weight:700;letter-spacing:.08em">ADD TO PLATINUM</div><div class="big">$' + P.monthly + ' <small>/ month + GST</small></div>' +
+        '<p>On top of your Platinum plan. <b style="color:#fff">' + P.trialDays + '-day free trial</b> — nothing to pay while you try it.</p>' +
+        '<p>One-off setup after the trial: <b style="color:#fff">$' + P.setup + ' + GST</b>, or <b style="color:#fff">$' + P.setupPay + ' + GST</b> with card payments on the phone.</p>' +
+        '<p class="muted">Software only — use the tablets, phones and screens you already have.</p></div></div>';
+    }
+
+    function draw() {
+      if (!st.platinum && !st.linked) {
+        body.innerHTML = pitch() + '<p class="muted" style="margin:0 0 12px">Table ordering is an add-on for <b>Platinum</b> websites.</p><div class="acts"><button class="btn ghost" data-x2>Not now</button><button class="btn pri" data-up>Upgrade to Platinum</button></div>';
+        $('[data-x2]', body).onclick = () => m.close();
+        $('[data-up]', body).onclick = () => { m.close(); D().upgradeModal({ title: 'Table ordering needs Platinum', text: 'Upgrade to <b>Platinum</b>, then add order &amp; pay at the table for <b>$' + WB.TABLES_PRICE.monthly + ' / month + GST</b> with a ' + WB.TABLES_PRICE.trialDays + '-day free trial.' }); };
+        return;
+      }
+      if (!st.linked) return drawStart();
+      if (!st.allowed) {
+        body.innerHTML = '<p>This website is connected to <b>' + esc(st.venue && st.venue.name) + '</b>, but your login isn’t an owner or manager of that venue.</p><p class="muted">Ask the venue owner to add your email as a manager in the Menu Manager (Settings).</p>';
+        return;
+      }
+      drawLive();
+    }
+
+    function drawStart() {
+      const mine = st.venues || [];
+      body.innerHTML = pitch() +
+        '<form class="tb-form"><h3 class="full">Start your free trial</h3>' +
+        '<label class="field"><span>Venue name</span><input class="inp" name="nm" maxlength="80" value="' + esc(row.name || '') + '" required></label>' +
+        '<label class="field"><span>Tables</span><input class="inp" name="nt" type="number" min="1" max="100" value="10" required></label>' +
+        '<div class="full"><span class="muted tb-small">How will guests pay?</span><div class="tb-pay" style="margin-top:6px">' +
+        '<label><input type="radio" name="pay" value="counter" checked><b>At the counter</b>Guests order from the table and pay at the counter when they leave. Setup $' + WB.TABLES_PRICE.setup + ' + GST.</label>' +
+        '<label><input type="radio" name="pay" value="prepay"><b>On their phone</b>Guests pay by card when they order. You connect your own Stripe account. Setup $' + WB.TABLES_PRICE.setupPay + ' + GST.</label></div></div>' +
+        '<p class="full muted tb-small" style="margin:0">We create your venue with ' + 'a kitchen, bar, dessert and coffee station and one QR code per table. Your trial ends after ' + WB.TABLES_PRICE.trialDays + ' days; we’ll be in touch before then. You can change everything later.</p>' +
+        '<div class="full acts" style="margin:0"><button class="btn pri" type="submit">Start my ' + WB.TABLES_PRICE.trialDays + '-day free trial</button></div></form>' +
+        (mine.length ? '<details open><summary>Already on Restaurant Deluxe? Connect your venue instead</summary><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><select class="inp" data-v style="flex:1;min-width:200px">' + mine.map((v) => '<option value="' + esc(v.id) + '">' + esc(v.name) + ' (' + esc(v.slug) + ')</option>').join('') + '</select><button class="btn" data-link>Connect</button></div><p class="muted tb-small">Restaurant Deluxe clients add table ordering for $' + WB.TABLES_PRICE.monthly + ' / month — you keep the venue, menu and screens you already have.</p></details>' : '');
+      const f = $('form', body);
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const n = Math.round(+f.nt.value);
+        if (!(n >= 1 && n <= 100)) return toast('Choose between 1 and 100 tables.', 'bad');
+        const pay = f.pay.value;
+        if (!(await confirmBox('Start your free trial?', 'We’ll create ' + f.nm.value.trim() + ' with ' + n + ' table' + (n === 1 ? '' : 's') + '. Free for ' + WB.TABLES_PRICE.trialDays + ' days, then $' + WB.TABLES_PRICE.monthly + ' / month + GST on top of Platinum, plus a one-off setup of $' + (pay === 'prepay' ? WB.TABLES_PRICE.setupPay : WB.TABLES_PRICE.setup) + ' + GST.', 'Start free trial', false))) return;
+        await load(() => api.start(f.nm.value.trim(), n, pay));
+        if (st && st.linked) toast('Your venue is ready — follow the steps to switch it on.', 'ok', 5000);
+      };
+      const lb = $('[data-link]', body);
+      if (lb) lb.onclick = async () => { await load(() => api.link($('[data-v]', body).value)); if (st && st.linked) toast('Venue connected', 'ok'); };
+    }
+
+    function step(done, n, title, text, acts) {
+      return '<li class="tb-step' + (done ? ' done' : '') + '"><span class="n">' + (done ? '✓' : n) + '</span><div><b>' + title + '</b><p class="muted">' + text + '</p></div><div class="acts2">' + (acts || '') + '</div></li>';
+    }
+    const a = (href, label, pri) => '<a class="btn sm' + (pri ? ' pri' : '') + '" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(href) + '">' + label + '</a>';
+
+    function drawLive() {
+      const v = st.venue, c = st.counts || {}, ac = st.account || {}, pre = v.payment_mode === 'prepay';
+      const on = v.ordering_enabled && v.terms_accepted_at;
+      const termsUrl = RD + 'terms.html?t=' + encodeURIComponent(v.onboarding_token || '');
+      const trial = ac.stage === 'trial' && ac.trial_ends_on ? '<span class="tb-pill wait">Free trial until ' + esc(fmtDate(ac.trial_ends_on)) + '</span>' : (ac.stage === 'paying' ? '<span class="tb-pill ok">Active</span>' : '');
+      body.innerHTML = '<div class="tb-top"><span class="tb-pill ' + (on ? 'ok' : 'wait') + '">' + (on ? '● Ordering is on' : '○ Not switched on yet') + '</span>' + trial +
+        '<span class="muted tb-small">Venue code <span class="tb-code">' + esc(v.slug) + '</span></span></div>' +
+        '<ol class="tb-steps">' +
+        step(!!v.terms_accepted_at, 1, 'Accept the ordering terms', 'This switches table ordering on for your venue.', v.terms_accepted_at ? '' : a(termsUrl, 'Read &amp; accept', true)) +
+        step(c.items > 0, 2, 'Add your menu', (c.items > 0 ? c.items + ' dishes in ' + c.categories + ' categor' + (c.categories === 1 ? 'y' : 'ies') + '. ' : 'Add categories, dishes, photos, prices and add-ons. ') + 'Sign in with the same email and password as the Site Builder.', a(RD + 'restaurant-menu-manager.html', 'Open Menu Manager', !(c.items > 0))) +
+        step(false, 3, 'Print your table QR codes', c.tables + ' table' + (c.tables === 1 ? '' : 's') + '. Each table has its own code, so the kitchen knows where to send the food. Add or rename tables in the Menu Manager → Tables &amp; QR.', '<button class="btn sm" data-qr>Print QR codes</button>') +
+        step(false, 4, 'Open your kitchen and counter screens', 'Use any tablet or computer. Orders appear by station, with a sound when a new one comes in.', a(RD + 'staff-kds.html', 'Kitchen screen') + a(RD + 'staff-counter.html', 'Counter') + a(RD + 'staff-order-entry.html', 'Staff ordering')) +
+        (pre
+          ? step(st.stripe, 5, 'Pay at the table', st.stripe ? 'Card payments are connected. Guests pay on their phone when they order.' : 'Guests pay on their phone. Connect your own Stripe account in the Menu Manager → Settings; the money goes straight to you.', st.stripe ? '' : a('https://webescapade.com/Order-pay/restaurant-stripe-setup-checklist.html', 'Stripe checklist'))
+          : step(true, 5, 'Payments', 'Guests pay at the counter. Want them to pay on their phone? Switch it on in the Menu Manager → Settings (setup $' + WB.TABLES_PRICE.setupPay + ' + GST instead of $' + WB.TABLES_PRICE.setup + ').', '')) +
+        '</ol>' +
+        '<p class="muted tb-small" style="margin:14px 0 0">💡 Show the same menu on your website: add a <b>Live menu</b> block and enter the venue code <span class="tb-code">' + esc(v.slug) + '</span>.</p>' +
+        '<p class="muted tb-small" style="margin:6px 0 0">$' + (ac.monthly_fee != null ? Number(ac.monthly_fee) : WB.TABLES_PRICE.monthly) + ' / month + GST on top of Platinum' + (ac.setup_fee != null ? ' · one-off setup $' + Number(ac.setup_fee) + ' + GST' : '') + ' · no commission.</p>' +
+        '<details><summary>Signed in with an email link and don’t have a password?</summary><p class="muted tb-small">The Menu Manager and kitchen screens sign in with an email and password. Set one for <b>' + esc(st.email || 'your account') + '</b>:</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" type="password" data-pw minlength="8" autocomplete="new-password" placeholder="New password (8+ characters)" style="flex:1;min-width:200px"><button class="btn sm" data-setpw>Save password</button></div></details>' +
+        (st.self_serve ? '' : '<details><summary>Disconnect this venue</summary><p class="muted tb-small">The venue, menu and screens stay as they are in Restaurant Deluxe — this only removes the link to this website.</p><button class="btn sm danger" data-unlink>Disconnect</button></details>') +
+        '<div class="acts"><button class="btn" data-ref>Refresh</button></div>';
+      $('[data-ref]', body).onclick = () => load();
+      $('[data-qr]', body).onclick = () => printQr();
+      $('[data-setpw]', body).onclick = async () => {
+        const i = $('[data-pw]', body);
+        if (i.value.length < 8) return toast('Choose a password of at least 8 characters.', 'bad');
+        try { await api.setPassword(i.value); i.value = ''; toast('Password saved', 'ok'); } catch (e) { toast(e.message, 'bad', 5000); }
+      };
+      const ub = $('[data-unlink]', body);
+      if (ub) ub.onclick = async () => { if (await confirmBox('Disconnect this venue?', 'Table ordering keeps working in Restaurant Deluxe. You can connect it again any time.', 'Disconnect', true)) load(() => api.unlink()); };
+    }
+
+    async function printQr() {
+      const list = (st.tables || []).filter((t) => t.url);
+      if (!list.length) return toast('No tables yet — add them in the Menu Manager.', 'bad', 5000);
+      try { await D().loadQrLib(); } catch (e) { return toast(e.message, 'bad', 5000); }
+      let site = row.draft || {}; try { if (typeof site === 'string') site = JSON.parse(site); } catch (e) { site = {}; }
+      const col = (site.theme && site.theme.colors) || {};
+      const acc = WB.color ? WB.color(col.accent, '#7c6cf0') : '#7c6cf0', fg = WB.color ? WB.color(col.onaccent, '#ffffff') : '#fff';
+      const name = st.venue.name;
+      const cards = list.map((t) => {
+        const q = window.qrcode(0, 'M'); q.addData(t.url); q.make();
+        return '<div class="c"><div class="t">' + esc(name) + '</div><div class="b"><div class="tb">Table ' + esc(t.label) + '</div>' + q.createSvgTag({ cellSize: 8, margin: 1, scalable: true }) + '<p>Scan to see the menu,<br>order' + (st.venue.payment_mode === 'prepay' ? ' and pay' : '') + ' from your phone.</p></div></div>';
+      }).join('');
+      const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print the QR codes.', 'bad', 5000);
+      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Table QR codes · ' + esc(name) + '</title><style>@page{margin:10mm}body{margin:0;padding:12px;font-family:Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '.g{display:grid;grid-template-columns:repeat(2,1fr);gap:10mm}.c{border:1px solid #ddd;border-radius:14px;overflow:hidden;text-align:center;break-inside:avoid;color:#1d1d1f}.t{background:' + esc(acc) + ';color:' + esc(fg) + ';font-weight:700;font-size:17px;padding:12px}.b{padding:14px 26px 16px}.tb{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px}.b svg{width:100%;max-width:200px;height:auto}.b p{margin:8px 0 0;color:#555;font-size:13px;line-height:1.4}</style></head><body><div class="g">' + cards + '</div><script>setTimeout(function(){print()},400)<\/script></body></html>');
+      w.document.close();
+    }
+
+    load();
+  };
+
+  /* demo mode: a pretend venue kept in this browser */
+  WB.tablesLocal = function (row) {
+    const K = 'wb.tables.' + row.id;
+    const get = () => { try { return JSON.parse(localStorage.getItem(K)); } catch (e) { return null; } };
+    const put = (v) => { localStorage.setItem(K, JSON.stringify(v)); return v; };
+    const status = () => {
+      const v = get();
+      if (!v) return { platinum: true, linked: false, venues: [], email: 'you@example.com', demo: true };
+      return Object.assign({ platinum: true, linked: true, allowed: true, self_serve: true, email: 'you@example.com', stripe: false, demo: true }, v);
+    };
+    return {
+      async status() { return status(); },
+      async start(name, n, pay) {
+        const slug = String(name || 'venue').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'venue';
+        const d = new Date(Date.now() + WB.TABLES_PRICE.trialDays * 864e5).toISOString().slice(0, 10);
+        put({ venue: { slug, name, payment_mode: pay, ordering_enabled: false, terms_accepted_at: null, onboarding_token: 'demo' },
+          account: { stage: 'trial', monthly_fee: WB.TABLES_PRICE.monthly, setup_fee: pay === 'prepay' ? WB.TABLES_PRICE.setupPay : WB.TABLES_PRICE.setup, trial_ends_on: d },
+          counts: { items: 0, categories: 0, tables: n },
+          tables: Array.from({ length: n }, (_, i) => ({ label: String(i + 1), url: RD + 'table-order.html?v=' + slug + '&t=demo' + (i + 1) })) });
+        return status();
+      },
+      async link() { throw new Error('Demo mode: connecting a venue needs online saving.'); },
+      async unlink() { localStorage.removeItem(K); return status(); },
+      async setPassword() { throw new Error('Demo mode: passwords are set once online saving is set up.'); }
+    };
   };
 })();
 
