@@ -523,6 +523,7 @@ body{min-height:100vh}
         } else {
           c.innerHTML = '<div class="wb-ph">' + IMG_ICON + '<span>' + (ctx.editor && !ctx.thumb ? 'Double-click to add image' : '') + '</span></div>';
         }
+        if (src && s.live && s.live !== 'none' && !ctx.thumb && WB.liveFx) WB.liveFx(c, s, ctx);
         break;
       }
       case 'shape': {
@@ -2132,7 +2133,7 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.LIVE_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -3203,6 +3204,113 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
 .wb-oh-st{display:flex;align-items:center;gap:9px;font-size:calc(var(--oh-size,15px) + 2px);margin-bottom:14px;flex-wrap:wrap}
 .wb-oh-st b{font-weight:700}.wb-oh-st span{opacity:.78}
 @media (prefers-reduced-motion:reduce){.wb-oh i{animation:none}}
+`;
+})();
+
+/* =====================================================================
+   Webescapade Site Builder — "Bring a photo to life".
+   Gentle, looping effects drawn over any photo, right in the browser:
+   slow camera drift, a light sweep, rising steam, sparkles, falling
+   petals and floating bokeh lights. Runs only while the photo is on
+   screen; switched off for visitors who prefer reduced motion.
+   ===================================================================== */
+(function () {
+  'use strict';
+  WB.LIVE_FX = [['none', 'None'], ['drift', 'Slow camera drift'], ['shine', 'Light sweep'], ['steam', 'Rising steam'], ['sparkle', 'Sparkles'], ['petals', 'Falling petals'], ['bokeh', 'Floating lights'], ['snow', 'Gentle snow']];
+  const reduce = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
+  WB.liveFx = function (c, s, ctx) {
+    const fx = s.live;
+    if (!fx || fx === 'none') return;
+    const k = { light: 0.6, medium: 1, strong: 1.6 }[s.liveAmt] || 1;
+    c.classList.add('wb-live', 'wb-live-' + fx);
+    if (s.liveDrift !== false && fx !== 'drift') c.classList.add('wb-live-drift');
+    if (fx === 'drift' || fx === 'shine') { if (fx === 'shine') { const sw = document.createElement('i'); sw.className = 'wb-live-sweep'; c.appendChild(sw); } return; }
+    if (reduce()) return;
+    const cv = document.createElement('canvas'); cv.className = 'wb-live-cv'; c.appendChild(cv);
+    const g = cv.getContext('2d'); if (!g) return;
+    const ox = (s.liveX == null ? 50 : +s.liveX) / 100, oy = (s.liveY == null ? 70 : +s.liveY) / 100;
+    const col = s.liveColor || (fx === 'petals' ? '#f6b7c8' : fx === 'bokeh' ? '#ffd28a' : '#ffffff');
+    let W = 0, H = 0, dpr = 1, parts = [], on = false, raf = 0, last = 0;
+    const N = Math.round(({ steam: 14, sparkle: 26, petals: 16, bokeh: 18, snow: 40 }[fx] || 16) * k);
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function spawn(p, first) {
+      p.life = 0;
+      if (fx === 'steam') { p.x = W * ox + rnd(-0.08, 0.08) * W; p.y = H * oy + rnd(-0.02, 0.04) * H; p.r = rnd(0.05, 0.1) * Math.min(W, H); p.vy = -rnd(0.03, 0.06) * H; p.max = rnd(3.5, 6); p.ph = rnd(0, 6.28); if (first) p.life = rnd(0, p.max); }
+      else if (fx === 'sparkle') { p.x = rnd(0.05, 0.95) * W; p.y = rnd(0.05, 0.95) * H; p.r = rnd(2, 5) * dpr * k; p.max = rnd(1.4, 3); if (first) p.life = rnd(0, p.max); }
+      else if (fx === 'petals') { p.x = rnd(-0.1, 1) * W; p.y = first ? rnd(-0.2, 1) * H : -rnd(0.02, 0.15) * H; p.r = rnd(5, 9) * dpr; p.vy = rnd(0.05, 0.1) * H; p.vx = rnd(0.02, 0.06) * W; p.rot = rnd(0, 6.28); p.vr = rnd(-1.5, 1.5); p.ph = rnd(0, 6.28); p.max = 99; }
+      else if (fx === 'bokeh') { p.x = rnd(0, 1) * W; p.y = rnd(0, 1) * H; p.r = rnd(0.02, 0.06) * Math.min(W, H); p.vx = rnd(-0.01, 0.01) * W; p.vy = -rnd(0.005, 0.02) * H; p.max = rnd(5, 9); if (first) p.life = rnd(0, p.max); }
+      else if (fx === 'snow') { p.x = rnd(0, 1) * W; p.y = first ? rnd(0, 1) * H : -5; p.r = rnd(1.2, 3.2) * dpr; p.vy = rnd(0.04, 0.09) * H; p.ph = rnd(0, 6.28); p.max = 99; }
+      return p;
+    }
+    function size() {
+      const r = c.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(10, Math.round(r.width * dpr)), h = Math.max(10, Math.round(r.height * dpr));
+      if (w === W && h === H) return; W = cv.width = w; H = cv.height = h;
+      parts = []; for (let i = 0; i < N; i++) parts.push(spawn({}, true));
+    }
+    function frame(t) {
+      raf = 0; if (!on) return;
+      const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t;
+      g.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.life += dt;
+        if (fx === 'steam') {
+          p.y += p.vy * dt; p.x += Math.sin(p.life * 1.3 + p.ph) * 0.012 * W * dt * 8; p.r *= 1 + 0.18 * dt;
+          const a = Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.4 * k;
+          const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+          gr.addColorStop(0, hexA(col, a)); gr.addColorStop(1, hexA(col, 0));
+          g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill();
+        } else if (fx === 'sparkle') {
+          const a = Math.sin(Math.min(1, p.life / p.max) * Math.PI); const r = p.r * (0.6 + a * 0.6);
+          g.save(); g.translate(p.x, p.y); g.rotate(p.life * 0.8); g.fillStyle = hexA(col, a * 0.95);
+          g.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r * 2.2; const an = i * Math.PI / 4; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.closePath(); g.fill();
+          g.shadowColor = col; g.shadowBlur = 8 * dpr; g.beginPath(); g.arc(0, 0, r * 0.45, 0, 6.29); g.fill(); g.restore();
+        } else if (fx === 'petals') {
+          p.y += p.vy * dt; p.x += (p.vx + Math.sin(p.life * 1.6 + p.ph) * 0.05 * W) * dt; p.rot += p.vr * dt;
+          g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(p.life * 2 + p.ph)));
+          g.fillStyle = hexA(col, 0.85); g.beginPath(); g.ellipse(0, 0, p.r, p.r * 0.62, 0, 0, 6.29); g.fill(); g.restore();
+          if (p.y > H + 20 || p.x > W + 20) spawn(p);
+          continue;
+        } else if (fx === 'bokeh') {
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          const a = Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.32 * k;
+          const gr = g.createRadialGradient(p.x, p.y, p.r * 0.2, p.x, p.y, p.r);
+          gr.addColorStop(0, hexA(col, a)); gr.addColorStop(0.8, hexA(col, a * 0.7)); gr.addColorStop(1, hexA(col, 0));
+          g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill();
+        } else if (fx === 'snow') {
+          p.y += p.vy * dt; p.x += Math.sin(p.life + p.ph) * 0.01 * W * dt * 6;
+          g.fillStyle = hexA(col, 0.85); g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.29); g.fill();
+          if (p.y > H + 5) spawn(p);
+          continue;
+        }
+        if (p.life >= p.max) spawn(p);
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function hexA(h, a) {
+      h = String(h); let r = 255, gg = 255, b = 255;
+      const m = h.match(/^#([0-9a-f]{6})$/i); if (m) { r = parseInt(m[1].slice(0, 2), 16); gg = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4, 6), 16); }
+      return 'rgba(' + r + ',' + gg + ',' + b + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
+    }
+    const start = () => { if (on) return; on = true; size(); last = 0; if (!raf) raf = requestAnimationFrame(frame); };
+    const stop = () => { on = false; if (raf) cancelAnimationFrame(raf); raf = 0; };
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? start() : stop())), { rootMargin: '80px' });
+      requestAnimationFrame(() => io.observe(c));
+    } else start();
+    if ('ResizeObserver' in window) new ResizeObserver(() => { if (on) size(); }).observe(c);
+  };
+
+  WB.LIVE_CSS = `
+.wb-live{position:relative;overflow:hidden}
+.wb-live-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;mix-blend-mode:screen}
+.wb-live-petals .wb-live-cv,.wb-live-snow .wb-live-cv{mix-blend-mode:normal}
+.wb-live-drift>img,.wb-live-drift.wb-img>img{animation:wbLiveDrift 18s ease-in-out infinite alternate;transform-origin:50% 50%}
+@keyframes wbLiveDrift{0%{transform:scale(1.02) translate(0,0)}100%{transform:scale(1.1) translate(-1.5%,-1%)}}
+.wb-live-sweep{position:absolute;inset:-20%;z-index:2;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.28) 50%,transparent 60%);transform:translateX(-80%);animation:wbLiveSweep 5.5s cubic-bezier(.45,0,.2,1) infinite;mix-blend-mode:soft-light}
+@keyframes wbLiveSweep{0%,30%{transform:translateX(-80%)}75%,100%{transform:translateX(80%)}}
+@media (prefers-reduced-motion:reduce){.wb-live-drift>img,.wb-live-sweep{animation:none!important}.wb-live-cv{display:none}}
 `;
 })();
 
