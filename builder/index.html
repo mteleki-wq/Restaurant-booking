@@ -1345,6 +1345,7 @@ a{color:var(--ui-a2)}
       w.classList.add('wb-anim', 'wb-a-' + a.type);
       w.style.setProperty('--wb-delay', num(a.delay, 0, 6, 0) + 's');
       w.style.setProperty('--wb-dur', num(a.dur, 0.2, 4, 0.9) + 's');
+      if (a.ease && a.ease !== 'smooth') WB.setEase(w, a.ease);
     }
     if (ctx.editor && (el.t === 'video' || el.t === 'map' || el.t === 'form')) {
       const sh = document.createElement('div'); sh.className = 'wb-shield'; w.appendChild(sh);
@@ -1420,6 +1421,8 @@ a{color:var(--ui-a2)}
         if (!ctx.editor && a.type && a.type !== 'none' && ANIMS.indexOf(a.type) >= 0 && a.type !== 'letters') {
           g.classList.add('wb-anim', 'wb-a-' + a.type);
           g.style.setProperty('--wb-delay', num(a.delay, 0, 6, 0) + 's');
+          if (a.dur) g.style.setProperty('--wb-dur', num(a.dur, 0.2, 4, 0.9) + 's');
+          if (a.ease && a.ease !== 'smooth') WB.setEase(g, a.ease);
         }
         renderFlowItems(it.items, g, ctx);
         parent.appendChild(g);
@@ -1571,6 +1574,38 @@ a{color:var(--ui-a2)}
       else inn.parentNode.style.height = Math.ceil(inn.offsetHeight * k) + 'px';
     });
   };
+
+  /* ---------- motion feel (easing) for entrance animations ---------- */
+  function springCurve(stiff, damp) {
+    const pts = []; const N = 48; let last = 0;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N * 1.6, w = Math.sqrt(stiff), z = damp / (2 * w), wd = w * Math.sqrt(Math.max(0.0001, 1 - z * z));
+      const v = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+      last = v; pts.push(Math.round(v * 1000) / 1000);
+    }
+    pts[pts.length - 1] = 1; return 'linear(' + pts.join(',') + ')';
+  }
+  WB.EASES = {
+    smooth: ['cubic-bezier(.2,.7,.2,1)', 'ease-out'],
+    easeOut: ['cubic-bezier(0,0,.25,1)', 'ease-out'],
+    easeIn: ['cubic-bezier(.6,0,.9,.4)', 'ease-in'],
+    easeInOut: ['cubic-bezier(.65,0,.35,1)', 'ease-in-out'],
+    gentle: ['cubic-bezier(.33,.1,.25,1)', 'ease'],
+    snappy: ['cubic-bezier(.16,1,.3,1)', 'ease-out'],
+    bounce: ['cubic-bezier(.34,1.56,.64,1)', 'ease-out'],
+    spring: [null, 'ease-out'],
+    steady: ['linear', 'linear']
+  };
+  let springOk = null;
+  WB.easeCss = function (k) {
+    const e = WB.EASES[k] || WB.EASES.smooth;
+    if (k === 'spring') {
+      if (springOk == null) springOk = !!(window.CSS && CSS.supports && CSS.supports('transition-timing-function', 'linear(0, 1)'));
+      return [springOk ? springCurve(110, 11) : 'cubic-bezier(.3,1.75,.5,.85)', e[1]];
+    }
+    return e;
+  };
+  WB.setEase = function (node, k) { const e = WB.easeCss(k); node.style.setProperty('--wb-ease', e[0]); node.style.setProperty('--wb-ease-o', e[1]); };
 
   /* ---------- live runtime: entrance animations, slideshows, parallax ---------- */
   function splitLetters(node) {
@@ -2321,7 +2356,7 @@ a{color:var(--ui-a2)}
 .wb-seen .wb-curtain i:first-child{transform:translateX(-101%)}
 .wb-seen .wb-curtain i:last-child{transform:translateX(101%)}
 /* entrance animations */
-.wb-anim{opacity:0;transition:opacity var(--wb-dur,.9s) ease var(--wb-delay,0s),transform var(--wb-dur,.9s) cubic-bezier(.2,.7,.2,1) var(--wb-delay,0s),filter var(--wb-dur,.9s) ease var(--wb-delay,0s)}
+.wb-anim{opacity:0;transition:opacity var(--wb-dur,.9s) var(--wb-ease-o,ease) var(--wb-delay,0s),transform var(--wb-dur,.9s) var(--wb-ease,cubic-bezier(.2,.7,.2,1)) var(--wb-delay,0s),filter var(--wb-dur,.9s) var(--wb-ease-o,ease) var(--wb-delay,0s)}
 .wb-a-fadeUp{transform:translateY(44px)}
 .wb-a-fadeDown{transform:translateY(-44px)}
 .wb-a-slideLeft{transform:translateX(-70px)}
@@ -2388,7 +2423,7 @@ a{color:var(--ui-a2)}
 .wb-dev-mobile .wb-story{grid-template-columns:1fr;gap:22px}.wb-dev-mobile .wb-story-pics{order:-1}.wb-dev-mobile .wb-story-steps{gap:16px}.wb-dev-mobile .wb-story-step b{font-size:22px}.wb-dev-mobile .wb-story-step span{font-size:15px}
 .wb-fxbadge{position:absolute;right:14px;top:14px;z-index:40;background:rgba(20,18,36,.88);color:#fff;font:600 12px/1 Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .wb-w{display:inline-block;white-space:nowrap}
-.wb-ch{display:inline-block;opacity:0;transform:translateY(.55em) rotate(4deg);transition:opacity .6s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--wb-delay,0s) + var(--i) * 32ms)}
+.wb-ch{display:inline-block;opacity:0;transform:translateY(.55em) rotate(4deg);transition:opacity .6s var(--wb-ease-o,ease),transform .7s var(--wb-ease,cubic-bezier(.2,.7,.2,1));transition-delay:calc(var(--wb-delay,0s) + var(--i) * 32ms)}
 .wb-on .wb-ch{opacity:1;transform:none}
 
 /* thumbnails */
@@ -8183,7 +8218,9 @@ WB.AI_DEMO_PLAN = function (a) {
           '<div class="i-body" style="padding:12px 0 0"><label class="i-row"><span>Headings</span>' + fontSelect('theme', 'fonts.head', th.fonts.head, false) + '</label><label class="i-row"><span>Body text</span>' + fontSelect('theme', 'fonts.body', th.fonts.body, false) + '</label>' +
           '<label class="i-row"><span>Roundness</span>' + C.range('theme', 'radius', th.radius, 0, 40, 1, 'px') + '</label></div>' +
           '<h4>Entrance animations</h4><p class="i-note">Set how everything on this page appears as visitors scroll. You can still change single items in their own panel.</p><div class="i-acts" style="margin-top:8px">' +
-          [['fadeUp', 'Rise up'], ['fade', 'Fade'], ['zoomIn', 'Zoom'], ['blurIn', 'Blur in'], ['none', 'None']].map((a) => '<button class="btn sm" data-allanim="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>';
+          [['fadeUp', 'Rise up'], ['fade', 'Fade'], ['zoomIn', 'Zoom'], ['blurIn', 'Blur in'], ['none', 'None']].map((a) => '<button class="btn sm" data-allanim="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>' +
+          '<p class="i-note" style="margin-top:12px">Motion feel for everything animated on this page:</p><div class="i-acts" style="margin-top:6px">' +
+          [['smooth', 'Smooth'], ['easeInOut', 'Ease in & out'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['gentle', 'Gentle']].map((a) => '<button class="btn sm" data-allease="' + a[0] + '">' + a[1] + '</button>').join('') + '</div>';
       }
       if (S.tab === 'pages') {
         h = '<h4>Pages</h4><div class="slist">' + S.site.pages.map((p, i) => '<div class="sitem' + (p.id === S.pageId ? ' on' : '') + '" data-pid="' + p.id + '"><span>' + esc(p.name) + '</span><small>/' + esc(p.slug || '') + '</small>' + (i ? '<button class="ic" data-pa="ren" title="Rename">' + I('edit') + '</button><button class="ic" data-pa="del" title="Delete">' + I('trash') + '</button>' : '<button class="ic" data-pa="ren" title="Rename">' + I('edit') + '</button>') + '</div>').join('') + '</div>' +
@@ -8311,7 +8348,9 @@ WB.AI_DEMO_PLAN = function (a) {
       const fp = t.closest('[data-fp]');
       if (fp) return change(() => { const p = WB.FONT_PAIRS[fp.dataset.fp]; S.site.theme.fonts = { head: p.head, body: p.body }; }, { left: true });
       const aa = t.closest('[data-allanim]');
-      if (aa) return change(() => { const ty = aa.dataset.allanim; const secs = page().sections; secs.forEach((s) => s.els.forEach((el, i) => { el.a = { type: ty, delay: ty === 'none' ? 0 : Math.min(0.6, (el.y / Math.max(1, s.h)) * 0.6), dur: 0.9 }; })); toast(ty === 'none' ? 'Animations turned off for this page' : 'Animation applied to this page — press Preview to see it'); });
+      if (aa) return change(() => { const ty = aa.dataset.allanim; const secs = page().sections; secs.forEach((s) => s.els.forEach((el, i) => { const ez = el.a && el.a.ease; el.a = { type: ty, delay: ty === 'none' ? 0 : Math.min(0.6, (el.y / Math.max(1, s.h)) * 0.6), dur: 0.9 }; if (ez) el.a.ease = ez; })); toast(ty === 'none' ? 'Animations turned off for this page' : 'Animation applied to this page — press Preview to see it'); });
+      const ae = t.closest('[data-allease]');
+      if (ae) { let n = 0; change(() => { page().sections.forEach((s) => s.els.forEach((el) => { if (el.a && el.a.type && el.a.type !== 'none') { el.a.ease = ae.dataset.allease; n++; } })); }); return toast(n ? 'Motion feel set for ' + n + ' animated item' + (n === 1 ? '' : 's') + ' — press Preview to see it' : 'Nothing on this page is animated yet — choose an entrance animation above first'); }
       const pa = t.closest('[data-pa]');
       if (pa) {
         const pid = (t.closest('[data-pid]') || {}).dataset ? t.closest('[data-pid]') && t.closest('[data-pid]').dataset.pid : null;
@@ -8710,6 +8749,16 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'center' && f) { const g = geom(f.el, f.sec); if (!g) return; return change(() => setGeom(f.el, f.sec, { x: (W() - g.w) / 2 })); }
       if (a === 'fullw' && f) { return change(() => setGeom(f.el, f.sec, S.device === 'desktop' ? { x: 0, w: WB.DESK } : { x: 0, w: WB.MOB })); }
       if (a === 'secsel' && sec) return select({ sec: sec.id });
+      if (a === 'animtry' && f) {
+        const an = f.el.a || {}; const node = document.querySelector('#cv .wb-el[data-id="' + f.el.id + '"]');
+        if (!node || !an.type || an.type === 'none') return;
+        const ty = an.type === 'letters' || an.type === 'countUp' ? 'fadeUp' : an.type;
+        node.style.setProperty('--wb-delay', '0s'); node.style.setProperty('--wb-dur', (an.dur || 0.9) + 's'); WB.setEase(node, an.ease || 'smooth');
+        node.classList.remove('wb-on'); node.style.transition = 'none'; node.classList.add('wb-anim', 'wb-a-' + ty); void node.offsetWidth; node.style.transition = '';
+        requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('wb-on')));
+        clearTimeout(node._try); node._try = setTimeout(() => { node.classList.remove('wb-anim', 'wb-a-' + ty, 'wb-on'); ['--wb-delay', '--wb-dur', '--wb-ease', '--wb-ease-o'].forEach((v) => node.style.removeProperty(v)); }, (an.dur || 0.9) * 1000 + 600);
+        return;
+      }
       if (a === 'secdel' && sec) return sectionAction('del', sec);
       if (a === 'secdup' && sec) return sectionAction('dup', sec);
       if (a === 'anchor' && sec) return change(() => { sec.anchor = slugify(sec.name) || 'section'; });
@@ -8723,6 +8772,8 @@ WB.AI_DEMO_PLAN = function (a) {
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
     const TYPE_NAME = { heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
+    const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)']];
     function elementPanel(el, sec) {
       const s = el.s || {}, t = el.t, mob = S.device === 'mobile';
@@ -8968,7 +9019,7 @@ WB.AI_DEMO_PLAN = function (a) {
         (t !== 'button' && t !== 'shape' && t !== 'heading' && t !== 'text' && t !== 'nav' ? row('Shadow', C.sel('el', 's.shadow', s.shadow || 'none', [['none', 'None'], ['soft', 'Soft'], ['strong', 'Strong'], ['glow', 'Glow']])) : '') +
         (t === 'image' || t === 'video' || t === 'map' ? row('Corners', C.range('el', 's.radius', s.radius == null || s.radius === 'theme' ? S.site.theme.radius : s.radius, 0, 300, 1, pxF)) : ''), true);
       const a = el.a || {};
-      h += grp('anim', 'Entrance animation', row('Effect', C.sel('el', 'a.type', a.type || 'none', ANIM_OPTS)) + (a.type && a.type !== 'none' ? row('Delay', C.range('el', 'a.delay', a.delay || 0, 0, 2.5, 0.1, secF)) + row('Duration', C.range('el', 'a.dur', a.dur || 0.9, 0.3, 2.5, 0.1, secF)) : '') + '<div class="i-note">Animations play when visitors scroll to this item. Press <b>Preview</b> to watch them.</div>');
+      h += grp('anim', 'Entrance animation', row('Effect', C.sel('el', 'a.type', a.type || 'none', ANIM_OPTS)) + (a.type && a.type !== 'none' ? row('Delay', C.range('el', 'a.delay', a.delay || 0, 0, 2.5, 0.1, secF)) + row('Duration', C.range('el', 'a.dur', a.dur || 0.9, 0.3, 2.5, 0.1, secF)) + row('Motion feel', C.sel('el', 'a.ease', a.ease || 'smooth', EASE_OPTS)) + '<div class="i-note" style="margin-top:0">' + (EASE_DESC[a.ease || 'smooth'] || '') + '</div><div class="pane" style="padding-top:2px"><button class="btn sm" data-ia="animtry">▶ Try it</button></div>' : '') + '<div class="i-note">Animations play when visitors scroll to this item. Press <b>Preview</b> to watch them.</div>');
       h += '<div class="pane"><button class="btn sm ghost" data-ia="secsel">Select the whole section</button></div>';
       return h;
     }
