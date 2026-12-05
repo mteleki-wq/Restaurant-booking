@@ -756,7 +756,7 @@ a{color:var(--ui-a2)}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -1298,6 +1298,47 @@ a{color:var(--ui-a2)}
         c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
+        break;
+      }
+      case 'look': {
+        // Shop the look: a photo with glowing dots; tap a dot to see the item and add it to the cart
+        const cs = el.c && typeof el.c === 'object' ? el.c : {};
+        const shop = ctx.shop || { products: [] };
+        const src = safeImg(cs.src);
+        c = document.createElement('div');
+        c.className = 'wb-c wb-look' + (cs.pulse !== false ? ' wb-look-pulse' : '');
+        c.style.cssText = '--lk-dot:' + color(s.accent, '#ffffff') + ';--lk-card:' + color(s.bg, 'var(--c-surface)') + ';--lk-fg:' + color(s.color, 'var(--c-text)') + ';--lk-r:' + num(s.radius, 0, 60, 24) + 'px;--b-bg:' + color(s.btn, 'var(--c-accent)') + ';--b-fg:' + color(s.btnText, 'var(--c-onaccent)');
+        c.innerHTML = src ? '<img class="wb-look-img" alt="' + esc(cs.alt || '') + '" src="' + esc(src) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph">' + IMG_ICON + (ctx.editor ? '<span>Add your photo in the panel on the right</span>' : '') + '</div>';
+        const spots = (Array.isArray(cs.spots) ? cs.spots : []).slice(0, 8);
+        const openCard = (i, btn) => {
+          c.querySelectorAll('.wb-look-pop').forEach((n) => n.remove());
+          c.querySelectorAll('.wb-look-dot').forEach((n) => n.classList.toggle('on', n === btn && !btn.classList.contains('on')));
+          if (!btn.classList.contains('on')) return;
+          const sp = spots[i] || {}; const p = sp.pid ? shop.products.find((x) => x.id === sp.pid) : null;
+          const pop = document.createElement('div');
+          pop.className = 'wb-look-pop' + (num(sp.x, 0, 100, 50) > 58 ? ' left' : '') + (num(sp.y, 0, 100, 50) > 60 ? ' up' : '');
+          pop.style.left = num(sp.x, 0, 100, 50) + '%'; pop.style.top = num(sp.y, 0, 100, 50) + '%';
+          if (p) {
+            const pimg = safeImg(p.image); const soldOut = p.in_stock === false; const openShop = shop.enabled !== false;
+            pop.innerHTML = '<div class="wb-prod wb-look-card" data-pid="' + esc(p.id) + '">' + (pimg ? '<img alt="" src="' + esc(pimg) + '">' : '') + '<div><b>' + esc(p.name) + '</b><span>' + WB.money(p.price_cents) + '</span>' +
+              (p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') +
+              '<button type="button" class="wb-btn wb-bs-solid wb-prod-add" data-wb-add="' + esc(p.id) + '"' + (soldOut || !openShop || ctx.editor ? ' disabled' : '') + '>' + esc(soldOut ? 'Sold out' : !openShop ? 'Coming soon' : (cs.label || 'Add to cart')) + '</button></div></div>';
+          } else {
+            const href = sp.href || '';
+            pop.innerHTML = '<div class="wb-look-card"><div><b>' + esc(sp.title || 'Item') + '</b>' + (sp.price ? '<span>' + esc(sp.price) + '</span>' : '') + (sp.text ? '<p>' + esc(sp.text) + '</p>' : '') +
+              (href ? '<a class="wb-btn wb-bs-solid" href="' + esc(ctx.editor ? '#' : (WB.resolveHref ? WB.resolveHref(href, ctx) : href)) + '">' + esc(sp.label || 'Have a look') + '</a>' : '') + '</div></div>';
+          }
+          c.appendChild(pop);
+        };
+        spots.forEach((sp, i) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'wb-look-dot'; b.style.left = num(sp.x, 0, 100, 50) + '%'; b.style.top = num(sp.y, 0, 100, 50) + '%';
+          b.setAttribute('aria-label', 'See ' + (sp.title || (sp.pid && (shop.products.find((x) => x.id === sp.pid) || {}).name) || 'this item'));
+          b.innerHTML = cs.numbered ? '<span>' + (i + 1) + '</span>' : '<span>+</span>';
+          b.addEventListener('click', (e) => { e.stopPropagation(); if (ctx.editor) return; openCard(i, b); });
+          c.appendChild(b);
+        });
+        if (!ctx.editor) document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.wb-look-pop')) return; c.querySelectorAll('.wb-look-pop').forEach((n) => n.remove()); c.querySelectorAll('.wb-look-dot.on').forEach((n) => n.classList.remove('on')); });
         break;
       }
       case 'open': {
@@ -2396,6 +2437,29 @@ a{color:var(--ui-a2)}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
+.wb-look{position:relative;width:100%;height:100%;border-radius:var(--lk-r);overflow:visible}
+.wb-look-img{width:100%;height:100%;object-fit:cover;border-radius:var(--lk-r);display:block}
+.wb-look>.wb-ph{width:100%;height:100%;border-radius:var(--lk-r);flex-direction:column;gap:8px}
+.wb-look-dot{position:absolute;z-index:3;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:0;padding:0;cursor:pointer;background:color-mix(in srgb,var(--lk-dot) 92%,transparent);color:#111;font:700 15px/34px var(--f-body);box-shadow:0 4px 14px rgba(0,0,0,.3),0 0 0 6px color-mix(in srgb,var(--lk-dot) 35%,transparent);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.wb-look-dot span{display:block;transition:transform .25s}
+.wb-look-dot:hover{transform:scale(1.12)}
+.wb-look-dot.on span{transform:rotate(45deg)}
+.wb-look-pulse .wb-look-dot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--lk-dot);opacity:0;animation:wbLkPulse 2.4s infinite}
+@keyframes wbLkPulse{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+.wb-look-pop{position:absolute;z-index:4;width:250px;transform:translate(26px,-30%);animation:wbLkIn .28s cubic-bezier(.2,.7,.2,1)}
+.wb-look-pop.left{transform:translate(calc(-100% - 26px),-30%)}
+.wb-look-pop.up{margin-top:-60px}
+@keyframes wbLkIn{from{opacity:0;margin-left:-8px}}
+.wb-look .wb-look-card{display:flex;gap:12px;padding:12px;border-radius:18px;background:var(--lk-card);border:0;color:var(--lk-fg);box-shadow:0 18px 50px rgba(0,0,0,.28);font-family:var(--f-body);text-align:left}
+.wb-look-card img{width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none}
+.wb-look-card>div{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.wb-look-card b{font-size:15px;line-height:1.25}
+.wb-look-card span{font-size:14px;opacity:.75}
+.wb-look-card p{margin:0;font-size:13px;opacity:.75;line-height:1.45}
+.wb-look-card .wb-btn{padding:9px 12px;font-size:13px;border-radius:10px;text-align:center;justify-content:center;background:var(--b-bg);color:var(--b-fg);border:0;cursor:pointer;font-weight:600;text-decoration:none;display:flex}
+.wb-look-card select{font-size:13px;padding:6px 8px;border-radius:8px}
+@media (max-width:760px){.wb-look-pop,.wb-look-pop.left{position:absolute;left:8px!important;right:8px;width:auto;top:auto!important;bottom:8px;transform:none;margin:0}}
+@media (prefers-reduced-motion:reduce){.wb-look-pulse .wb-look-dot::after{animation:none}}
 .wb-tk{display:flex;align-items:center;overflow:hidden;white-space:nowrap;color:var(--tk-col)}
 .wb-tk-soft{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 .wb-tk-tr{display:flex;width:max-content;animation:wbTk var(--tk-d,30s) linear infinite}
@@ -4071,6 +4135,15 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       para(o.text || 'Drop in any time during our opening hours. The badge shows whether we’re open right now.', 80, 240, 440, 90),
       E('open', 640, 90, 440, 380, { bg: '@bg' }, Object.assign(JSON.parse(JSON.stringify(WB.OH_DEFAULTS || {})), { style: 'card' }, o.c || {}), A('fadeUp', 0.15))
     ], { anchor: 'hours' });
+  } };
+  L.shop_look = { label: 'Shop the look', group: 'Modern ✦', make: (o) => {
+    o = o || {};
+    return mob(sec('Shop the look', 860, { type: 'color', color: o.bg || '@bg' }, [
+      eyebrow(o.eyebrow || 'Shop the look', 80, 250, 440, 'left'),
+      title(o.title || 'Tap the dots to shop this photo', 80, 284, 440, 130, 46, 'left'),
+      para(o.text || 'Everything you see here is in our shop. Tap a dot to see the price and add it to your cart.', 80, 430, 420, 90),
+      E('look', 580, 70, 560, 720, { radius: 28, accent: '#ffffff' }, { src: '', alt: '', spots: [{ x: 38, y: 34, pid: '', title: 'Your first item', price: '$49', href: '#shop' }, { x: 62, y: 58, pid: '', title: 'Your second item', price: '$89', href: '#shop' }, { x: 30, y: 78, pid: '', title: 'Your third item', price: '$29', href: '#shop' }], pulse: true, numbered: false, label: 'Add to cart' }, A('zoomIn', 0.1))
+    ]), 860, [[20, 40, 350, 26], [20, 72, 350, 100, 34], [20, 178, 350, 80], [20, 280, 350, 540]]);
   } };
   L.ticker_band = { label: 'Moving ticker band', group: 'Modern ✦', make: (o) => {
     o = o || {};
@@ -7104,7 +7177,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'],
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['queue', 'Scan & Queue', 'users'],
-    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal']
+    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['look', 'Shop the look', 'tag']
   ];
   function newElement(kind, site) {
     const E = (t, w, h, s, c) => ({ id: WB.uid('e'), t, x: 0, y: 0, w, h, z: 5, s: s || {}, c: c == null ? '' : c, m: null, a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
@@ -7134,6 +7207,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'slides': return E('slides', 1200, 640, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.slides)));
       case 'compare': return E('compare', 900, 560, { radius: 24 }, { before: '', after: '', bl: 'Before', al: 'After', pos: 50 });
       case 'story': return E('story', 1080, 560, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.story)));
+      case 'look': return E('look', 560, 640, { radius: 24, accent: '#ffffff' }, { src: '', alt: '', spots: [{ x: 36, y: 38, pid: '', title: 'Your first item', price: '$49', href: '' }, { x: 64, y: 66, pid: '', title: 'Your second item', price: '$89', href: '' }], pulse: true, numbered: false, label: 'Add to cart' });
       case 'open': return Object.assign(E('open', 340, 48, {}, JSON.parse(JSON.stringify(WB.OH_DEFAULTS))), { a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
       case 'ticker': return Object.assign(E('ticker', 1200, 70, { font: 'head', size: 30, weight: 600, color: '@onaccent', bg: '@accent', upper: true, ls: 1 }, { text: 'Fresh every day\nMade with care\nOrder ahead\nSee you soon', sep: '✦', speed: 'normal', dir: 'left', pause: true, soft: true, style: 'solid', tilt: 0 }), { a: { type: 'none' } });
     }
@@ -8965,6 +9039,9 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'itimg' && f) { const i = +b.dataset.i; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c.items[i].img = u[0]; }); return; }
       if (a === 'itcut' && f) return cutBackground(f.el.id, { item: +b.dataset.i });
       if (a === 'itenh' && f) return enhancePhoto(f.el.id, { item: +b.dataset.i });
+      if (a === 'lookimg' && f) { const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c.src = u[0]; }); return; }
+      if (a === 'lookadd' && f) return change(() => { const sp = f.el.c.spots = Array.isArray(f.el.c.spots) ? f.el.c.spots : []; sp.push({ x: 50, y: 50, pid: '', title: 'New item', price: '', href: '' }); });
+      if (a === 'lookdel' && f) return change(() => { f.el.c.spots.splice(+b.dataset.i, 1); });
       if (a === 'cmpimg' && f) { const k = b.dataset.k; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c[k] = u[0]; }); return; }
       if (a === 'navlogo' && f) { const u = await chooseImages(false, 700); if (u[0]) change(() => { f.el.c.logoImg = u[0]; }); return; }
       if (a === 'navlogoclear' && f) return change(() => { f.el.c.logoImg = ''; });
@@ -9008,7 +9085,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (sec) { insp.innerHTML = sectionPanel(sec); return; }
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
-    const TYPE_NAME = { open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const TYPE_NAME = { look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)']];
@@ -9101,6 +9178,26 @@ WB.AI_DEMO_PLAN = function (a) {
             '<div class="i-note">Like Apple’s highlights: big photo cards glide across, and visitors can swipe or tap the dots. Use photos in the same shape for the best look.</div>'
             : row('Photo side', C.seg('el', 'c.side', cs.side || 'right', [['left', 'Left'], ['right', 'Right']])) + row('Text colour', C.color('el', 's.color', s.color || '@text')) + row('Highlight', C.color('el', 's.accent', s.accent || '@accent')) +
             '<div class="i-note">The section holds still while visitors scroll, and each feature lights up in turn with its own photo. Press <b>Preview</b> to try it.</div>'));
+      }
+      if (t === 'look') {
+        const lc = el.c || {}; const sp = Array.isArray(lc.spots) ? lc.spots : []; const prods = S.products || [];
+        const popts = [['', prods.length ? 'Not a shop product (type it below)' : 'Type the item below']].concat(prods.map((p) => [p.id, p.name + ' · ' + WB.money(p.price_cents)]));
+        let g = '<div class="i-item"><div class="i-item-h"><i style="' + (lc.src ? 'background-image:url(&quot;' + esc(lc.src) + '&quot;)' : '') + '"></i><b>Photo</b></div><button class="btn sm' + (lc.src ? '' : ' pri') + '" data-ia="lookimg">' + I('image') + (lc.src ? 'Change photo' : 'Add photo') + '</button></div>' +
+          row('Describe the photo', C.text('el', 'c.alt', lc.alt || '', 'For Google and screen readers')) +
+          '<div class="i-note">Put a dot on each item in the photo. Visitors tap a dot to see the item' + (prods.length ? ' and add it to the cart.' : '. Add products in the <b>Shop</b> tab to let them buy straight away.') + '</div>';
+        sp.forEach((d, i) => {
+          g += '<div class="i-item" style="display:block;padding:10px 12px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b>Dot ' + (i + 1) + '</b><button class="btn sm ghost" data-ia="lookdel" data-i="' + i + '">Remove</button></div>' +
+            row('Item', C.sel('el', 'c.spots.' + i + '.pid', d.pid || '', popts)) +
+            (d.pid ? '' : row('Name', C.text('el', 'c.spots.' + i + '.title', d.title || '', 'e.g. Linen shirt')) + row('Price', C.text('el', 'c.spots.' + i + '.price', d.price || '', 'e.g. $89')) +
+              row('Link', C.text('el', 'c.spots.' + i + '.href', d.href || '', '#contact or https://…')) + row('Button text', C.text('el', 'c.spots.' + i + '.label', d.label || '', 'Have a look'))) +
+            row('Across', C.range('el', 'c.spots.' + i + '.x', d.x == null ? 50 : d.x, 2, 98, 1, '%')) + row('Down', C.range('el', 'c.spots.' + i + '.y', d.y == null ? 50 : d.y, 2, 98, 1, '%')) + '</div>';
+        });
+        g += sp.length < 8 ? '<div class="pane" style="padding-top:4px"><button class="btn sm" data-ia="lookadd">+ Add a dot</button></div>' : '';
+        h += grp('look', 'Shop the look', g);
+        h += grp('lookl', 'Look', '<div class="i-2">' + C.chk('el', 'c.pulse', lc.pulse !== false, 'Pulsing dots') + C.chk('el', 'c.numbered', !!lc.numbered, 'Numbers') + '</div>' +
+          row('Dots', C.color('el', 's.accent', s.accent || '#ffffff')) + row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Card text', C.color('el', 's.color', s.color || '@text')) +
+          row('Corners', C.range('el', 's.radius', s.radius == null ? 24 : s.radius, 0, 60, 1, pxF)) + row('Shop button text', C.text('el', 'c.label', lc.label || '', 'Add to cart')) +
+          '<div class="i-note">Press <b>Preview</b> and tap a dot to try it.</div>');
       }
       if (t === 'open') {
         const oc = WB.ohCfg(el.c); const st = WB.ohStatus(oc);

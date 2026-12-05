@@ -216,7 +216,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -758,6 +758,47 @@ body{min-height:100vh}
         c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
+        break;
+      }
+      case 'look': {
+        // Shop the look: a photo with glowing dots; tap a dot to see the item and add it to the cart
+        const cs = el.c && typeof el.c === 'object' ? el.c : {};
+        const shop = ctx.shop || { products: [] };
+        const src = safeImg(cs.src);
+        c = document.createElement('div');
+        c.className = 'wb-c wb-look' + (cs.pulse !== false ? ' wb-look-pulse' : '');
+        c.style.cssText = '--lk-dot:' + color(s.accent, '#ffffff') + ';--lk-card:' + color(s.bg, 'var(--c-surface)') + ';--lk-fg:' + color(s.color, 'var(--c-text)') + ';--lk-r:' + num(s.radius, 0, 60, 24) + 'px;--b-bg:' + color(s.btn, 'var(--c-accent)') + ';--b-fg:' + color(s.btnText, 'var(--c-onaccent)');
+        c.innerHTML = src ? '<img class="wb-look-img" alt="' + esc(cs.alt || '') + '" src="' + esc(src) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph">' + IMG_ICON + (ctx.editor ? '<span>Add your photo in the panel on the right</span>' : '') + '</div>';
+        const spots = (Array.isArray(cs.spots) ? cs.spots : []).slice(0, 8);
+        const openCard = (i, btn) => {
+          c.querySelectorAll('.wb-look-pop').forEach((n) => n.remove());
+          c.querySelectorAll('.wb-look-dot').forEach((n) => n.classList.toggle('on', n === btn && !btn.classList.contains('on')));
+          if (!btn.classList.contains('on')) return;
+          const sp = spots[i] || {}; const p = sp.pid ? shop.products.find((x) => x.id === sp.pid) : null;
+          const pop = document.createElement('div');
+          pop.className = 'wb-look-pop' + (num(sp.x, 0, 100, 50) > 58 ? ' left' : '') + (num(sp.y, 0, 100, 50) > 60 ? ' up' : '');
+          pop.style.left = num(sp.x, 0, 100, 50) + '%'; pop.style.top = num(sp.y, 0, 100, 50) + '%';
+          if (p) {
+            const pimg = safeImg(p.image); const soldOut = p.in_stock === false; const openShop = shop.enabled !== false;
+            pop.innerHTML = '<div class="wb-prod wb-look-card" data-pid="' + esc(p.id) + '">' + (pimg ? '<img alt="" src="' + esc(pimg) + '">' : '') + '<div><b>' + esc(p.name) + '</b><span>' + WB.money(p.price_cents) + '</span>' +
+              (p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') +
+              '<button type="button" class="wb-btn wb-bs-solid wb-prod-add" data-wb-add="' + esc(p.id) + '"' + (soldOut || !openShop || ctx.editor ? ' disabled' : '') + '>' + esc(soldOut ? 'Sold out' : !openShop ? 'Coming soon' : (cs.label || 'Add to cart')) + '</button></div></div>';
+          } else {
+            const href = sp.href || '';
+            pop.innerHTML = '<div class="wb-look-card"><div><b>' + esc(sp.title || 'Item') + '</b>' + (sp.price ? '<span>' + esc(sp.price) + '</span>' : '') + (sp.text ? '<p>' + esc(sp.text) + '</p>' : '') +
+              (href ? '<a class="wb-btn wb-bs-solid" href="' + esc(ctx.editor ? '#' : (WB.resolveHref ? WB.resolveHref(href, ctx) : href)) + '">' + esc(sp.label || 'Have a look') + '</a>' : '') + '</div></div>';
+          }
+          c.appendChild(pop);
+        };
+        spots.forEach((sp, i) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'wb-look-dot'; b.style.left = num(sp.x, 0, 100, 50) + '%'; b.style.top = num(sp.y, 0, 100, 50) + '%';
+          b.setAttribute('aria-label', 'See ' + (sp.title || (sp.pid && (shop.products.find((x) => x.id === sp.pid) || {}).name) || 'this item'));
+          b.innerHTML = cs.numbered ? '<span>' + (i + 1) + '</span>' : '<span>+</span>';
+          b.addEventListener('click', (e) => { e.stopPropagation(); if (ctx.editor) return; openCard(i, b); });
+          c.appendChild(b);
+        });
+        if (!ctx.editor) document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.wb-look-pop')) return; c.querySelectorAll('.wb-look-pop').forEach((n) => n.remove()); c.querySelectorAll('.wb-look-dot.on').forEach((n) => n.classList.remove('on')); });
         break;
       }
       case 'open': {
@@ -1856,6 +1897,29 @@ body{min-height:100vh}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
+.wb-look{position:relative;width:100%;height:100%;border-radius:var(--lk-r);overflow:visible}
+.wb-look-img{width:100%;height:100%;object-fit:cover;border-radius:var(--lk-r);display:block}
+.wb-look>.wb-ph{width:100%;height:100%;border-radius:var(--lk-r);flex-direction:column;gap:8px}
+.wb-look-dot{position:absolute;z-index:3;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:0;padding:0;cursor:pointer;background:color-mix(in srgb,var(--lk-dot) 92%,transparent);color:#111;font:700 15px/34px var(--f-body);box-shadow:0 4px 14px rgba(0,0,0,.3),0 0 0 6px color-mix(in srgb,var(--lk-dot) 35%,transparent);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.wb-look-dot span{display:block;transition:transform .25s}
+.wb-look-dot:hover{transform:scale(1.12)}
+.wb-look-dot.on span{transform:rotate(45deg)}
+.wb-look-pulse .wb-look-dot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--lk-dot);opacity:0;animation:wbLkPulse 2.4s infinite}
+@keyframes wbLkPulse{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+.wb-look-pop{position:absolute;z-index:4;width:250px;transform:translate(26px,-30%);animation:wbLkIn .28s cubic-bezier(.2,.7,.2,1)}
+.wb-look-pop.left{transform:translate(calc(-100% - 26px),-30%)}
+.wb-look-pop.up{margin-top:-60px}
+@keyframes wbLkIn{from{opacity:0;margin-left:-8px}}
+.wb-look .wb-look-card{display:flex;gap:12px;padding:12px;border-radius:18px;background:var(--lk-card);border:0;color:var(--lk-fg);box-shadow:0 18px 50px rgba(0,0,0,.28);font-family:var(--f-body);text-align:left}
+.wb-look-card img{width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none}
+.wb-look-card>div{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.wb-look-card b{font-size:15px;line-height:1.25}
+.wb-look-card span{font-size:14px;opacity:.75}
+.wb-look-card p{margin:0;font-size:13px;opacity:.75;line-height:1.45}
+.wb-look-card .wb-btn{padding:9px 12px;font-size:13px;border-radius:10px;text-align:center;justify-content:center;background:var(--b-bg);color:var(--b-fg);border:0;cursor:pointer;font-weight:600;text-decoration:none;display:flex}
+.wb-look-card select{font-size:13px;padding:6px 8px;border-radius:8px}
+@media (max-width:760px){.wb-look-pop,.wb-look-pop.left{position:absolute;left:8px!important;right:8px;width:auto;top:auto!important;bottom:8px;transform:none;margin:0}}
+@media (prefers-reduced-motion:reduce){.wb-look-pulse .wb-look-dot::after{animation:none}}
 .wb-tk{display:flex;align-items:center;overflow:hidden;white-space:nowrap;color:var(--tk-col)}
 .wb-tk-soft{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 .wb-tk-tr{display:flex;width:max-content;animation:wbTk var(--tk-d,30s) linear infinite}
