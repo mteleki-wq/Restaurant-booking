@@ -6615,6 +6615,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async bookings(row) { const k = 'wb.bk.' + row.id; let a = null; try { a = JSON.parse(localStorage.getItem(k)); } catch (e) { /* none */ } if (!a) { a = WB.BK_DEMO ? WB.BK_DEMO() : []; localStorage.setItem(k, JSON.stringify(a)); } return a; },
       async bookDecide(row, id, decision) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[decision]; b.decided_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, emailed: true }; },
       tables(row) { return WB.tablesLocal(row); },
+      domain(row) { return WB.domainLocal(row); },
       async help(p) { return WB.helpLocal(p); },
       queue(row) { return WB.qqLocal(row.id, () => { let d = null; try { d = (JSON.parse(localStorage.getItem('wb.site.' + row.id)) || {}).draft; } catch (e) { /* none */ } return (WB.qqFind(d || row.draft) || {}).c; }); },
       async deleteMessage(row, m) { const a = (await this.messages(row)).filter((x) => x.id !== m.id); localStorage.setItem('wb.msg.' + row.slug, JSON.stringify(a)); },
@@ -6686,6 +6687,15 @@ WB.AI_DEMO_PLAN = function (a) {
     async help(p) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-help', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(p) });
       const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'The Help assistant is busy. Please try again.'); return j;
+    },
+    domain(row) {
+      const call = async (action, extra) => {
+        const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-domain', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(Object.assign({ action, site: row.id }, extra || {})) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401 || r.status >= 500 && !('platinum' in j)) throw new Error(j.error || 'Something went wrong. Please try again.');
+        return j;
+      };
+      return { status: () => call('status'), connect: (d) => call('connect', { domain: d }), check: () => call('check'), remove: () => call('remove') };
     },
     tables(row) {
       const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw friendly(error); return data; };
@@ -6896,7 +6906,7 @@ WB.AI_DEMO_PLAN = function (a) {
       const c = frag('<div class="scard"><div class="thumb"><div class="tpv"></div><span class="tletter">' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</span><small class="' + (r.published_at ? 'live' : '') + '">' + (r.published_at ? '● LIVE' : 'DRAFT') + '</small></div>' +
         '<div class="meta"><b>' + esc(r.name) + '</b><span>/' + esc(r.slug) + ' · edited ' + new Date(r.updated_at).toLocaleDateString() + '</span></div>' +
         '<div class="acts"><button class="btn sm pri" data-a="edit">' + I('edit') + 'Edit</button>' + (r.published_at ? '<button class="btn sm" data-a="view">' + I('ext') + 'View</button>' : '') +
-        '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
+        '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
       c.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-a]'); const a = b ? b.dataset.a : (ev.target.closest('.thumb') ? 'edit' : null);
         if (a === 'edit') openEditor(r.id);
@@ -6905,6 +6915,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (a === 'bk') WB.openBookings(r);
         if (a === 'queue') WB.openQueue(r);
         if (a === 'tables') WB.openTables(r);
+        if (a === 'domain') WB.openDomain(r);
         if (a === 'hub') WB.openHub(r);
         if (a === 'dup') {
           try {
@@ -8654,6 +8665,7 @@ WB.AI_DEMO_PLAN = function (a) {
         const bUrl = WB.bookingUrl(bk);
         h = (plat ? '<div class="plat-on">' + I('star') + '<div><b>Platinum is active</b><span>Booking connection and AI assistant are switched on for your websites.</span></div></div>'
           : '<div class="plat-off">' + I('star') + '<div><b>Platinum features</b><span>Connect your Restaurant Deluxe, Service Deluxe or Trades bookings and add an AI assistant that knows your whole website. You can set everything up now — it goes live when Platinum is switched on for your account.</span><a class="btn sm pri" href="mailto:marc@webescapade.com?subject=Platinum%20upgrade%20for%20' + encodeURIComponent(S.row.slug) + '">Ask about Platinum</a></div></div>') +
+          '<h4>🌐 Your own web address</h4><p class="i-note" style="margin:0 0 10px">Show this website at your own address, like <b>yourbusiness.com.au</b>, with the padlock set up for you.</p><button class="btn sm pri" data-open-domain style="width:100%;justify-content:center;margin-bottom:14px">Connect my web address</button>' +
           '<h4>🍽 Order &amp; pay at the table</h4><p class="i-note" style="margin:0 0 10px">Guests scan the QR code on their table, order and pay from their phone, straight to your kitchen. Set up your venue, open the <b>Menu Manager</b>, print table QR codes and open the kitchen screen from here.</p><button class="btn sm pri" data-open-tables style="width:100%;justify-content:center;margin-bottom:6px">Set up table ordering</button><p class="i-note" style="margin:0 0 4px">$69 / month + GST on top of Platinum · 14-day free trial</p>' +
           '<h4>' + I('pages') + ' Online bookings</h4>' +
           '<label class="field"><span>Booking system</span><select class="inp" data-site="booking.system">' + sys + '</select></label>' +
@@ -9571,7 +9583,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'toggleLeft') root.classList.toggle('show-left');
       if (a === 'toggleRight') root.classList.toggle('show-right');
     });
-    root.addEventListener('click', (e) => { if (e.target.closest('[data-open-tables]')) WB.openTables(Object.assign({}, S.row, { draft: S.site })); });
+    root.addEventListener('click', (e) => { if (e.target.closest('[data-open-tables]')) WB.openTables(Object.assign({}, S.row, { draft: S.site })); if (e.target.closest('[data-open-domain]')) WB.openDomain(Object.assign({}, S.row, { draft: S.site })); });
     $('#t-page', root).addEventListener('change', (e) => { exitEdit(true); saveNow(); S.pageId = e.target.value; S.sel = null; cv.scrollTop = 0; render({ left: true }); });
     $('#t-zoom', root).addEventListener('change', (e) => { S.zoom = e.target.value; renderCanvas(); });
     function hint(t) { const n = frag('<div class="ed-hint">' + esc(t) + '</div>'); root.appendChild(n); n.style.position = 'fixed'; setTimeout(() => n.remove(), 5000); }
@@ -10847,6 +10859,134 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       async link() { throw new Error('Demo mode: connecting a venue needs online saving.'); },
       async unlink() { localStorage.removeItem(K); return status(); },
       async setPassword() { throw new Error('Demo mode: passwords are set once online saving is set up.'); }
+    };
+  };
+})();
+
+/* =====================================================================
+   Webescapade Site Builder — "Your own web address" (Platinum).
+   The business buys its address (VentraIP, Crazy Domains, GoDaddy…),
+   adds one CNAME record for www, and we do the rest: Cloudflare issues
+   the padlock and serves the published website at that address.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const D = () => WB.__hub;
+  const CSS = '.dm h3{margin:0 0 6px;font-size:16px}.dm p{line-height:1.55}.dm-in{display:flex;gap:10px;margin:6px 0 4px}.dm-in .inp{flex:1;font-size:16px}' +
+    '.dm-st{display:flex;align-items:center;gap:10px;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px}.dm-st b{color:#fff}.dm-st.wait{background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.35)}.dm-st.ok{background:rgba(34,160,107,.14);border:1px solid rgba(34,160,107,.4)}' +
+    '.dm-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#eab308;box-shadow:0 0 0 4px rgba(234,179,8,.2)}.dm-st.ok .dm-dot{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.2)}' +
+    '.dm-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}.dm-steps li{display:grid;grid-template-columns:30px 1fr;gap:12px;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.5}' +
+    '.dm-steps .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(124,108,240,.22);color:#c9c2ff;font-weight:800}' +
+    '.dm-rec{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;margin:8px 0 2px;background:rgba(0,0,0,.25);border-radius:10px;padding:10px 12px}.dm-rec span{font-size:12px;color:#9a9ab0;font-weight:700;letter-spacing:.04em}' +
+    '.dm-rec code{font-family:ui-monospace,Menlo,monospace;color:#fff;font-size:14px;word-break:break-all}.dm-rec .btn{padding:3px 9px}' +
+    '.dm-feat{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:8px}.dm-feat li{display:flex;gap:10px;font-size:14px;line-height:1.45}.dm-feat i{font-style:normal}.dm-err{color:#ff9b9b;font-size:13px;margin:6px 0 0}' +
+    '.dm details{margin-top:14px;font-size:13px}.dm summary{cursor:pointer;color:#b9b0ff}';
+
+  WB.openDomain = function (row) {
+    const { modal, Store, esc, toast, confirmBox, $, upgradeModal } = D();
+    const api = Store.domain(row);
+    const m = modal('<style>' + CSS + '</style><div class="dm"><div class="bkm-h"><div><small>YOUR OWN WEB ADDRESS</small><h2>' + esc(row.name || 'Website') + '</h2></div><button class="btn sm ghost" data-x>Close</button></div><div class="dm-b"></div></div>', 'wide');
+    $('[data-x]', m).onclick = () => m.close();
+    const body = $('.dm-b', m);
+    let st = null;
+
+    async function run(fn) {
+      body.innerHTML = '<div class="spin"></div>';
+      try { st = await fn(); draw(); } catch (e) { body.innerHTML = '<p class="dm-err">' + esc(e.message) + '</p><div class="acts"><button class="btn" data-r>Back</button></div>'; $('[data-r]', body).onclick = () => run(api.status); }
+    }
+    const copyBtn = (v) => '<button class="btn sm ghost" data-copy="' + esc(v) + '">Copy</button>';
+    function wireCopy() {
+      body.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch (e) { toast('Select it and copy'); } }; });
+    }
+
+    function draw() {
+      if (!st.platinum) {
+        body.innerHTML = '<ul class="dm-feat"><li><i>🌐</i><span><b>Your own name.</b> Customers type <b>yourbusiness.com.au</b> and see your website.</span></li><li><i>🔒</i><span><b>The padlock, done for you.</b> Secure https, set up and renewed automatically.</span></li><li><i>🪪</i><span><b>Looks the part.</b> Put it on your menus, signs, cards and Google listing.</span></li></ul>' +
+          '<p class="muted">Your own web address is part of <b>Platinum</b>.</p><div class="acts"><button class="btn ghost" data-n>Not now</button><button class="btn pri" data-up>Upgrade to Platinum</button></div>';
+        $('[data-n]', body).onclick = () => m.close();
+        $('[data-up]', body).onclick = () => { m.close(); upgradeModal({ title: 'Your own web address needs Platinum', text: 'Upgrade to <b>Platinum</b> to show your website at your own address, like <b>yourbusiness.com.au</b>, with the padlock set up for you.' }); };
+        return;
+      }
+      if (!st.ready) {
+        body.innerHTML = '<div class="dm-st wait"><i class="dm-dot"></i><span><b>Almost ready.</b> Your own web address is being switched on for the Site Builder. Marc will let you know as soon as you can connect yours.</span></div>' +
+          '<p class="muted">In the meantime you can buy your address (for example from VentraIP, Crazy Domains or GoDaddy) so it’s ready to go.</p><div class="acts"><button class="btn" data-n>Close</button></div>';
+        $('[data-n]', body).onclick = () => m.close();
+        return;
+      }
+      if (!st.domain) {
+        body.innerHTML = '<h3>Which address should show your website?</h3><p class="muted" style="margin:0 0 6px">Type the address you bought, for example <b>dailygrind.com.au</b>. Don’t have one yet? Buy it first from a seller like VentraIP, Crazy Domains or GoDaddy.</p>' +
+          '<div class="dm-in"><input class="inp" id="dm-d" placeholder="yourbusiness.com.au" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn pri" data-go>Connect</button></div>' +
+          (st.error ? '<p class="dm-err">' + esc(st.error) + '</p>' : '') +
+          (st.published ? '' : '<p class="muted tb-small">Remember to <b>Publish</b> your website too, so there’s something to show.</p>') +
+          '<details><summary>Already have a website at that address?</summary><p class="muted">Connecting points your address at this website instead, as soon as you change the setting in the next step. Your email keeps working: we only use the <b>www</b> part of the address.</p></details>';
+        const inp = $('#dm-d', body);
+        const go = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } run(() => api.connect(v)); };
+        $('[data-go]', body).onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+        setTimeout(() => inp.focus(), 60);
+        return;
+      }
+      const url = 'https://' + st.domain;
+      if (st.status === 'active') {
+        body.innerHTML = '<div class="dm-st ok"><i class="dm-dot"></i><span><b>Live at ' + esc(st.domain) + '</b> with the padlock. Customers can type ' + esc(st.apex || st.domain) + ' or ' + esc(st.domain) + '.</span></div>' +
+          '<p class="muted">Every time you press <b>Publish</b>, your address shows the latest version. Your webescapade.com link keeps working too.</p>' +
+          '<div class="acts"><button class="btn ghost" data-rm>Disconnect</button><a class="btn pri" href="' + esc(url) + '" target="_blank" rel="noopener">Open ' + esc(st.domain) + '</a></div>';
+        $('[data-rm]', body).onclick = remove;
+        return;
+      }
+      const tgt = st.target || 'sites.webescapade.com';
+      body.innerHTML = '<div class="dm-st wait"><i class="dm-dot"></i><span><b>Waiting for ' + esc(st.domain) + '.</b> Do the two steps below where you bought your address, then press <b>Check now</b>.</span></div>' +
+        '<ol class="dm-steps">' +
+        '<li><span class="n">1</span><div><b>Add one record.</b> Sign in where you bought your address (VentraIP, Crazy Domains, GoDaddy…), open <b>DNS</b> (sometimes called “Manage DNS” or “DNS records”) and add:' +
+        '<div class="dm-rec"><span>TYPE</span><code>CNAME</code><i></i><span>NAME / HOST</span><code>' + esc(st.domain.slice(0, st.domain.length - (st.apex || '').length - 1) || 'www') + '</code>' + copyBtn(st.domain.slice(0, st.domain.length - (st.apex || '').length - 1) || 'www') +
+        '<span>VALUE / POINTS TO</span><code>' + esc(tgt) + '</code>' + copyBtn(tgt) + '</div>' +
+        '<span class="muted tb-small">If there’s already a <b>www</b> record, edit it instead. Leave the email (MX) records alone.</span></div></li>' +
+        (st.apex && st.apex !== st.domain ? '<li><span class="n">2</span><div><b>Send the short address to www.</b> In the same place, find <b>Domain forwarding</b> (or “Redirect”) and forward <b>' + esc(st.apex) + '</b> to <code class="tb-code">' + esc(url) + '</code>. Then people who leave out the www still arrive.</div></li>' : '') +
+        '<li><span class="n">' + (st.apex && st.apex !== st.domain ? 3 : 2) + '</span><div><b>Check.</b> Changes usually show within minutes, but can take up to 24 hours. The padlock is added by itself once your address points to us.</div></li></ol>' +
+        (st.last_error ? '<p class="dm-err">Not yet: ' + esc(st.last_error) + '</p>' : '') +
+        (st.checked_at ? '<p class="muted tb-small">Last checked ' + esc(new Date(st.checked_at).toLocaleString('en-AU', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })) + '</p>' : '') +
+        '<div class="acts"><button class="btn ghost" data-rm>Use a different address</button><button class="btn pri" data-ck>Check now</button></div>' +
+        '<details><summary>Stuck?</summary><p class="muted">Send Marc a message from the <b>Help</b> button, or email marc@webescapade.com with your address and where you bought it. He can talk you through it.</p></details>';
+      wireCopy();
+      $('[data-ck]', body).onclick = async () => {
+        const prev = st.status; await run(api.check);
+        if (st.status === 'active' && prev !== 'active') toast('🎉 ' + st.domain + ' is live');
+        else if (st.status !== 'active') toast('Not connected yet — try again in a few minutes');
+      };
+      $('[data-rm]', body).onclick = remove;
+    }
+
+    async function remove() {
+      if (!(await confirmBox('Disconnect ' + st.domain + '?', 'Your website will stop showing at this address. Your webescapade.com link keeps working. You can connect it again later.', 'Disconnect', true))) return;
+      run(api.remove);
+    }
+    run(api.status);
+  };
+
+  // demo mode: no server, the address goes live on the second check
+  WB.domainLocal = function (row) {
+    const k = 'wb.domain.' + row.id;
+    const get = () => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
+    const put = (v) => { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); };
+    const base = () => ({ platinum: true, ready: true, target: 'sites.webescapade.com', published: !!row.published_at });
+    const view = () => Object.assign(base(), get() || { domain: null });
+    const wait = () => new Promise((r) => setTimeout(r, 700));
+    return {
+      async status() { await wait(); return view(); },
+      async connect(v) {
+        await wait();
+        let d = String(v || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#:]/)[0];
+        if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return Object.assign(view(), { error: 'That doesn’t look like a web address. Type it like dailygrind.com.au' });
+        const p = d.split('.'); const two = /^(com|net|org|asn|id|edu|co)\.(au|nz|uk|za|jp)$/.test(p.slice(-2).join('.'));
+        const apex = p.slice(two ? -3 : -2).join('.'); if (d === apex) d = 'www.' + apex;
+        put({ domain: d, apex, status: 'pending', checks: 0, checked_at: new Date().toISOString() }); return view();
+      },
+      async check() {
+        await wait(); const s = get(); if (!s) return view();
+        s.checks = (s.checks || 0) + 1; s.checked_at = new Date().toISOString();
+        if (s.checks >= 2) { s.status = 'active'; s.last_error = null; } else s.last_error = 'your address doesn’t point to us yet (the www record isn’t there).';
+        put(s); return view();
+      },
+      async remove() { await wait(); put(null); return view(); }
     };
   };
 })();

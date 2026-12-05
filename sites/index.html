@@ -3322,7 +3322,9 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
   const CFG = Object.assign({ supabaseUrl: '', supabaseKey: '', badge: true }, window.WB_CONFIG || {});
   WB.injectCSS();
   const q = new URLSearchParams(location.search);
-  const slug = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  let slug = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  // a business's own address (e.g. www.dailygrind.com.au) serves this viewer without ?s=
+  const ownHost = !/(^|\.)(webescapade\.com|github\.io)$|^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname) && location.protocol !== 'file:';
   const localId = q.get('local');
   const pslug = (q.get('p') || '').toLowerCase();
   const mount = document.getElementById('site');
@@ -3348,6 +3350,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       if (!r || !r.published) return null;
       return { slug: r.slug, site: r.published, plan: 'platinum' };
     }
+    if (!slug && ownHost && CFG.supabaseUrl && CFG.supabaseKey) { try { slug = String((await rpc('builder_domain_lookup', { p_host: location.hostname })) || ''); } catch (e) { slug = ''; } }
     if (!slug) return null;
     if (!CFG.supabaseUrl || !CFG.supabaseKey) throw new Error('This viewer has not been connected to the database yet.');
     const j = await rpc('get_published_site', { p_slug: slug });
@@ -3490,7 +3493,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     if (!data) return notFound();
     const site = WB.normalizeSite(data.site);
     const page = site.pages.find((p) => p.slug === pslug) || site.pages[0];
-    const base = localId ? '?local=' + encodeURIComponent(localId) : '?s=' + encodeURIComponent(data.slug);
+    const base = localId ? '?local=' + encodeURIComponent(localId) : (ownHost && !q.get('s')) ? '/?' : '?s=' + encodeURIComponent(data.slug);
     state = { site, page, base, slug: data.slug, plan: data.plan || 'standard', shop: { products: [], enabled: false } };
     try { state.shop = (await loadShop(data.slug)) || state.shop; } catch (e) { console.warn('shop', e); }
     const t = (site.settings.title || site.name);
