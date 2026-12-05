@@ -756,7 +756,7 @@ a{color:var(--ui-a2)}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -893,7 +893,7 @@ a{color:var(--ui-a2)}
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
   const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -1298,6 +1298,14 @@ a{color:var(--ui-a2)}
         c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
+        break;
+      }
+      case 'open': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-oh';
+        c.style.cssText = '--oh-fg:' + color(s.color, 'var(--c-text)') + ';--oh-bg:' + color(s.bg, 'var(--c-surface)') + ';--oh-acc:' + color(s.accent, 'var(--c-accent)') +
+          ';--oh-open:' + color(s.open, '#1f9d62') + ';--oh-soon:' + color(s.soon, '#e39a1d') + ';--oh-closed:' + color(s.closed, '#d64545') + ';--oh-size:' + num(L.size || s.size, 11, 28, 15) + 'px;--oh-r:' + num(s.radius, 0, 40, 20) + 'px';
+        if (WB.openBlock) WB.openBlock(c, el, ctx);
         break;
       }
       case 'ticker': {
@@ -2600,7 +2608,7 @@ a{color:var(--ui-a2)}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -3541,6 +3549,139 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
 `;
 })();
 
+/* =====================================================================
+   Webescapade Site Builder — "Open now" badge.
+   Works out from the opening hours (in the business's time zone) whether
+   the business is open right now, and says so: "Open now · closes 9 pm",
+   "Closing soon", "Closed · opens tomorrow at 7 am". Updates every minute.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const DAYN = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  WB.OH_DAYS = DAYS; WB.OH_DAYN = DAYN;
+  WB.OH_DEFAULTS = {
+    tz: 'Australia/Sydney', style: 'pill', week: true, soon: 30,
+    hours: { mon: '7:00-15:00', tue: '7:00-15:00', wed: '7:00-15:00', thu: '7:00-15:00', fri: '7:00-15:00', sat: '8:00-14:00', sun: 'closed' },
+    closedDates: '', note: '',
+    lOpen: 'Open now', lSoon: 'Closing soon', lClosed: 'Closed'
+  };
+  WB.ohCfg = (c) => { const d = WB.OH_DEFAULTS; c = c && typeof c === 'object' ? c : {}; return Object.assign({}, d, c, { hours: Object.assign({}, d.hours, c.hours || {}) }); };
+
+  // "7:00-15:00", "7am-3pm", "7-3pm", "11:30-14:30, 17:30-22:00", "closed"
+  function parseT(t, pmHint) {
+    const m = String(t).trim().toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?$/);
+    if (!m) return null;
+    let h = +m[1]; const mi = +(m[2] || 0); const ap = m[3] ? m[3][0] : pmHint;
+    if (h > 24 || mi > 59) return null;
+    if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0;
+    return h * 60 + mi;
+  }
+  WB.ohParse = function (txt) {
+    const s = String(txt || '').trim().toLowerCase();
+    if (!s || /closed|shut|^-$/.test(s)) return [];
+    if (/24\s*h|all day|24\/7/.test(s)) return [[0, 1440]];
+    const out = [];
+    s.split(/[,;&]|\band\b/).forEach((part) => {
+      const m = part.split(/\s*(?:-|–|—|to)\s*/);
+      if (m.length !== 2) return;
+      const endAp = (m[1].match(/(am|pm|a|p)\s*$/) || [])[1];
+      let a = parseT(m[0], m[0].match(/(am|pm|a|p)\s*$/) ? null : (endAp ? endAp[0] : null));
+      let b = parseT(m[1]);
+      if (a == null || b == null) return;
+      if (a > b && !/(am|pm|a|p)\s*$/.test(m[0]) && endAp && endAp[0] === 'p' && a - 720 >= 0 && a - 720 < b) a -= 720; // "11-3pm" → 11 am
+      if (b <= a) b += 1440; // past midnight
+      out.push([a, b]);
+    });
+    return out;
+  };
+  function nowIn(tz) {
+    try {
+      const p = new Intl.DateTimeFormat('en-AU', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      const g = (t) => (p.find((x) => x.type === t) || {}).value;
+      const wd = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[g('weekday')];
+      return { day: wd == null ? 0 : wd, min: (+g('hour') % 24) * 60 + (+g('minute')), date: g('year') + '-' + g('month') + '-' + g('day') };
+    } catch (e) { const d = new Date(); return { day: (d.getDay() + 6) % 7, min: d.getHours() * 60 + d.getMinutes(), date: d.toISOString().slice(0, 10) }; }
+  }
+  function addDays(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  WB.ohFmt = function (m) {
+    m = ((m % 1440) + 1440) % 1440;
+    if (m === 0) return 'midnight'; if (m === 720) return 'midday';
+    const h = Math.floor(m / 60), mi = m % 60, ap = h < 12 ? 'am' : 'pm', h12 = h % 12 || 12;
+    return h12 + (mi ? ':' + String(mi).padStart(2, '0') : '') + ' ' + ap;
+  };
+  WB.ohStatus = function (c, at) {
+    c = WB.ohCfg(c);
+    const n = at || nowIn(c.tz);
+    const closed = String(c.closedDates || '').split(/[\s,]+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
+    const ranges = (i) => { const date = addDays(n.date, i); if (closed.indexOf(date) >= 0) return []; return WB.ohParse(c.hours[DAYS[(n.day + i) % 7]]); };
+    // still open from yesterday's late session?
+    const y = ranges(-1).find((r) => r[1] > 1440 && n.min < r[1] - 1440);
+    const cur = y ? [0, y[1] - 1440] : ranges(0).find((r) => n.min >= r[0] && n.min < r[1]);
+    if (cur) {
+      const left = cur[1] - n.min;
+      return { open: true, soon: left <= (c.soon || 30), text: (left <= (c.soon || 30) ? c.lSoon : c.lOpen), sub: 'closes ' + WB.ohFmt(cur[1]) };
+    }
+    for (let i = 0; i < 8; i++) {
+      const next = ranges(i).filter((r) => i > 0 || r[0] > n.min).sort((a, b) => a[0] - b[0])[0];
+      if (next) {
+        const when = i === 0 ? '' : i === 1 ? 'tomorrow ' : DAYN[DAYS[(n.day + i) % 7]] + ' ';
+        return { open: false, text: c.lClosed, sub: 'opens ' + when + 'at ' + WB.ohFmt(next[0]) };
+      }
+    }
+    return { open: false, text: c.lClosed, sub: '' };
+  };
+  WB.ohWeek = function (c) {
+    c = WB.ohCfg(c); const n = nowIn(c.tz);
+    return DAYS.map((d, i) => { const r = WB.ohParse(c.hours[d]); return { d: DAYN[d], today: i === n.day, txt: r.length ? r.map((x) => WB.ohFmt(x[0]) + ' – ' + WB.ohFmt(x[1])).join(', ') : 'Closed' }; });
+  };
+
+  WB.openBlock = function (host, el, ctx) {
+    const c = WB.ohCfg(el.c), esc = WB.esc;
+    const draw = () => {
+      const st = WB.ohStatus(c);
+      const cls = st.open ? (st.soon ? 'soon' : 'open') : 'closed';
+      const wk = WB.ohWeek(c).map((r) => '<li' + (r.today ? ' class="td"' : '') + '><span>' + esc(r.d) + '</span><b>' + esc(r.txt) + '</b></li>').join('');
+      if (c.style === 'card') {
+        host.innerHTML = '<div class="wb-oh-card"><div class="wb-oh-st ' + cls + '"><i></i><b>' + esc(st.text) + '</b>' + (st.sub ? '<span>· ' + esc(st.sub) + '</span>' : '') + '</div>' +
+          (c.week !== false ? '<ul class="wb-oh-wk">' + wk + '</ul>' : '') + (c.note ? '<p class="wb-oh-note">' + esc(c.note) + '</p>' : '') + '</div>';
+      } else {
+        host.innerHTML = '<button type="button" class="wb-oh-pill ' + cls + '"' + (c.week !== false ? ' aria-expanded="false"' : '') + '><i></i><b>' + esc(st.text) + '</b>' + (st.sub ? '<span>· ' + esc(st.sub) + '</span>' : '') + (c.week !== false ? '<em>▾</em>' : '') + '</button>' +
+          (c.week !== false ? '<div class="wb-oh-pop" hidden><ul class="wb-oh-wk">' + wk + '</ul>' + (c.note ? '<p class="wb-oh-note">' + esc(c.note) + '</p>' : '') + '</div>' : '');
+        const b = host.querySelector('.wb-oh-pill'), pop = host.querySelector('.wb-oh-pop');
+        if (pop && !ctx.editor) b.onclick = (e) => { e.stopPropagation(); const o = pop.hidden; pop.hidden = !o; b.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+      }
+    };
+    draw();
+    if (!ctx.editor) {
+      const t = setInterval(() => { if (!host.isConnected) return clearInterval(t); const open = host.querySelector('.wb-oh-pop:not([hidden])'); if (!open) draw(); }, 60000);
+      document.addEventListener('click', () => { const p = host.querySelector('.wb-oh-pop'); if (p && !p.hidden) { p.hidden = true; const b = host.querySelector('.wb-oh-pill'); if (b) b.setAttribute('aria-expanded', 'false'); } });
+    }
+  };
+
+  WB.OPEN_CSS = `
+.wb-oh{position:relative;font-family:var(--f-body);color:var(--oh-fg)}
+.wb-oh-pill{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:0;cursor:pointer;padding:10px 16px;border-radius:999px;background:var(--oh-bg);color:var(--oh-fg);font:500 var(--oh-size,15px)/1.2 var(--f-body);box-shadow:0 6px 20px rgba(0,0,0,.08);white-space:nowrap}
+.wb-oh-pill b{font-weight:700}
+.wb-oh-pill span{opacity:.78;overflow:hidden;text-overflow:ellipsis}
+.wb-oh-pill em{font-style:normal;opacity:.6;font-size:.8em}
+.wb-oh i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--oh-c);box-shadow:0 0 0 0 var(--oh-c);animation:wbOhPulse 2s infinite}
+.wb-oh .open{--oh-c:var(--oh-open)}.wb-oh .soon{--oh-c:var(--oh-soon)}.wb-oh .closed{--oh-c:var(--oh-closed)}
+.wb-oh .closed i{animation:none}
+@keyframes wbOhPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--oh-c) 60%,transparent)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.wb-oh-pop{position:absolute;left:0;top:calc(100% + 8px);z-index:30;min-width:260px;padding:14px 16px;border-radius:16px;background:var(--oh-bg);color:var(--oh-fg);box-shadow:0 20px 50px rgba(0,0,0,.18)}
+.wb-oh-wk{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px}
+.wb-oh-wk li{display:flex;justify-content:space-between;gap:16px}
+.wb-oh-wk li span{opacity:.72}.wb-oh-wk li b{font-weight:500;text-align:right}
+.wb-oh-wk li.td span,.wb-oh-wk li.td b{opacity:1;font-weight:700;color:var(--oh-acc)}
+.wb-oh-note{margin:10px 0 0;font-size:13px;opacity:.75;line-height:1.5}
+.wb-oh-card{padding:22px 24px;border-radius:var(--oh-r,20px);background:var(--oh-bg);box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.wb-oh-st{display:flex;align-items:center;gap:9px;font-size:calc(var(--oh-size,15px) + 2px);margin-bottom:14px;flex-wrap:wrap}
+.wb-oh-st b{font-weight:700}.wb-oh-st span{opacity:.78}
+@media (prefers-reduced-motion:reduce){.wb-oh i{animation:none}}
+`;
+})();
+
 </script>
 <script>
 /* =====================================================================
@@ -3922,6 +4063,15 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
   const pic = (x, y, w, h, a, alt) => Object.assign(img(x, y, w, h, { radius: 28, hover: 'zoom' }, a || A('zoomIn', 0), alt), { z: 2 });
   const mob = (sc, mh, pos) => { sc.els.forEach((e, i) => { const p = pos[i]; if (!p) return; e.m = { x: p[0], y: p[1], w: p[2], h: p[3] }; if (p[4]) e.m.size = p[4]; }); sc.mh = mh; sc.mcustom = true; return sc; };
   const shade = (x, y, w, h) => Object.assign(E('shape', x, y, w, h, { radius: 28, grad: { on: true, a: 'rgba(0,0,0,0)', b: 'rgba(0,0,0,.62)', angle: 180 } }, '', A('none')), { z: 3 });
+  L.hours_card = { label: 'Opening hours + Open now', group: 'Business', make: (o) => {
+    o = o || {};
+    return sec('Opening hours', 560, { type: 'color', color: o.bg || '@surface' }, [
+      eyebrow(o.eyebrow || 'Come and see us', 80, 120, 440, 'left'),
+      title(o.title || 'When we’re open', 80, 154, 460, 70, 48, 'left'),
+      para(o.text || 'Drop in any time during our opening hours. The badge shows whether we’re open right now.', 80, 240, 440, 90),
+      E('open', 640, 90, 440, 380, { bg: '@bg' }, Object.assign(JSON.parse(JSON.stringify(WB.OH_DEFAULTS || {})), { style: 'card' }, o.c || {}), A('fadeUp', 0.15))
+    ], { anchor: 'hours' });
+  } };
   L.ticker_band = { label: 'Moving ticker band', group: 'Modern ✦', make: (o) => {
     o = o || {};
     return mob(sec('Ticker', 96, { type: 'color', color: o.bg || '@accent' }, [tk(o.words || ['Fresh every day', 'Made with care', 'Order ahead', 'See you soon'], 18, 60, o.s, o.c)]), 84, [[0, 16, 390, 52, 22]]);
@@ -6954,7 +7104,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'],
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['queue', 'Scan & Queue', 'users'],
-    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text']
+    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal']
   ];
   function newElement(kind, site) {
     const E = (t, w, h, s, c) => ({ id: WB.uid('e'), t, x: 0, y: 0, w, h, z: 5, s: s || {}, c: c == null ? '' : c, m: null, a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
@@ -6984,6 +7134,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'slides': return E('slides', 1200, 640, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.slides)));
       case 'compare': return E('compare', 900, 560, { radius: 24 }, { before: '', after: '', bl: 'Before', al: 'After', pos: 50 });
       case 'story': return E('story', 1080, 560, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.story)));
+      case 'open': return Object.assign(E('open', 340, 48, {}, JSON.parse(JSON.stringify(WB.OH_DEFAULTS))), { a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
       case 'ticker': return Object.assign(E('ticker', 1200, 70, { font: 'head', size: 30, weight: 600, color: '@onaccent', bg: '@accent', upper: true, ls: 1 }, { text: 'Fresh every day\nMade with care\nOrder ahead\nSee you soon', sep: '✦', speed: 'normal', dir: 'left', pause: true, soft: true, style: 'solid', tilt: 0 }), { a: { type: 'none' } });
     }
   }
@@ -8857,7 +9008,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (sec) { insp.innerHTML = sectionPanel(sec); return; }
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
-    const TYPE_NAME = { ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const TYPE_NAME = { open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)']];
@@ -8950,6 +9101,20 @@ WB.AI_DEMO_PLAN = function (a) {
             '<div class="i-note">Like Apple’s highlights: big photo cards glide across, and visitors can swipe or tap the dots. Use photos in the same shape for the best look.</div>'
             : row('Photo side', C.seg('el', 'c.side', cs.side || 'right', [['left', 'Left'], ['right', 'Right']])) + row('Text colour', C.color('el', 's.color', s.color || '@text')) + row('Highlight', C.color('el', 's.accent', s.accent || '@accent')) +
             '<div class="i-note">The section holds still while visitors scroll, and each feature lights up in turn with its own photo. Press <b>Preview</b> to try it.</div>'));
+      }
+      if (t === 'open') {
+        const oc = WB.ohCfg(el.c); const st = WB.ohStatus(oc);
+        const dayRows = WB.OH_DAYS.map((d) => row(WB.OH_DAYN[d], C.text('el', 'c.hours.' + d, oc.hours[d], 'e.g. 7:00-15:00 or closed'))).join('');
+        h += grp('oh', 'Open now badge', '<div class="i-note" style="margin-top:0">Right now this shows: <b>' + WB.esc(st.text) + (st.sub ? ' · ' + WB.esc(st.sub) : '') + '</b>. It updates by itself every minute.</div>' +
+          row('Style', C.seg('el', 'c.style', oc.style, [['pill', 'Badge'], ['card', 'Card']])) +
+          '<div class="i-2">' + C.chk('el', 'c.week', oc.week !== false, oc.style === 'card' ? 'Show the week' : 'Tap to see the week') + '</div>' +
+          row('Time zone', C.sel('el', 'c.tz', oc.tz, [['Australia/Sydney', 'Sydney, Melbourne, Canberra, Hobart'], ['Australia/Brisbane', 'Brisbane (QLD)'], ['Australia/Adelaide', 'Adelaide'], ['Australia/Darwin', 'Darwin'], ['Australia/Perth', 'Perth'], ['Pacific/Auckland', 'New Zealand'], ['Europe/London', 'London'], ['America/Los_Angeles', 'Los Angeles'], ['America/New_York', 'New York']])));
+        h += grp('ohh', 'Opening hours', '<div class="i-note" style="margin-top:0">Type the hours for each day, like <b>7:00-15:00</b> or <b>7am-3pm</b>. Two sessions: <b>11:30-14:30, 17:30-22:00</b>. Not open: <b>closed</b>.</div>' + dayRows +
+          row('Closed on', C.area('el', 'c.closedDates', oc.closedDates, 'Public holidays, one date per line, e.g. 2026-12-25')) + row('Note', C.text('el', 'c.note', oc.note, 'e.g. Kitchen closes 30 minutes earlier')) +
+          row('“Closing soon” from', C.seg('el', 'c.soon', String(oc.soon), [['15', '15 min'], ['30', '30 min'], ['60', '1 hour']])));
+        h += grp('ohl', 'Words & colours', row('Open', C.text('el', 'c.lOpen', oc.lOpen)) + row('Closing soon', C.text('el', 'c.lSoon', oc.lSoon)) + row('Closed', C.text('el', 'c.lClosed', oc.lClosed)) +
+          row('Size', C.range('el', 's.size', s.size || 15, 11, 24, 1, pxF)) + row('Text', C.color('el', 's.color', s.color || '@text')) + row('Background', C.color('el', 's.bg', s.bg || '@surface')) +
+          row('Today highlight', C.color('el', 's.accent', s.accent || '@accent')));
       }
       if (t === 'ticker') {
         const tc = el.c || {};

@@ -216,7 +216,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -353,7 +353,7 @@ body{min-height:100vh}
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
   const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -758,6 +758,14 @@ body{min-height:100vh}
         c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
+        break;
+      }
+      case 'open': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-oh';
+        c.style.cssText = '--oh-fg:' + color(s.color, 'var(--c-text)') + ';--oh-bg:' + color(s.bg, 'var(--c-surface)') + ';--oh-acc:' + color(s.accent, 'var(--c-accent)') +
+          ';--oh-open:' + color(s.open, '#1f9d62') + ';--oh-soon:' + color(s.soon, '#e39a1d') + ';--oh-closed:' + color(s.closed, '#d64545') + ';--oh-size:' + num(L.size || s.size, 11, 28, 15) + 'px;--oh-r:' + num(s.radius, 0, 40, 20) + 'px';
+        if (WB.openBlock) WB.openBlock(c, el, ctx);
         break;
       }
       case 'ticker': {
@@ -2060,7 +2068,7 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -2998,6 +3006,139 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
 .wb-qq-x{border:0;opacity:.7;text-decoration:underline}
 .wb-qq-coming{background:rgba(255,255,255,.18);border-radius:14px;padding:14px;font-weight:700;margin-bottom:12px}
 @media (prefers-reduced-motion:reduce){.wb-qq-bell,.wb-qq-pill i{animation:none}}
+`;
+})();
+
+/* =====================================================================
+   Webescapade Site Builder — "Open now" badge.
+   Works out from the opening hours (in the business's time zone) whether
+   the business is open right now, and says so: "Open now · closes 9 pm",
+   "Closing soon", "Closed · opens tomorrow at 7 am". Updates every minute.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const DAYN = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  WB.OH_DAYS = DAYS; WB.OH_DAYN = DAYN;
+  WB.OH_DEFAULTS = {
+    tz: 'Australia/Sydney', style: 'pill', week: true, soon: 30,
+    hours: { mon: '7:00-15:00', tue: '7:00-15:00', wed: '7:00-15:00', thu: '7:00-15:00', fri: '7:00-15:00', sat: '8:00-14:00', sun: 'closed' },
+    closedDates: '', note: '',
+    lOpen: 'Open now', lSoon: 'Closing soon', lClosed: 'Closed'
+  };
+  WB.ohCfg = (c) => { const d = WB.OH_DEFAULTS; c = c && typeof c === 'object' ? c : {}; return Object.assign({}, d, c, { hours: Object.assign({}, d.hours, c.hours || {}) }); };
+
+  // "7:00-15:00", "7am-3pm", "7-3pm", "11:30-14:30, 17:30-22:00", "closed"
+  function parseT(t, pmHint) {
+    const m = String(t).trim().toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?$/);
+    if (!m) return null;
+    let h = +m[1]; const mi = +(m[2] || 0); const ap = m[3] ? m[3][0] : pmHint;
+    if (h > 24 || mi > 59) return null;
+    if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0;
+    return h * 60 + mi;
+  }
+  WB.ohParse = function (txt) {
+    const s = String(txt || '').trim().toLowerCase();
+    if (!s || /closed|shut|^-$/.test(s)) return [];
+    if (/24\s*h|all day|24\/7/.test(s)) return [[0, 1440]];
+    const out = [];
+    s.split(/[,;&]|\band\b/).forEach((part) => {
+      const m = part.split(/\s*(?:-|–|—|to)\s*/);
+      if (m.length !== 2) return;
+      const endAp = (m[1].match(/(am|pm|a|p)\s*$/) || [])[1];
+      let a = parseT(m[0], m[0].match(/(am|pm|a|p)\s*$/) ? null : (endAp ? endAp[0] : null));
+      let b = parseT(m[1]);
+      if (a == null || b == null) return;
+      if (a > b && !/(am|pm|a|p)\s*$/.test(m[0]) && endAp && endAp[0] === 'p' && a - 720 >= 0 && a - 720 < b) a -= 720; // "11-3pm" → 11 am
+      if (b <= a) b += 1440; // past midnight
+      out.push([a, b]);
+    });
+    return out;
+  };
+  function nowIn(tz) {
+    try {
+      const p = new Intl.DateTimeFormat('en-AU', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      const g = (t) => (p.find((x) => x.type === t) || {}).value;
+      const wd = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[g('weekday')];
+      return { day: wd == null ? 0 : wd, min: (+g('hour') % 24) * 60 + (+g('minute')), date: g('year') + '-' + g('month') + '-' + g('day') };
+    } catch (e) { const d = new Date(); return { day: (d.getDay() + 6) % 7, min: d.getHours() * 60 + d.getMinutes(), date: d.toISOString().slice(0, 10) }; }
+  }
+  function addDays(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  WB.ohFmt = function (m) {
+    m = ((m % 1440) + 1440) % 1440;
+    if (m === 0) return 'midnight'; if (m === 720) return 'midday';
+    const h = Math.floor(m / 60), mi = m % 60, ap = h < 12 ? 'am' : 'pm', h12 = h % 12 || 12;
+    return h12 + (mi ? ':' + String(mi).padStart(2, '0') : '') + ' ' + ap;
+  };
+  WB.ohStatus = function (c, at) {
+    c = WB.ohCfg(c);
+    const n = at || nowIn(c.tz);
+    const closed = String(c.closedDates || '').split(/[\s,]+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
+    const ranges = (i) => { const date = addDays(n.date, i); if (closed.indexOf(date) >= 0) return []; return WB.ohParse(c.hours[DAYS[(n.day + i) % 7]]); };
+    // still open from yesterday's late session?
+    const y = ranges(-1).find((r) => r[1] > 1440 && n.min < r[1] - 1440);
+    const cur = y ? [0, y[1] - 1440] : ranges(0).find((r) => n.min >= r[0] && n.min < r[1]);
+    if (cur) {
+      const left = cur[1] - n.min;
+      return { open: true, soon: left <= (c.soon || 30), text: (left <= (c.soon || 30) ? c.lSoon : c.lOpen), sub: 'closes ' + WB.ohFmt(cur[1]) };
+    }
+    for (let i = 0; i < 8; i++) {
+      const next = ranges(i).filter((r) => i > 0 || r[0] > n.min).sort((a, b) => a[0] - b[0])[0];
+      if (next) {
+        const when = i === 0 ? '' : i === 1 ? 'tomorrow ' : DAYN[DAYS[(n.day + i) % 7]] + ' ';
+        return { open: false, text: c.lClosed, sub: 'opens ' + when + 'at ' + WB.ohFmt(next[0]) };
+      }
+    }
+    return { open: false, text: c.lClosed, sub: '' };
+  };
+  WB.ohWeek = function (c) {
+    c = WB.ohCfg(c); const n = nowIn(c.tz);
+    return DAYS.map((d, i) => { const r = WB.ohParse(c.hours[d]); return { d: DAYN[d], today: i === n.day, txt: r.length ? r.map((x) => WB.ohFmt(x[0]) + ' – ' + WB.ohFmt(x[1])).join(', ') : 'Closed' }; });
+  };
+
+  WB.openBlock = function (host, el, ctx) {
+    const c = WB.ohCfg(el.c), esc = WB.esc;
+    const draw = () => {
+      const st = WB.ohStatus(c);
+      const cls = st.open ? (st.soon ? 'soon' : 'open') : 'closed';
+      const wk = WB.ohWeek(c).map((r) => '<li' + (r.today ? ' class="td"' : '') + '><span>' + esc(r.d) + '</span><b>' + esc(r.txt) + '</b></li>').join('');
+      if (c.style === 'card') {
+        host.innerHTML = '<div class="wb-oh-card"><div class="wb-oh-st ' + cls + '"><i></i><b>' + esc(st.text) + '</b>' + (st.sub ? '<span>· ' + esc(st.sub) + '</span>' : '') + '</div>' +
+          (c.week !== false ? '<ul class="wb-oh-wk">' + wk + '</ul>' : '') + (c.note ? '<p class="wb-oh-note">' + esc(c.note) + '</p>' : '') + '</div>';
+      } else {
+        host.innerHTML = '<button type="button" class="wb-oh-pill ' + cls + '"' + (c.week !== false ? ' aria-expanded="false"' : '') + '><i></i><b>' + esc(st.text) + '</b>' + (st.sub ? '<span>· ' + esc(st.sub) + '</span>' : '') + (c.week !== false ? '<em>▾</em>' : '') + '</button>' +
+          (c.week !== false ? '<div class="wb-oh-pop" hidden><ul class="wb-oh-wk">' + wk + '</ul>' + (c.note ? '<p class="wb-oh-note">' + esc(c.note) + '</p>' : '') + '</div>' : '');
+        const b = host.querySelector('.wb-oh-pill'), pop = host.querySelector('.wb-oh-pop');
+        if (pop && !ctx.editor) b.onclick = (e) => { e.stopPropagation(); const o = pop.hidden; pop.hidden = !o; b.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+      }
+    };
+    draw();
+    if (!ctx.editor) {
+      const t = setInterval(() => { if (!host.isConnected) return clearInterval(t); const open = host.querySelector('.wb-oh-pop:not([hidden])'); if (!open) draw(); }, 60000);
+      document.addEventListener('click', () => { const p = host.querySelector('.wb-oh-pop'); if (p && !p.hidden) { p.hidden = true; const b = host.querySelector('.wb-oh-pill'); if (b) b.setAttribute('aria-expanded', 'false'); } });
+    }
+  };
+
+  WB.OPEN_CSS = `
+.wb-oh{position:relative;font-family:var(--f-body);color:var(--oh-fg)}
+.wb-oh-pill{display:inline-flex;align-items:center;gap:8px;max-width:100%;border:0;cursor:pointer;padding:10px 16px;border-radius:999px;background:var(--oh-bg);color:var(--oh-fg);font:500 var(--oh-size,15px)/1.2 var(--f-body);box-shadow:0 6px 20px rgba(0,0,0,.08);white-space:nowrap}
+.wb-oh-pill b{font-weight:700}
+.wb-oh-pill span{opacity:.78;overflow:hidden;text-overflow:ellipsis}
+.wb-oh-pill em{font-style:normal;opacity:.6;font-size:.8em}
+.wb-oh i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--oh-c);box-shadow:0 0 0 0 var(--oh-c);animation:wbOhPulse 2s infinite}
+.wb-oh .open{--oh-c:var(--oh-open)}.wb-oh .soon{--oh-c:var(--oh-soon)}.wb-oh .closed{--oh-c:var(--oh-closed)}
+.wb-oh .closed i{animation:none}
+@keyframes wbOhPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--oh-c) 60%,transparent)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.wb-oh-pop{position:absolute;left:0;top:calc(100% + 8px);z-index:30;min-width:260px;padding:14px 16px;border-radius:16px;background:var(--oh-bg);color:var(--oh-fg);box-shadow:0 20px 50px rgba(0,0,0,.18)}
+.wb-oh-wk{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px}
+.wb-oh-wk li{display:flex;justify-content:space-between;gap:16px}
+.wb-oh-wk li span{opacity:.72}.wb-oh-wk li b{font-weight:500;text-align:right}
+.wb-oh-wk li.td span,.wb-oh-wk li.td b{opacity:1;font-weight:700;color:var(--oh-acc)}
+.wb-oh-note{margin:10px 0 0;font-size:13px;opacity:.75;line-height:1.5}
+.wb-oh-card{padding:22px 24px;border-radius:var(--oh-r,20px);background:var(--oh-bg);box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.wb-oh-st{display:flex;align-items:center;gap:9px;font-size:calc(var(--oh-size,15px) + 2px);margin-bottom:14px;flex-wrap:wrap}
+.wb-oh-st b{font-weight:700}.wb-oh-st span{opacity:.78}
+@media (prefers-reduced-motion:reduce){.wb-oh i{animation:none}}
 `;
 })();
 
