@@ -216,7 +216,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -758,6 +758,28 @@ body{min-height:100vh}
         c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
+        break;
+      }
+      case 'ticker': {
+        // endless moving line of words (marquee)
+        const tc = el.c && typeof el.c === 'object' ? el.c : {};
+        const words = String(tc.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+        const sep = String(tc.sep == null ? '✦' : tc.sep).slice(0, 4);
+        const sp = { slow: 1.6, normal: 1, fast: 0.6 }[tc.speed] || 1;
+        c = document.createElement('div');
+        c.className = 'wb-c wb-tk' + (tc.pause !== false ? ' wb-tk-ph' : '') + (tc.soft !== false ? ' wb-tk-soft' : '') + ' wb-tk-' + (['outline', 'mix'].indexOf(tc.style) >= 0 ? tc.style : 'solid');
+        c.style.cssText = textCss(Object.assign({}, s, { lh: 1.2 }), L.size) + ';--tk-col:' + color(s.color, 'var(--c-text)') + ';--tk-gap:' + Math.round(num(s.size, 10, 200, 28) * 0.9) + 'px';
+        if (s.bg) c.style.background = color(s.bg, 'transparent');
+        const tr = document.createElement('div'); tr.className = 'wb-tk-tr' + (tc.dir === 'right' ? ' wb-tk-r' : '');
+        const list = words.length ? words : ['Your words here'];
+        let html = '';
+        const reps = Math.max(2, Math.ceil(8 / list.length));
+        for (let r = 0; r < reps; r++) list.forEach((wd) => { html += '<span class="wb-tk-w">' + esc(wd) + '</span><span class="wb-tk-s" aria-hidden="true">' + esc(sep) + '</span>'; });
+        tr.innerHTML = '<div class="wb-tk-g">' + html + '</div><div class="wb-tk-g" aria-hidden="true">' + html + '</div>';
+        tr.style.setProperty('--tk-d', (num(list.join('').length, 4, 400, 40) * 0.55 * reps * sp).toFixed(1) + 's');
+        c.setAttribute('role', 'marquee'); c.setAttribute('aria-label', list.join(', '));
+        if (num(tc.tilt, -8, 8, 0)) c.style.transform = 'rotate(' + num(tc.tilt, -8, 8, 0) + 'deg)';
+        c.appendChild(tr);
         break;
       }
       case 'queue': {
@@ -1826,6 +1848,16 @@ body{min-height:100vh}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
+.wb-tk{display:flex;align-items:center;overflow:hidden;white-space:nowrap;color:var(--tk-col)}
+.wb-tk-soft{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.wb-tk-tr{display:flex;width:max-content;animation:wbTk var(--tk-d,30s) linear infinite}
+.wb-tk-tr.wb-tk-r{animation-direction:reverse}
+.wb-tk-ph:hover .wb-tk-tr{animation-play-state:paused}
+.wb-tk-g{display:flex;align-items:center;flex:none}
+.wb-tk-w,.wb-tk-s{padding:0 calc(var(--tk-gap) / 2)}
+.wb-tk-s{opacity:.55}
+.wb-tk-outline .wb-tk-w,.wb-tk-mix .wb-tk-w:nth-of-type(4n+3){color:transparent;-webkit-text-stroke:max(1px,.045em) var(--tk-col)}
+@keyframes wbTk{to{transform:translateX(-50%)}}
 .wb-a-countUp{transform:translateY(24px)}
 .wb-fx{position:relative}
 .wb-fxs{position:sticky;top:0;overflow:hidden}
@@ -2023,7 +2055,7 @@ body{min-height:100vh}
 .wb-x-ocodes small{color:var(--c-muted);font-size:12px}
 .wb-x-ocodes a{color:var(--c-accent);font-weight:600}
 @media (prefers-reduced-motion:reduce){.wb-x *{animation:none!important;transition:none!important}}
-@media (prefers-reduced-motion:reduce){.wb-anim,.wb-ch{transition:none!important;opacity:1!important;transform:none!important;filter:none!important}.wb-bg *{animation:none!important}.wb-curtain{display:none}}
+@media (prefers-reduced-motion:reduce){.wb-tk-tr{animation:none}.wb-anim,.wb-ch{transition:none!important;opacity:1!important;transform:none!important;filter:none!important}.wb-bg *{animation:none!important}.wb-curtain{display:none}}
 `;
   WB.injectCSS = function (doc) {
     doc = doc || document;

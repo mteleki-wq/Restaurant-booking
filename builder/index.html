@@ -756,7 +756,7 @@ a{color:var(--ui-a2)}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -1298,6 +1298,28 @@ a{color:var(--ui-a2)}
         c.style.cssText = '--qt-fg:' + color(s.color, 'var(--c-text)') + ';--qt-mut:' + color(s.muted, 'var(--c-muted)') + ';--qt-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--qt-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--qt-card:' + color(s.bg, 'var(--c-surface)') + ';--qt-field:' + color(s.field, 'var(--c-bg)') + ';--qt-r:' + num(s.radius, 0, 40, 22) + 'px';
         if (WB.quoteBlock) WB.quoteBlock(c, el, ctx, w);
+        break;
+      }
+      case 'ticker': {
+        // endless moving line of words (marquee)
+        const tc = el.c && typeof el.c === 'object' ? el.c : {};
+        const words = String(tc.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+        const sep = String(tc.sep == null ? '✦' : tc.sep).slice(0, 4);
+        const sp = { slow: 1.6, normal: 1, fast: 0.6 }[tc.speed] || 1;
+        c = document.createElement('div');
+        c.className = 'wb-c wb-tk' + (tc.pause !== false ? ' wb-tk-ph' : '') + (tc.soft !== false ? ' wb-tk-soft' : '') + ' wb-tk-' + (['outline', 'mix'].indexOf(tc.style) >= 0 ? tc.style : 'solid');
+        c.style.cssText = textCss(Object.assign({}, s, { lh: 1.2 }), L.size) + ';--tk-col:' + color(s.color, 'var(--c-text)') + ';--tk-gap:' + Math.round(num(s.size, 10, 200, 28) * 0.9) + 'px';
+        if (s.bg) c.style.background = color(s.bg, 'transparent');
+        const tr = document.createElement('div'); tr.className = 'wb-tk-tr' + (tc.dir === 'right' ? ' wb-tk-r' : '');
+        const list = words.length ? words : ['Your words here'];
+        let html = '';
+        const reps = Math.max(2, Math.ceil(8 / list.length));
+        for (let r = 0; r < reps; r++) list.forEach((wd) => { html += '<span class="wb-tk-w">' + esc(wd) + '</span><span class="wb-tk-s" aria-hidden="true">' + esc(sep) + '</span>'; });
+        tr.innerHTML = '<div class="wb-tk-g">' + html + '</div><div class="wb-tk-g" aria-hidden="true">' + html + '</div>';
+        tr.style.setProperty('--tk-d', (num(list.join('').length, 4, 400, 40) * 0.55 * reps * sp).toFixed(1) + 's');
+        c.setAttribute('role', 'marquee'); c.setAttribute('aria-label', list.join(', '));
+        if (num(tc.tilt, -8, 8, 0)) c.style.transform = 'rotate(' + num(tc.tilt, -8, 8, 0) + 'deg)';
+        c.appendChild(tr);
         break;
       }
       case 'queue': {
@@ -2366,6 +2388,16 @@ a{color:var(--ui-a2)}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
+.wb-tk{display:flex;align-items:center;overflow:hidden;white-space:nowrap;color:var(--tk-col)}
+.wb-tk-soft{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.wb-tk-tr{display:flex;width:max-content;animation:wbTk var(--tk-d,30s) linear infinite}
+.wb-tk-tr.wb-tk-r{animation-direction:reverse}
+.wb-tk-ph:hover .wb-tk-tr{animation-play-state:paused}
+.wb-tk-g{display:flex;align-items:center;flex:none}
+.wb-tk-w,.wb-tk-s{padding:0 calc(var(--tk-gap) / 2)}
+.wb-tk-s{opacity:.55}
+.wb-tk-outline .wb-tk-w,.wb-tk-mix .wb-tk-w:nth-of-type(4n+3){color:transparent;-webkit-text-stroke:max(1px,.045em) var(--tk-col)}
+@keyframes wbTk{to{transform:translateX(-50%)}}
 .wb-a-countUp{transform:translateY(24px)}
 .wb-fx{position:relative}
 .wb-fxs{position:sticky;top:0;overflow:hidden}
@@ -2563,7 +2595,7 @@ a{color:var(--ui-a2)}
 .wb-x-ocodes small{color:var(--c-muted);font-size:12px}
 .wb-x-ocodes a{color:var(--c-accent);font-weight:600}
 @media (prefers-reduced-motion:reduce){.wb-x *{animation:none!important;transition:none!important}}
-@media (prefers-reduced-motion:reduce){.wb-anim,.wb-ch{transition:none!important;opacity:1!important;transform:none!important;filter:none!important}.wb-bg *{animation:none!important}.wb-curtain{display:none}}
+@media (prefers-reduced-motion:reduce){.wb-tk-tr{animation:none}.wb-anim,.wb-ch{transition:none!important;opacity:1!important;transform:none!important;filter:none!important}.wb-bg *{animation:none!important}.wb-curtain{display:none}}
 `;
   WB.injectCSS = function (doc) {
     doc = doc || document;
@@ -3882,6 +3914,59 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       para(o.text || 'Write a paragraph here. Click to select, double-click to edit the words. Drag anything anywhere — it is your page.', 250, 176, 700, 110, 'center')
     ]);
   } };
+  /* ---------- Modern ✦: bento grids and moving tickers ---------- */
+  const tk = (words, y, h, s, c) => E('ticker', 0, y, 1200, h, Object.assign({ font: 'head', size: 30, weight: 600, color: '@onaccent', upper: true, ls: 1 }, s || {}), Object.assign({ text: words.join('\n'), sep: '✦', speed: 'normal', dir: 'left', pause: true, soft: true, style: 'solid', tilt: 0 }, c || {}), A('none'));
+  const txtOn = (t, x, y, w, h, size, color, a) => Object.assign(E('heading', x, y, w, h, { font: 'head', size, weight: 600, lh: 1.08, color: color || '#ffffff', tag: 'h3' }, t, a || A('fadeUp', 0.2)), { z: 4 });
+  const smallOn = (t, x, y, w, h, color, a) => Object.assign(E('text', x, y, w, h, { size: 15, lh: 1.55, color: color || 'rgba(255,255,255,.86)' }, t, a || A('fadeUp', 0.3)), { z: 4 });
+  const tile = (x, y, w, h, s, a) => Object.assign(E('shape', x, y, w, h, Object.assign({ bg: '@surface', radius: 28, shadow: 'none' }, s || {}), '', a || A('fadeUp', 0)), { z: 1 });
+  const pic = (x, y, w, h, a, alt) => Object.assign(img(x, y, w, h, { radius: 28, hover: 'zoom' }, a || A('zoomIn', 0), alt), { z: 2 });
+  const mob = (sc, mh, pos) => { sc.els.forEach((e, i) => { const p = pos[i]; if (!p) return; e.m = { x: p[0], y: p[1], w: p[2], h: p[3] }; if (p[4]) e.m.size = p[4]; }); sc.mh = mh; sc.mcustom = true; return sc; };
+  const shade = (x, y, w, h) => Object.assign(E('shape', x, y, w, h, { radius: 28, grad: { on: true, a: 'rgba(0,0,0,0)', b: 'rgba(0,0,0,.62)', angle: 180 } }, '', A('none')), { z: 3 });
+  L.ticker_band = { label: 'Moving ticker band', group: 'Modern ✦', make: (o) => {
+    o = o || {};
+    return mob(sec('Ticker', 96, { type: 'color', color: o.bg || '@accent' }, [tk(o.words || ['Fresh every day', 'Made with care', 'Order ahead', 'See you soon'], 18, 60, o.s, o.c)]), 84, [[0, 16, 390, 52, 22]]);
+  } };
+  L.ticker_big = { label: 'Big outline ticker', group: 'Modern ✦', make: (o) => {
+    o = o || {};
+    return mob(sec('Ticker', 190, { type: 'color', color: o.bg || '@bg' }, [tk(o.words || ['Come as you are', 'Stay a while', 'Taste the difference'], 30, 130, { size: 96, weight: 700, color: '@text', ls: -1 }, { style: 'mix', speed: 'slow', tilt: -2, sep: '✦' })]), 130, [[0, 22, 390, 86, 56]]);
+  } };
+  L.bento_a = { label: 'Bento grid — big photo + tiles', group: 'Modern ✦', make: (o) => {
+    o = o || {};
+    return mob(sec('Bento', 980, { type: 'color', color: '@bg' }, [
+      eyebrow(o.eyebrow || 'Why people love us', 40, 70, 600, 'left'),
+      title(o.title || 'Everything in one place', 40, 104, 760, 70, 52, 'left'),
+      pic(40, 210, 560, 700, A('zoomIn', 0.05), 'Your best photo'), shade(40, 610, 560, 300),
+      txtOn(o.t1 || 'Our signature', 76, 760, 480, 60, 40), smallOn(o.d1 || 'The one thing everyone talks about. Show it off here.', 76, 826, 460, 50),
+      tile(620, 210, 260, 340, { grad: { on: true, a: '@accent', b: '@accent2', angle: 140 } }, A('fadeUp', 0.1)),
+      txtOn(o.n1 || '4.9★', 650, 250, 200, 80, 56, '@onaccent', A('fadeUp', 0.2)), smallOn(o.l1 || 'Your rating, or a number you’re proud of', 650, 344, 200, 80, '@onaccent', A('fadeUp', 0.3)),
+      pic(900, 210, 260, 340, A('zoomIn', 0.15), 'Second photo'),
+      tile(620, 570, 540, 340, { bg: '@surface' }, A('fadeUp', 0.2)),
+      Object.assign(E('heading', 656, 610, 470, 110, { font: 'head', size: 34, weight: 600, lh: 1.12, color: '@text', tag: 'h3' }, o.t2 || 'Open early, every day of the week', A('fadeUp', 0.3)), { z: 4 }),
+      Object.assign(E('text', 656, 730, 460, 80, { size: 16, lh: 1.6, color: '@muted' }, o.d2 || 'A short line about your hours, your team or what makes you different.', A('fadeUp', 0.4)), { z: 4 }),
+      Object.assign(btn(o.b1 || 'Visit us', 656, 826, 170, 'solid', o.h1 || '#contact', {}, A('fadeUp', 0.5)), { z: 4 })
+    ]), 1200, [[20, 40, 350, 26], [20, 72, 350, 96, 36], [20, 190, 350, 420], [20, 450, 350, 160], [40, 520, 310, 44, 30], [40, 566, 300, 44],
+      [20, 630, 170, 210], [36, 652, 140, 56, 40], [36, 716, 140, 100], [200, 630, 170, 210], [20, 860, 350, 300], [44, 890, 302, 76, 26], [44, 976, 302, 76], [44, 1072, 170, 54]]);
+  } };
+  L.bento_b = { label: 'Bento grid — six tiles', group: 'Modern ✦', make: (o) => {
+    o = o || {};
+    const n = o.nums || [['20+', 'Your first number'], ['100%', 'Your second number'], ['7 days', 'Your third number']];
+    return mob(sec('Bento', 900, { type: 'color', color: '@surface' }, [
+      eyebrow(o.eyebrow || 'At a glance', 300, 70, 600, 'center'),
+      title(o.title || 'Small business. Big heart.', 150, 104, 900, 70, 52, 'center'),
+      tile(40, 210, 360, 300, { bg: '@bg' }, A('fadeUp', 0.05)),
+      Object.assign(E('heading', 76, 250, 300, 80, { font: 'head', size: 60, weight: 700, lh: 1, color: '@accent', tag: 'h3' }, n[0][0], A('countUp', 0.1)), { z: 4 }),
+      Object.assign(E('text', 76, 350, 290, 60, { size: 16, lh: 1.5, color: '@muted' }, n[0][1], A('fadeUp', 0.2)), { z: 4 }),
+      pic(420, 210, 740, 300, A('zoomIn', 0.1), 'Wide photo'),
+      pic(40, 530, 360, 330, A('zoomIn', 0.15), 'Photo'),
+      tile(420, 530, 360, 330, { grad: { on: true, a: '@accent', b: '@accent2', angle: 135 } }, A('fadeUp', 0.15)),
+      txtOn(n[1][0], 456, 580, 300, 80, 60, '@onaccent', A('countUp', 0.2)), smallOn(n[1][1], 456, 676, 290, 60, '@onaccent', A('fadeUp', 0.3)),
+      tile(800, 530, 360, 330, { bg: '@bg' }, A('fadeUp', 0.2)),
+      Object.assign(E('heading', 836, 580, 300, 80, { font: 'head', size: 60, weight: 700, lh: 1, color: '@text', tag: 'h3' }, n[2][0], A('countUp', 0.25)), { z: 4 }),
+      Object.assign(E('text', 836, 676, 290, 60, { size: 16, lh: 1.5, color: '@muted' }, n[2][1], A('fadeUp', 0.35)), { z: 4 })
+    ]), 1260, [[20, 40, 350, 26], [20, 72, 350, 100, 34], [20, 200, 350, 170], [44, 224, 300, 60, 48], [44, 292, 300, 56],
+      [20, 390, 350, 220], [20, 630, 350, 220], [20, 870, 350, 170], [44, 894, 300, 60, 48], [44, 962, 300, 56], [20, 1060, 350, 170], [44, 1084, 300, 60, 48], [44, 1152, 300, 56]]);
+  } };
+
   WB.LIBRARY = L;
   /* Menu / price list built from imported data: { title, categories:[{ title, dishes:[{name,price,desc}] }] } */
   WB.menuFromImport = (o) => {
@@ -4157,7 +4242,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'services';
     items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
     const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
-    const secs = [hero, spot, cmp, story, gal, tilt, L.show_stats.make({ title: o.statsTitle, items: o.stats })];
+    const secs = [hero, L.ticker_band.make({ words: o.ticker || ['Free quotes', 'Local & reliable', 'Clean, tidy work', 'On time, every time'] }), spot, cmp, story, gal, tilt, L.show_stats.make({ title: o.statsTitle, items: o.stats })];
     if (o.estimate === 'move') secs.splice(4, 0, L.quote_move.make({}));
     if (o.bookJob) secs.splice(o.estimate ? 5 : 4, 0, L.booking_job.make(o.bookJob));
     if (o.cta) secs.push(Object.assign(L.cta.make({ title: o.cta[0], text: o.cta[1], b1: o.cta[2], href: o.cta[3] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 110, anim: 'gradient', speed: 'slow' } }));
@@ -4230,7 +4315,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'highlights';
     items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
     const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
-    const secs = [hero, L.show_words.make({ title: o.words }), spot, gal, story];
+    const secs = [hero, L.ticker_band.make({ words: o.ticker || ['Fresh every day', 'Made with care', 'Order ahead', 'See you soon'] }), L.show_words.make({ title: o.words }), spot, gal, story];
     if (o.shop) secs.push(L.shop.make({ eyebrow: o.shop[0], title: o.shop[1] }));
     secs.push(L.menu.make({ eyebrow: o.menu[0], title: o.menu[1], items: o.menu[2], count: o.menu[2].length }));
     if (o.queue) secs.push(L.queue_join.make(o.queue));
@@ -4326,7 +4411,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     const se = story.els.find((e) => e.t === 'story'); se.c.side = 'left';
     items(se, o.story.map((s) => [s[0], s[1], P + s[2]]));
     const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
-    const secs = [hero, L.show_words.make({ title: o.words }), spot, L.shop.make({ eyebrow: o.shopTitle[0], title: o.shopTitle[1] }), gal, story, tilt,
+    const secs = [hero, L.ticker_band.make({ words: o.ticker || ['New arrivals', 'Order online', 'Pick up or delivery', 'Made with care'] }), L.show_words.make({ title: o.words }), spot, L.shop.make({ eyebrow: o.shopTitle[0], title: o.shopTitle[1] }), gal, story, tilt,
       L.show_stats.make({ title: o.statsTitle, items: o.stats }),
       Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }),
       L.contact.make({ title: o.contact || 'Get in touch', formTitle: o.formTitle || 'Send us a message' })];
@@ -6869,7 +6954,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'],
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['queue', 'Scan & Queue', 'users'],
-    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers']
+    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text']
   ];
   function newElement(kind, site) {
     const E = (t, w, h, s, c) => ({ id: WB.uid('e'), t, x: 0, y: 0, w, h, z: 5, s: s || {}, c: c == null ? '' : c, m: null, a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
@@ -6899,6 +6984,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'slides': return E('slides', 1200, 640, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.slides)));
       case 'compare': return E('compare', 900, 560, { radius: 24 }, { before: '', after: '', bl: 'Before', al: 'After', pos: 50 });
       case 'story': return E('story', 1080, 560, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.story)));
+      case 'ticker': return Object.assign(E('ticker', 1200, 70, { font: 'head', size: 30, weight: 600, color: '@onaccent', bg: '@accent', upper: true, ls: 1 }, { text: 'Fresh every day\nMade with care\nOrder ahead\nSee you soon', sep: '✦', speed: 'normal', dir: 'left', pause: true, soft: true, style: 'solid', tilt: 0 }), { a: { type: 'none' } });
     }
   }
 
@@ -8771,7 +8857,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (sec) { insp.innerHTML = sectionPanel(sec); return; }
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
-    const TYPE_NAME = { heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const TYPE_NAME = { ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)']];
@@ -8864,6 +8950,20 @@ WB.AI_DEMO_PLAN = function (a) {
             '<div class="i-note">Like Apple’s highlights: big photo cards glide across, and visitors can swipe or tap the dots. Use photos in the same shape for the best look.</div>'
             : row('Photo side', C.seg('el', 'c.side', cs.side || 'right', [['left', 'Left'], ['right', 'Right']])) + row('Text colour', C.color('el', 's.color', s.color || '@text')) + row('Highlight', C.color('el', 's.accent', s.accent || '@accent')) +
             '<div class="i-note">The section holds still while visitors scroll, and each feature lights up in turn with its own photo. Press <b>Preview</b> to try it.</div>'));
+      }
+      if (t === 'ticker') {
+        const tc = el.c || {};
+        h += grp('tk', 'Moving ticker', row('Words', C.area('el', 'c.text', tc.text || '', 'One per line')) + '<div class="i-note" style="margin-top:0">One word or short phrase per line. They scroll across the page, round and round.</div>' +
+          row('Between words', C.seg('el', 'c.sep', tc.sep == null ? '✦' : tc.sep, [['✦', '✦'], ['•', '•'], ['—', '—'], ['★', '★'], ['/', '/'], ['', 'None']])) +
+          row('Speed', C.seg('el', 'c.speed', tc.speed || 'normal', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])) +
+          row('Direction', C.seg('el', 'c.dir', tc.dir || 'left', [['left', '← Left'], ['right', 'Right →']])) +
+          row('Style', C.seg('el', 'c.style', tc.style || 'solid', [['solid', 'Solid'], ['outline', 'Outline'], ['mix', 'Mix']])) +
+          row('Tilt', C.range('el', 'c.tilt', tc.tilt || 0, -6, 6, 0.5, '°')) +
+          '<div class="i-2">' + C.chk('el', 'c.pause', tc.pause !== false, 'Pause on hover') + C.chk('el', 'c.soft', tc.soft !== false, 'Soft edges') + '</div>');
+        h += grp('tkt', 'Text', row('Font', fontSelect('el', 's.font', s.font || 'head', true)) + row('Size', C.range('el', 's.size', s.size || 30, 12, 160, 1, pxF)) +
+          row('Weight', C.sel('el', 's.weight', s.weight || 600, [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semi-bold'], [700, 'Bold'], [800, 'Extra bold']])) +
+          row('Colour', C.color('el', 's.color', s.color || '@text')) + row('Band colour', C.color('el', 's.bg', s.bg || '', true)) +
+          row('Spacing', C.range('el', 's.ls', s.ls || 0, -3, 20, 0.5, pxF)) + '<div class="i-2">' + C.chk('el', 's.upper', s.upper, 'CAPITALS') + C.chk('el', 's.italic', s.italic, 'Italic') + '</div>');
       }
       if (t === 'compare') {
         const cs = el.c || {};
