@@ -10907,15 +10907,15 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     '.dm-chk{display:grid;gap:6px;margin:12px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);font-size:13.5px}.dm-chk div{display:flex;gap:9px;align-items:flex-start;line-height:1.45}.dm-chk i{font-style:normal;width:18px;flex:none;text-align:center}' +
     '.dm-feat{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:8px}.dm-feat li{display:flex;gap:10px;font-size:14px;line-height:1.45}.dm-feat i{font-style:normal}.dm-err{color:#ff9b9b;font-size:13px;margin:6px 0 0}' +
     '.dm-sell{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}.dm details{margin-top:14px;font-size:13px}.dm summary{cursor:pointer;color:#b9b0ff}.dm-auto{font-size:12px;color:#9a9ab0;margin:6px 0 0}' +
-    '@media(max-width:560px){.dm-choice{grid-template-columns:1fr}}';
+    '.modal.wide:has(.dm){width:min(700px,100%)}@media(max-width:560px){.dm-choice{grid-template-columns:1fr}}';
 
   WB.openDomain = function (row) {
     const { modal, Store, esc, toast, confirmBox, $, upgradeModal } = D();
     const api = Store.domain(row);
-    const m = modal('<style>' + CSS + '</style><div class="dm"><div class="bkm-h"><div><small>YOUR OWN WEB ADDRESS</small><h2>' + esc(row.name || 'Website') + '</h2></div><button class="btn sm ghost" data-x>Close</button></div><div class="dm-b"></div></div>', 'wide');
+    const m = modal('<style>' + CSS + '</style><div class="dm"><div class="bkm-h"><div><small>YOUR OWN WEB ADDRESS</small><h2>' + esc(row.name || 'Website') + '</h2></div><button class="btn sm ghost" data-x>Close</button></div><div class="dm-b"></div></div>', { wide: true });
     let timer = null, autoLeft = 0, view = 'start', lookTyped = null;
     const stopAuto = () => { if (timer) clearTimeout(timer); timer = null; };
-    const close = () => { stopAuto(); m.close(); };
+    const close = () => { stopAuto(); m.close(); const g = document.getElementById('d-grid'); if (g && WB.domainBadges) WB.domainBadges(g, [row]); };
     $('[data-x]', m).onclick = close;
     const body = $('.dm-b', m);
     let st = null;
@@ -11069,7 +11069,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       if (!(await confirmBox('Disconnect ' + st.domain + '?', 'Your website will stop showing at this address. Your webescapade.com link keeps working. You can connect it again later.', 'Disconnect', true))) return;
       view = 'start'; lookTyped = null; run(api.remove);
     }
-    autoLeft = 10; // about 5 minutes of automatic checks while the window is open
+    autoLeft = WB.DOMAIN_AUTO == null ? 10 : WB.DOMAIN_AUTO; // about 5 minutes of automatic checks while the window is open
     run(async () => { const s = await api.status(); return s.domain && s.status !== 'active' && api.check ? await api.check().catch(() => s) : s; });
   };
 
