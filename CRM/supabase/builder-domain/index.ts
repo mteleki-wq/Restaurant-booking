@@ -1,5 +1,5 @@
 // Webescapade Site Builder — "Your own web address" (Platinum).
-// POST { action: "status" | "connect" | "check" | "remove", site, domain? }
+// POST { action: "status" | "inspect" | "connect" | "check" | "remove", site, domain? }
 // Uses Cloudflare for SaaS custom hostnames. Secrets (set by Marc in Supabase):
 //   CF_API_TOKEN   — Cloudflare API token with "SSL and Certificates: Edit" on the zone
 //   CF_ZONE_ID     — the zone that holds the fallback origin
@@ -37,6 +37,42 @@ function tidy(raw: string) {
   if (d === apex) d = "www." + apex; // registrars can't point the bare name with a CNAME, so we use www
   return { domain: d, apex };
 }
+
+// ---- look at the customer's DNS so the panel can guide them (public DNS over HTTPS) ----
+async function doh(name: string, type: string) {
+  try {
+    const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(4000) });
+    const j = await r.json();
+    return { status: j.Status as number, ans: ((j.Answer || []) as any[]).map((a) => ({ type: a.type, data: String(a.data || "").replace(/\.$/, "").toLowerCase() })) };
+  } catch (_) { return { status: -1, ans: [] as any[] }; }
+}
+const PROVIDERS: [RegExp, string][] = [
+  [/\.ns\.cloudflare\.com$/, "cloudflare"], [/domaincontrol\.com$/, "godaddy"], [/(crazydomains\.com(\.au)?|dnspackage\.com)$/, "crazydomains"],
+  [/(nameserver\.net\.au|ventraip\.(net|com)\.au|dns-service\.net\.au)$/, "ventraip"], [/hostingplatform\.net\.au$/, "cpanel"], [/registrar-servers\.com$/, "namecheap"], [/netregistry\.net$/, "netregistry"],
+  [/wixdns\.net$/, "wix"], [/(googledomains\.com|squarespacedns\.com|squarespace\.com)$/, "squarespace"], [/awsdns/, "route53"],
+  [/dns-parking\.com$|hostinger/, "hostinger"], [/ui-dns\./, "ionos"], [/(syrahost|digitalpacific|hostgator|bluehost|panthur|zuver|cpcloud)/, "cpanel"],
+];
+async function inspect(domain: string, apex: string) {
+  const ns = await doh(apex, "NS");
+  const nsNames = ns.ans.filter((a) => a.type === 2).map((a) => a.data);
+  const provider = (PROVIDERS.find(([re]) => nsNames.some((n) => re.test(n))) || [null, "other"])[1];
+  const registered = !(ns.status === 3);
+  const cn = await doh(domain, "CNAME");
+  const cname = cn.ans.filter((a) => a.type === 5).map((a) => a.data)[0] || null;
+  const aRec = cname ? [] : (await doh(domain, "A")).ans.filter((a) => a.type === 1).map((a) => a.data);
+  const mx = (await doh(apex, "MX")).ans.some((a) => a.type === 15);
+  const www = !cname && !aRec.length ? "missing" : cname && TARGET && cname === TARGET ? "ok" : "other";
+  let apexState = "unknown";
+  if (domain !== apex) {
+    try {
+      const r = await fetch(`http://${apex}/`, { redirect: "manual", signal: AbortSignal.timeout(5000) });
+      const loc = (r.headers.get("location") || "").toLowerCase();
+      apexState = r.status >= 300 && r.status < 400 && loc.includes(domain) ? "ok" : "no";
+    } catch (_) { apexState = "no"; }
+  }
+  return { provider, nameservers: nsNames.slice(0, 4), registered, www, www_points_to: cname || aRec[0] || null, email: mx, apex_redirect: apexState };
+}
+
 const BLOCK = /(^|\.)(webescapade\.com|github\.io|supabase\.co|cloudflare\.com|google\.com|facebook\.com|instagram\.com)$/;
 
 function view(row: any) {
@@ -72,6 +108,11 @@ Deno.serve(async (req) => {
 
     if (action === "status") return json({ ...base, ...view(row) });
     if (!platinum) return json({ ...base, error: "Your own web address is part of Platinum." }, 403);
+    if (action === "inspect") {
+      const t = tidy(b?.domain || row?.domain);
+      if (!t) return json({ ...base, ...view(row), error: "That doesn’t look like a web address. Type it like dailygrind.com.au" }, 400);
+      return json({ ...base, ...view(row), look: { domain: t.domain, apex: t.apex, ...(await inspect(t.domain, t.apex)) } });
+    }
     if (!ready) return json({ ...base, error: "Your own web address is being switched on. Marc will let you know when it’s ready." }, 503);
 
     if (action === "remove") {
@@ -95,7 +136,7 @@ Deno.serve(async (req) => {
       }
       const rec = { site_id: site, domain: t.domain, apex: t.apex, cf_id: cfId, status, ssl_status: ssl, last_error: err, checked_at: new Date().toISOString() };
       const up = await db("builder_domains?on_conflict=site_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(rec) });
-      return json({ ...base, ...view(up?.[0] || rec) });
+      return json({ ...base, ...view(up?.[0] || rec), look: { domain: t.domain, apex: t.apex, ...(await inspect(t.domain, t.apex)) } });
     }
 
     if (action === "check") {
@@ -108,7 +149,8 @@ Deno.serve(async (req) => {
       const patch: any = { status: live ? "active" : "pending", ssl_status: h.ssl?.status || null, last_error: live ? null : (errs[0] ? String(errs[0]).slice(0, 300) : null), checked_at: new Date().toISOString() };
       if (live && row.status !== "active") patch.active_at = new Date().toISOString();
       const up = await db(`builder_domains?site_id=eq.${site}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch) });
-      return json({ ...base, ...view(up?.[0] || { ...row, ...patch }) });
+      const look = live ? null : { domain: row.domain, apex: row.apex, ...(await inspect(row.domain, row.apex || row.domain)) };
+      return json({ ...base, ...view(up?.[0] || { ...row, ...patch }), look });
     }
     return json({ error: "Unknown action." }, 400);
   } catch (e) {
