@@ -30,6 +30,9 @@ body{min-height:100vh}
 .wb-badge{position:fixed;left:14px;bottom:14px;z-index:90;display:flex;align-items:center;gap:7px;padding:7px 12px 7px 9px;border-radius:99px;background:rgba(12,12,20,.82);color:#fff;font:600 11.5px/1 system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:.85;transition:opacity .2s}
 .wb-badge:hover{opacity:1}
 @media (max-width:600px){body.wb-has-x .wb-badge{display:none}}
+.wb-credit{text-align:center;padding:16px 16px 20px;font:12px/1.4 system-ui,sans-serif}
+.wb-credit a{color:inherit;text-decoration:none;opacity:.7}
+.wb-credit a:hover{opacity:1;text-decoration:underline}
 .wb-badge i{width:14px;height:14px;border-radius:4px;background:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee)}
 </style>
 </head>
@@ -3569,7 +3572,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   const CFG = Object.assign({ supabaseUrl: '', supabaseKey: '', badge: true }, window.WB_CONFIG || {});
   WB.injectCSS();
   const q = new URLSearchParams(location.search);
-  let slug = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  let slug = (q.get('s') || window.WB_SLUG || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
   // a business's own address (e.g. www.dailygrind.com.au) serves this viewer without ?s=
   const ownHost = !/(^|\.)(webescapade\.com|github\.io)$|^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname) && location.protocol !== 'file:';
   const localId = q.get('local');
@@ -3602,6 +3605,45 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     if (!CFG.supabaseUrl || !CFG.supabaseKey) throw new Error('This viewer has not been connected to the database yet.');
     const j = await rpc('get_published_site', { p_slug: slug });
     return j && j.site ? j : null;
+  }
+
+
+  /* ---------- search engines: title, description, canonical address, sharing tags ---------- */
+  function seoText(site) {
+    let out = '';
+    const pg = site.pages[0];
+    (pg && pg.sections || []).some((sec) => (sec.els || sec.elements || []).some((el) => {
+      if (el.t !== 'text') return false;
+      const t = String(el.c || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+      if (t.length > 50) { out = t; return true; }
+      return false;
+    }));
+    return out.length > 158 ? out.slice(0, 155).replace(/\s+\S*$/, '') + '…' : out;
+  }
+  function headTag(sel, make) { let n = document.head.querySelector(sel); if (!n) { n = make(); document.head.appendChild(n); } return n; }
+  function setMeta(attr, key, val) { if (!val) return; headTag('meta[' + attr + '="' + key + '"]', () => { const m = document.createElement('meta'); m.setAttribute(attr, key); return m; }).setAttribute('content', val); }
+  function seoHead(site, page, data) {
+    const st = site.settings || {};
+    const desc = (st.description || '').trim() || seoText(site);
+    const first = page === site.pages[0];
+    const sub = first ? '' : 'p=' + encodeURIComponent(page.slug || '');
+    let canon = '';
+    if (ownHost && !q.get('s')) canon = location.origin + '/' + (sub ? '?' + sub : '');
+    else if (data.domain) canon = 'https://' + data.domain + '/' + (sub ? '?' + sub : '');
+    else canon = 'https://webescapade.com/sites/?s=' + encodeURIComponent(data.slug) + (sub ? '&' + sub : '');
+    const fixed = document.head.querySelector('link[rel=canonical][data-fixed]');
+    if (!fixed) headTag('link[rel=canonical]', () => { const l = document.createElement('link'); l.rel = 'canonical'; return l; }).href = canon;
+    setMeta('name', 'description', desc);
+    setMeta('property', 'og:title', document.title);
+    setMeta('property', 'og:description', desc);
+    setMeta('property', 'og:type', 'website');
+    setMeta('property', 'og:url', fixed ? fixed.href : canon);
+    let img = '';
+    const src = (v) => String((v && typeof v === 'object' ? (v.src || v.url) : v) || '');
+    (site.pages[0].sections || []).some((sec) => { const bg = sec.bg || {}; const u = src(bg.image || (bg.images && bg.images[0])); if (/^https:/.test(u)) { img = u; return true; } return (sec.els || sec.elements || []).some((el) => { const v = el.t === 'image' ? src(el.c) : ''; if (/^https:/.test(v)) { img = v; return true; } return false; }); });
+    setMeta('property', 'og:image', img);
+    setMeta('name', 'twitter:card', img ? 'summary_large_image' : 'summary');
+    if (st.noindex || /^wbtest/.test(data.slug || '')) setMeta('name', 'robots', 'noindex');
   }
 
   let state = null, stop = null, device = null;
@@ -3740,16 +3782,12 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     if (!data) return notFound();
     const site = WB.normalizeSite(data.site);
     const page = site.pages.find((p) => p.slug === pslug) || site.pages[0];
-    const base = localId ? '?local=' + encodeURIComponent(localId) : (ownHost && !q.get('s')) ? '/?' : '?s=' + encodeURIComponent(data.slug);
+    const base = localId ? '?local=' + encodeURIComponent(localId) : (ownHost && !q.get('s')) ? '/?' : (window.WB_SLUG && !q.get('s')) ? '?' : '?s=' + encodeURIComponent(data.slug);
     state = { site, page, base, slug: data.slug, plan: data.plan || 'standard', shop: { products: [], enabled: false } };
     try { state.shop = (await loadShop(data.slug)) || state.shop; } catch (e) { console.warn('shop', e); }
     const t = (site.settings.title || site.name);
     document.title = page === site.pages[0] ? t : page.name + ' — ' + t;
-    if (site.settings.description) {
-      let m = document.querySelector('meta[name=description]');
-      if (!m) { m = document.createElement('meta'); m.name = 'description'; document.head.appendChild(m); }
-      m.content = site.settings.description;
-    }
+    if (!localId) { try { seoHead(site, page, data); } catch (e) { /* never break the site */ } }
     document.documentElement.style.background = WB.color(site.theme.colors.bg, '#ffffff');
     WB.loadFonts(site);
     draw();
@@ -3771,6 +3809,17 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       b.className = 'wb-badge'; b.href = 'https://webescapade.com/site-builder/?ref=badge'; b.target = '_blank'; b.rel = 'noopener';
       b.innerHTML = '<i></i>Made with Webescapade';
       document.body.appendChild(b);
+    } else if (CFG.badge && state.plan === 'platinum' && site.settings.credit !== false) {   // Platinum: a quiet credit line at the very bottom, which they can switch off
+      const c = document.createElement('div');
+      c.className = 'wb-credit';
+      const secs = mount.querySelectorAll('.wb-sec'), last = secs[secs.length - 1];
+      const clear = (x) => !x || /rgba\(0, 0, 0, 0\)|transparent/.test(x);
+      let lb = last ? getComputedStyle(last).backgroundColor : '';
+      if (clear(lb) && last) { const l = last.querySelector(':scope > .wb-bg'); if (l) lb = getComputedStyle(l).backgroundColor; }
+      c.style.background = !clear(lb) ? lb : WB.color(site.theme.colors.bg, '#ffffff');
+      c.style.color = WB.color(site.theme.colors.muted || site.theme.colors.text, '#777777');
+      c.innerHTML = '<a href="https://webescapade.com/site-builder/">Website by Webescapade</a>';
+      document.body.appendChild(c);
     }
   })();
 })();
