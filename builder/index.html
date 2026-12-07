@@ -608,6 +608,7 @@ a{color:var(--ui-a2)}
     terracotta: { label: 'Terracotta', bg: '#fbf4ee', surface: '#ffffff', text: '#2b1d17', muted: '#7a6257', accent: '#c0583b', accent2: '#e3a63b', onaccent: '#ffffff' },
     sage:       { label: 'Sage',       bg: '#f3f5ef', surface: '#ffffff', text: '#243127', muted: '#66756a', accent: '#6b8f71', accent2: '#c9a27e', onaccent: '#ffffff' },
     blush:      { label: 'Blush',      bg: '#fff6f6', surface: '#ffffff', text: '#3a2430', muted: '#8a6b78', accent: '#d16d8e', accent2: '#7c5c9e', onaccent: '#ffffff' },
+    claret:     { label: 'Claret',     bg: '#fbf8f5', surface: '#ffffff', text: '#2a1219', muted: '#6d5560', accent: '#7a1f3d', accent2: '#c9a24a', onaccent: '#ffffff' },
     ocean:      { label: 'Ocean',      bg: '#f2f7fb', surface: '#ffffff', text: '#0f2233', muted: '#5a7184', accent: '#0e7490', accent2: '#f59e0b', onaccent: '#ffffff' },
     forest:     { label: 'Forest',     bg: '#0f1a14', surface: '#17261d', text: '#eef5ee', muted: '#9fb3a5', accent: '#7fc29b', accent2: '#e8c07a', onaccent: '#0f1a14' },
     mono:       { label: 'Mono',       bg: '#ffffff', surface: '#f4f4f5', text: '#111111', muted: '#6b6b6b', accent: '#111111', accent2: '#ef4444', onaccent: '#ffffff' }
@@ -2673,7 +2674,7 @@ a{color:var(--ui-a2)}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.LIVE_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.LIVE_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -3068,6 +3069,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     };
     if (c.kind === 'colours') colours(box, c, ctx, after, still);
     else if (c.kind === 'move') move(box, c, ctx, after, still);
+    else if (c.kind === 'func' && WB.fnQuote) WB.fnQuote(box, c, ctx, after, still);
     else paint(box, c, ctx, after, still);
     if (still) { const t = document.createElement('div'); t.className = 'wb-qt-tag'; t.textContent = 'Platinum · try it in Preview and on your live site'; box.appendChild(t); }
   };
@@ -3094,6 +3096,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
         .catch((er) => { msg.textContent = (er && er.message) || 'Sorry, that did not send. Please try again.'; btn.disabled = false; });
     });
   }
+  WB._qt = { requestForm: (c, x) => requestForm(c, x), wireRequest: (b, c, ctx, s, d) => wireRequest(b, c, ctx, s, d), esc, money };
   const line = (a, b, strong) => '<div class="wb-qt-line' + (strong ? ' tot' : '') + '"><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
 
   /* ----- colour visualiser ----- */
@@ -3317,6 +3320,250 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
 .wb-qt-hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
 .wb-qt-done{text-align:center;padding:10px 0}.wb-qt-done>span{display:inline-grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--qt-acc);color:var(--qt-on);font-size:26px;margin-bottom:8px}
 .wb-qt-done>b{display:block;font:600 22px var(--f-head);margin-bottom:4px}.wb-qt-done p{margin:0;color:var(--qt-mut)}
+`;
+})(window);
+
+/* =====================================================================
+   Webescapade Site Builder — Function estimate (function centres).
+   Same model as Function Deluxe: rooms with capacities per layout, room hire
+   and minimum spend by day, food and drinks packages per guest, extras,
+   Sunday and public holiday rates, day sessions, deposit, and an illustrated
+   table-styling preview (flowers, linen, chairs, sashes). Platinum.
+   ===================================================================== */
+(function (global) {
+  'use strict';
+  const WB = global.WB;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = (n) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(n);
+  const num = (v, d) => { v = Number(v); return Number.isFinite(v) ? v : d; };
+
+  WB.FN_LAYOUTS = [
+    ['banquet', 'Seated with dance floor', 'Round tables around a dance floor'],
+    ['cocktail', 'Cocktail', 'Standing, with high bar tables'],
+    ['theatre', 'Theatre', 'Rows of chairs facing the stage'],
+    ['boardroom', 'Boardroom', 'One long table for meetings']
+  ];
+  const DAYS = [['wd', 'Mon–Thu'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
+  WB.FN_DAYS = DAYS;
+  WB.QT_DEFAULTS.func = {
+    kind: 'func',
+    rooms: [
+      { name: 'Grand Ballroom', cap: { banquet: 380, cocktail: 550, theatre: 500, boardroom: 0 }, hire: { wd: 1500, fri: 2500, sat: 3500, sun: 2800 }, min: { wd: 12000, fri: 20000, sat: 30000, sun: 24000 } },
+      { name: 'Crystal Room', cap: { banquet: 160, cocktail: 220, theatre: 180, boardroom: 40 }, hire: { wd: 900, fri: 1500, sat: 2200, sun: 1800 }, min: { wd: 5000, fri: 9000, sat: 13000, sun: 10000 } },
+      { name: 'Terrace Lounge', cap: { banquet: 60, cocktail: 120, theatre: 0, boardroom: 24 }, hire: { wd: 500, fri: 800, sat: 1200, sun: 950 }, min: { wd: 2000, fri: 3500, sat: 5000, sun: 4000 } }
+    ],
+    types: 'Wedding\nEngagement\nCorporate event\nChristening\nFormal or debutante ball\nBirthday\nSports presentation night\nCultural celebration',
+    food: 'Silver banquet (shared entrée, 2 mains) | 95\nGold banquet (3 courses, alternate drop) | 115\nPlatinum (canapés, 3 courses, dessert station) | 139\nCocktail canapés and grazing table | 65\nFamily lunch | 69\nConference day (teas and lunch) | 59',
+    drinks: 'Bar tab on consumption | 0\nSoft drinks, tea and coffee | 15\nStandard drinks, 5 hours | 35\nPremium drinks, 5 hours | 50',
+    extras: 'Ceiling drapes and fairy lights | 1200\nBridal or head table styling | 650\nFloral centrepieces | 15 | guest\nChair covers and sashes | 6 | guest\nCake by our cake chef | 8 | guest\nDJ and lighting, 5 hours | 1100\nPhoto booth, 3 hours | 750\nDancing on clouds (first dance) | 450\nCandles and lanterns | 4 | guest\nBalloon arch | 450\nSecurity guard | 380',
+    layouts: ['banquet', 'cocktail', 'theatre', 'boardroom'],
+    dayLabel: 'Day (11am – 4pm)', eveLabel: 'Evening (6pm – midnight)', dayHire: 60, dayMin: 50,
+    sunday: 10, holiday: 15,
+    holidays: '2026-12-25 Christmas Day\n2026-12-26 Boxing Day\n2026-12-28 Boxing Day (additional)\n2027-01-01 New Year’s Day\n2027-01-26 Australia Day\n2027-03-26 Good Friday\n2027-03-27 Easter Saturday\n2027-03-28 Easter Sunday\n2027-03-29 Easter Monday\n2027-04-25 Anzac Day\n2027-06-14 King’s Birthday\n2027-10-04 Labour Day\n2027-12-25 Christmas Day\n2027-12-27 Christmas (additional)\n2027-12-28 Boxing Day (additional)',
+    deposit: 25, depositMin: 1000, spreadLow: 5, spreadHigh: 10, styling: true, guests: 120,
+    btn: 'Send my enquiry', success: 'Thank you! Our events coordinator will be in touch to talk about your function.',
+    note: 'Prices include GST. A guide only: your coordinator confirms the final quote at your consultation.'
+  };
+
+  // "Name | price | guest" lines → [{ name, price, perGuest, tag }]
+  WB.fnList = function (txt, withPer) {
+    return String(txt || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((p) => p[0])
+      .map((p, i) => { const n = p[0].slice(0, 90); const o = { id: 'i' + i, name: n, price: Math.max(0, num(String(p[1] || '0').replace(/[$,\s]/g, ''), 0)) };
+        if (withPer) { o.perGuest = /guest|pp|person|head/i.test(p[2] || ''); o.tag = fnTag(n); } return o; }).slice(0, 30);
+  };
+  function fnTag(n) {
+    n = n.toLowerCase();
+    if (/drape|fairy/.test(n)) return 'drape'; if (/\bdj\b|lighting/.test(n)) return 'dj'; if (/cloud/.test(n)) return 'clouds';
+    if (/balloon/.test(n)) return 'balloon'; if (/cake/.test(n)) return 'cake'; if (/candle|lantern/.test(n)) return 'candles';
+    if (/centrepiece|centerpiece|floral|flower/.test(n)) return 'centre'; return '';
+  }
+  WB.fnHolidays = function (txt) {
+    const o = {}; String(txt || '').split('\n').forEach((l) => { const m = /^(\d{4}-\d{2}-\d{2})\s*(.*)$/.exec(l.trim()); if (m) o[m[1]] = m[2] || 'Public holiday'; }); return o;
+  };
+  const dayKey = (iso) => { const d = new Date(iso + 'T12:00:00'); const w = d.getDay(); return w === 0 ? 'sun' : w === 6 ? 'sat' : w === 5 ? 'fri' : 'wd'; };
+
+  WB.fnCalc = function (c, e) {
+    const rooms = (c.rooms || []).filter((r) => r && r.name);
+    const r = rooms[e.room] || rooms[0]; if (!r) return { ok: false, err: 'No rooms set up yet' };
+    const ph = WB.fnHolidays(c.holidays)[e.date], dt = ph ? 'ph' : dayKey(e.date), key = dt === 'ph' ? 'sat' : dt, day = e.sess === 'day';
+    const g = Math.max(1, Math.round(num(e.guests, 1)));
+    const food = WB.fnList(c.food)[e.food] || { name: 'Food', price: 0 }, bev = WB.fnList(c.drinks)[e.bev] || { name: 'Drinks', price: 0 };
+    const hire = num(r.hire && r.hire[key], 0) * (day ? num(c.dayHire, 100) / 100 : 1), fnb = g * (food.price + bev.price);
+    const rate = dt === 'ph' ? num(c.holiday, 0) / 100 : dt === 'sun' ? num(c.sunday, 0) / 100 : 0, sur = fnb * rate;
+    const X = WB.fnList(c.extras, true), ex = (e.extras || []).map((i) => X[i]).filter(Boolean).map((x) => ({ name: x.name, amt: x.perGuest ? x.price * g : x.price, tag: x.tag }));
+    if (c.styling !== false) {
+      const L = WB.FN_LOOK, fl = L.flower.find((x) => x.id === e.flower) || L.flower[0], cl = L.cloth.find((x) => x.id === e.cloth) || L.cloth[0];
+      if (fl.pp && ex.some((x) => x.tag === 'centre')) ex.push({ name: fl.name + ' upgrade', amt: fl.pp * g });
+      if (cl.pp) ex.push({ name: cl.name + ' linen', amt: cl.pp * g });
+    }
+    const min = num(r.min && r.min[key], 0) * (day ? num(c.dayMin, 100) / 100 : 1), top = Math.max(0, min - (fnb + sur));
+    const total = hire + fnb + sur + ex.reduce((a, x) => a + x.amt, 0) + top, r50 = (n) => Math.round(n / 50) * 50;
+    const cap = num(r.cap && r.cap[e.style], 0);
+    return { ok: true, r, ph, dt, day, hire, fnb, food, bev, g, rate, sur, ex, min, top, total, cap, fits: cap >= g,
+      lo: r50(total * (1 - num(c.spreadLow, 5) / 100)), hi: r50(total * (1 + num(c.spreadHigh, 10) / 100)),
+      dep: Math.max(num(c.depositMin, 0), Math.round(total * num(c.deposit, 25) / 1000) * 10), pp: total / g };
+  };
+
+  /* ---------- floor plans: how each layout looks from above ---------- */
+  WB.fnPlan = function (k) {
+    const S = '<svg viewBox="0 0 120 80" aria-hidden="true">', room = '<rect x="2" y="2" width="116" height="76" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/>';
+    const round = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="6.5" fill="currentColor" fill-opacity=".85"/>' + [0, 1, 2, 3, 4, 5].map((i) => { const a = i * Math.PI / 3; return '<circle cx="' + (x + Math.cos(a) * 9.5).toFixed(1) + '" cy="' + (y + Math.sin(a) * 9.5).toFixed(1) + '" r="1.7" fill="currentColor" fill-opacity=".55"/>'; }).join('');
+    if (k === 'banquet') return S + room + '<rect x="44" y="28" width="32" height="24" rx="2" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="2 2"/>' + [[20, 20], [20, 60], [100, 20], [100, 60], [60, 14], [60, 66], [37, 66], [83, 66], [37, 14], [83, 14]].map((p) => round(p[0], p[1])).join('') + '</svg>';
+    if (k === 'cocktail') return S + room + '<rect x="8" y="8" width="34" height="7" rx="3" fill="currentColor" fill-opacity=".8"/>' + [[30, 34], [56, 26], [82, 36], [44, 56], [72, 58], [98, 60], [100, 18]].map((p) => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="currentColor" fill-opacity=".85"/>' + [0, 1, 2, 3].map((i) => '<circle cx="' + (p[0] + Math.cos(i * 1.57 + .6) * 8).toFixed(1) + '" cy="' + (p[1] + Math.sin(i * 1.57 + .6) * 8).toFixed(1) + '" r="1.6" fill="currentColor" fill-opacity=".45"/>').join('')).join('') + '</svg>';
+    if (k === 'theatre') { let o = S + room + '<rect x="30" y="7" width="60" height="9" rx="2" fill="currentColor" fill-opacity=".8"/>'; for (let r = 0; r < 6; r++) for (let i = 0; i < 12; i++) { if (i === 5 || i === 6) continue; o += '<rect x="' + (14 + i * 8) + '" y="' + (26 + r * 8) + '" width="5" height="4.5" rx="1" fill="currentColor" fill-opacity=".7"/>'; } return o + '</svg>'; }
+    let o = S + room + '<rect x="26" y="31" width="68" height="18" rx="8" fill="currentColor" fill-opacity=".8"/>';
+    for (let i = 0; i < 7; i++) o += '<circle cx="' + (32 + i * 9.3).toFixed(1) + '" cy="25" r="2.4" fill="currentColor" fill-opacity=".55"/><circle cx="' + (32 + i * 9.3).toFixed(1) + '" cy="55" r="2.4" fill="currentColor" fill-opacity=".55"/>';
+    return o + '<circle cx="19" cy="40" r="2.4" fill="currentColor" fill-opacity=".55"/><circle cx="101" cy="40" r="2.4" fill="currentColor" fill-opacity=".55"/><rect x="104" y="30" width="3" height="20" fill="currentColor" fill-opacity=".4"/></svg>';
+  };
+
+  /* ---------- table-styling illustration (from Function Deluxe) ---------- */
+const LOOK = WB.FN_LOOK ={
+ flower:[{id:'white',name:'White roses',pp:0,c:['#fffaf2','#f1e8da','#ffffff','#f7efe1']},{id:'blush',name:'Blush pink roses',pp:0,c:['#f6c9d3','#f0a9bb','#fbe3e8','#e891a8']},{id:'burgundy',name:'Burgundy and blush',pp:3,c:['#7a1730','#f0b8c6','#fdf3f0','#a32647']},{id:'garden',name:'Mixed garden',pp:5,c:['#f7d27a','#f0a9bb','#ffffff','#c86b98','#e6865a']},{id:'hydrangea',name:'Blue hydrangea',pp:2,c:['#a9c4e8','#cddcf2','#ffffff','#8fb1de']}],
+ cloth:[{id:'ivory',name:'Ivory',pp:0,c:['#f6efe2','#e3d6c1']},{id:'white',name:'White',pp:0,c:['#ffffff','#e6e7ec']},{id:'black',name:'Black',pp:3,c:['#26232a','#111014']},{id:'blush',name:'Blush',pp:3,c:['#f3d3d6','#ddb0b6']},{id:'champagne',name:'Champagne',pp:3,c:['#ead8b0','#cdb584']},{id:'sage',name:'Sage',pp:3,c:['#cfdac6','#adbea1']}],
+ chair:[{id:'gold',name:'Gold Chiavari',c:'#c9a24a'},{id:'silver',name:'Silver Chiavari',c:'#c4c8cf'},{id:'white',name:'White Chiavari',c:'#f4f4f2'},{id:'covered',name:'Covers with sash',c:'#f7f4ee'}],
+ sash:[{id:'ivory',name:'Ivory',c:'#e9dcc3'},{id:'blush',name:'Blush',c:'#efb3c2'},{id:'burgundy',name:'Burgundy',c:'#7a1730'},{id:'gold',name:'Gold',c:'#c9a24a'},{id:'navy',name:'Navy',c:'#22345a'},{id:'sage',name:'Sage',c:'#9fb48f'}]};
+const lk = (k,id)=>LOOK[k].find(x=>x.id===id)||LOOK[k][0];
+function lookText(e){return`${lk('flower',e.flower).name} · ${lk('cloth',e.cloth).name} linen · ${e.chair==='covered'?'Chair covers with '+lk('sash',e.sash).name.toLowerCase()+' sash':lk('chair',e.chair).name}`}
+function chairSvg(x,y,s,e,back){const ch=lk('chair',e.chair);
+ if(e.chair==='covered'){const sa=lk('sash',e.sash).c;return`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-17 -62Q0 -70 17 -62L19 0Q0 6 -19 0Z" fill="#f7f4ee"/><path d="M-17 -62Q0 -70 17 -62L18 -50Q0 -56 -18 -50Z" fill="#ffffff" opacity=".7"/><path d="M-21 -2Q0 6 21 -2L23 30Q0 36 -23 30Z" fill="#efeae1"/><rect x="-19" y="-30" width="38" height="9" fill="${sa}"/>${back?'':`<path d="M0 -26l-12 -8v16zM0 -26l12 -8v16z" fill="${sa}"/><path d="M-3 -24l-6 22M3 -24l6 22" stroke="${sa}" stroke-width="4"/>`}</g>`}
+ const c=ch.c;let sp='';for(let i=-2;i<=2;i++)sp+=`<line x1="${i*6}" y1="-58" x2="${i*6.4}" y2="-6" stroke="${c}" stroke-width="2.2"/>`;
+ return`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-16" y="-64" width="32" height="5" rx="2" fill="${c}"/><rect x="-16" y="-36" width="32" height="3" fill="${c}"/>${sp}<line x1="-16" y1="-64" x2="-17" y2="34" stroke="${c}" stroke-width="3"/><line x1="16" y1="-64" x2="17" y2="34" stroke="${c}" stroke-width="3"/><path d="M-19 -6Q0 -1 19 -6L20 2Q0 8 -20 2Z" fill="#f3ead9"/></g>`}
+function flowersSvg(x,y,s,e,full){const f=lk('flower',e.flower).c;let o=`<g transform="translate(${x} ${y}) scale(${s})">`;
+ if(full){o+=`<path d="M-14 0L-10 -26H10L14 0Z" fill="${e.flower==='burgundy'||e.cloth==='black'?'#c9a24a':'rgba(220,235,240,.85)'}"/>`;
+  for(let i=0;i<9;i++){const a=i/9*Math.PI*2;o+=`<ellipse cx="${Math.cos(a)*34}" cy="${-40+Math.sin(a)*12}" rx="12" ry="6" fill="#6d8f5f" transform="rotate(${a*57} ${Math.cos(a)*34} ${-40+Math.sin(a)*12})"/>`}
+  const pts=[[0,-58,15],[-22,-46,13],[22,-46,13],[-12,-34,12],[12,-34,12],[-30,-34,10],[30,-34,10],[0,-40,13],[-8,-64,9],[10,-62,9]];
+  pts.forEach(([px,py,r],i)=>{const col=f[i%f.length];o+=`<circle cx="${px}" cy="${py}" r="${r}" fill="${col}"/><circle cx="${px-r*.25}" cy="${py-r*.25}" r="${r*.45}" fill="#fff" opacity=".28"/><circle cx="${px}" cy="${py}" r="${r*.3}" fill="#000" opacity=".08"/>`})}
+ else o+=`<rect x="-5" y="-22" width="10" height="22" rx="3" fill="rgba(220,235,240,.85)"/><circle cx="0" cy="-28" r="9" fill="${f[0]}"/><circle cx="-7" cy="-24" r="6" fill="${f[1]}"/><ellipse cx="7" cy="-22" rx="7" ry="3" fill="#6d8f5f"/>`;
+ return o+'</g>'}
+function tableSvg(cx,cy,s,e,main){const cl=lk('cloth',e.cloth).c,ex=e.extras,rx=210*s,ry=52*s,drop=main?105:95*s;let o='';
+ const back=main?[-0.62,-0.31,0,0.31,0.62]:[-0.5,0,0.5];back.forEach(t=>o+=chairSvg(cx+t*rx*1.05,cy-ry*.55,s*(main?1.05:1),e,1));
+ o+=`<ellipse cx="${cx}" cy="${cy+drop*.9}" rx="${rx*1.08}" ry="${ry*.6}" fill="#000" opacity=".22"/>`;
+ o+=`<path d="M${cx-rx} ${cy}C${cx-rx} ${cy+drop*.6} ${cx-rx*1.06} ${cy+drop} ${cx-rx*1.04} ${cy+drop}Q${cx} ${cy+drop+ry*.9} ${cx+rx*1.04} ${cy+drop}C${cx+rx*1.06} ${cy+drop} ${cx+rx} ${cy+drop*.6} ${cx+rx} ${cy}Z" fill="${cl[1]}"/>`;
+ for(let i=1;i<10;i++){const xx=cx-rx+i*rx/5;o+=`<path d="M${xx} ${cy+ry*.6}Q${xx+4} ${cy+drop*.6} ${xx-2} ${cy+drop+ry*.4}" stroke="${cl[0]}" stroke-opacity=".5" stroke-width="${3*s+1}" fill="none"/>`}
+ o+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${cl[0]}"/><ellipse cx="${cx-rx*.18}" cy="${cy-ry*.25}" rx="${rx*.55}" ry="${ry*.4}" fill="#fff" opacity="${e.cloth==='black'?.06:.25}"/>`;
+ const n=main?9:6;for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+.35,px=cx+Math.cos(a)*rx*.78,py=cy+Math.sin(a)*ry*.72;o+=`<ellipse cx="${px}" cy="${py}" rx="${18*s}" ry="${6*s}" fill="#ffffff" stroke="${e.cloth==='black'?'#c9a24a':'#e8e2d6'}" stroke-width="${1.5*s}"/><path d="M${px+16*s} ${py-3*s}l${2*s} ${-16*s}l${4*s} 0l${2*s} ${16*s}z" fill="rgba(255,255,255,.55)" stroke="#d6dde3" stroke-width=".8"/>`}
+ if(ex.includes('candles'))for(let i=0;i<(main?6:4);i++){const a=i/(main?6:4)*Math.PI*2,px=cx+Math.cos(a)*rx*.4,py=cy+Math.sin(a)*ry*.38;o+=`<circle cx="${px}" cy="${py-6*s}" r="${16*s}" fill="url(#lkGlow)"/><rect x="${px-4*s}" y="${py-10*s}" width="${8*s}" height="${9*s}" rx="2" fill="#fff7e0" opacity=".9"/><ellipse cx="${px}" cy="${py-12*s}" rx="${1.6*s}" ry="${3*s}" fill="#ffb347"/>`}
+ o+=flowersSvg(cx,cy+2*s,s*(main?1.9:1.2),e,ex.includes('centre'));
+ if(main)[-0.9,0.9].forEach(t=>o+=chairSvg(cx+t*rx*1.02,cy+ry*1.15,1.15,e,0));
+ return o}
+function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration of your table styling: ${esc(lookText(e))}"><defs><linearGradient id="lkWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe5d6"/><stop offset="1" stop-color="#dccbb5"/></linearGradient><linearGradient id="lkFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e5b52"/><stop offset="1" stop-color="#3b2f2a"/></linearGradient><linearGradient id="lkPar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b37a45"/><stop offset=".5" stop-color="#d9a66d"/><stop offset="1" stop-color="#8f5d32"/></linearGradient><radialGradient id="lkGlow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient><radialGradient id="lkUp"><stop offset="0" stop-color="#b06cff" stop-opacity=".75"/><stop offset="1" stop-color="#b06cff" stop-opacity="0"/></radialGradient><pattern id="lkCarpet" width="26" height="14" patternUnits="userSpaceOnUse"><rect width="26" height="14" fill="#5b4a43"/><path d="M0 7q6.5-7 13 0t13 0" stroke="#6d5a51" fill="none" stroke-width="2"/></pattern></defs>`;
+ s+=`<rect width="800" height="270" fill="url(#lkWall)"/>`;for(let i=0;i<5;i++)s+=`<rect x="${30+i*156}" y="70" width="120" height="170" fill="none" stroke="#cdbba3" stroke-width="2"/>`;
+ if(ex.includes('dj'))[90,710,300,500].forEach(x=>s+=`<ellipse cx="${x}" cy="200" rx="90" ry="120" fill="url(#lkUp)"/>`);
+ if(ex.includes('drape')){for(let i=0;i<5;i++){const x=i*160;s+=`<path d="M${x} 0Q${x+80} 74 ${x+160} 0Z" fill="#fffaf2"/><path d="M${x} 0Q${x+80} 56 ${x+160} 0" fill="none" stroke="#e8dcc9" stroke-width="2"/>`;for(let k=1;k<10;k++){const t=k/10,y=2*(1-t)*t*74;s+=`<circle cx="${x+160*t}" cy="${y}" r="8" fill="url(#lkGlow)"/><circle cx="${x+160*t}" cy="${y}" r="2.2" fill="#fff4c8"/>`}}
+  s+=`<path d="M0 0h60v270C40 180 20 80 0 0z" fill="#fffaf2" opacity=".9"/><path d="M800 0h-60v270C760 180 780 80 800 0z" fill="#fffaf2" opacity=".9"/>`}
+ else s+=`<rect width="800" height="16" fill="#e9dfd0"/>`+[120,280,520,680].map(x=>`<circle cx="${x}" cy="26" r="5" fill="#fff6d8"/><circle cx="${x}" cy="30" r="22" fill="url(#lkGlow)" opacity=".6"/>`).join('');
+ s+=`<g transform="translate(400 ${ex.includes('drape')?62:40})"><line x1="0" y1="-62" x2="0" y2="0" stroke="#c9a24a" stroke-width="2"/><circle cx="0" cy="20" r="70" fill="url(#lkGlow)" opacity=".7"/><path d="M-40 6h80l-14 26h-52z" fill="#e8c46a"/>${Array.from({length:9},(_,i)=>`<line x1="${-32+i*8}" y1="32" x2="${-32+i*8}" y2="${44+(4-Math.abs(i-4))*4}" stroke="#fff4d6" stroke-width="2"/>`).join('')}</g>`;
+ s+=`<rect y="270" width="800" height="230" fill="url(#lkCarpet)"/><rect y="270" width="800" height="230" fill="url(#lkFloor)" opacity=".55"/>`;
+ if(e.style!=='theatre'&&e.style!=='boardroom')s+=`<path d="M250 276H550L590 330H210Z" fill="url(#lkPar)"/><path d="M250 276H550L590 330H210Z" fill="none" stroke="#e9c07f" stroke-width="2"/>${[0,1,2,3,4,5].map(i=>`<line x1="${255+i*58}" y1="276" x2="${215+i*74}" y2="330" stroke="#8f5d32" stroke-opacity=".35"/>`).join('')}<ellipse cx="400" cy="300" rx="120" ry="14" fill="#fff" opacity=".18"/>`;
+ if(ex.includes('clouds'))s+=[[300,318,90],[420,312,110],[520,322,80],[370,328,70]].map(([x,y,r])=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="16" fill="#ffffff" opacity=".55"/>`).join('');
+ if(ex.includes('balloon')){const bc=[fl[0],'#ffffff',fl[1]||fl[0],'#e6c477'];for(let i=0;i<26;i++){const t=i/25,a=Math.PI*(1-t),x=120+Math.cos(a)*78+(i%3-1)*6,y=268-Math.sin(a)*128+(i%2)*8;s+=`<circle cx="${x}" cy="${y}" r="${13+(i*7)%6}" fill="${bc[i%4]}"/><circle cx="${x-4}" cy="${y-5}" r="4" fill="#fff" opacity=".35"/>`}}
+ if(ex.includes('cake'))s+=`<g transform="translate(675 300)"><ellipse cx="0" cy="40" rx="62" ry="10" fill="#000" opacity=".2"/><path d="M-55 0V38Q0 50 55 38V0Z" fill="#f4efe7"/><ellipse cx="0" cy="0" rx="55" ry="12" fill="#ffffff"/><rect x="-26" y="-58" width="52" height="56" rx="4" fill="#fffaf3"/><rect x="-18" y="-96" width="36" height="40" rx="4" fill="#fffaf3"/><rect x="-10" y="-120" width="20" height="26" rx="3" fill="#fffaf3"/><circle cx="-14" cy="-60" r="6" fill="${fl[0]}"/><circle cx="12" cy="-98" r="5" fill="${fl[1]||fl[0]}"/><circle cx="0" cy="-122" r="5" fill="${fl[0]}"/><rect x="-26" y="-30" width="52" height="4" fill="${fl[0]}" opacity=".7"/></g>`;
+ s+=tableSvg(165,328,.42,e,0)+tableSvg(ex.includes('cake')?470:635,328,.42,e,0);
+ s+=tableSvg(400,385,.88,e,1);
+ return s+'</svg>'}
+
+  /* ---------- the block ---------- */
+  WB.fnQuote = function (box, c, ctx, after, still) {
+    const Q = WB._qt, rooms = (c.rooms || []).filter((r) => r && r.name), types = String(c.types || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const food = WB.fnList(c.food), drinks = WB.fnList(c.drinks), X = WB.fnList(c.extras, true);
+    const lays = WB.FN_LAYOUTS.filter((l) => (c.layouts || []).indexOf(l[0]) >= 0);
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + 60); while (d.getDay() !== 6) d.setDate(d.getDate() + 1); return iso(d); };
+    const st = { type: 0, guests: num(c.guests, 120), date: nextSat(), sess: 'eve', style: (lays[0] || WB.FN_LAYOUTS[0])[0], room: 0, food: Math.min(1, Math.max(0, food.length - 1)), bev: Math.min(2, Math.max(0, drinks.length - 1)),
+      extras: X.map((x, i) => (x.tag === 'centre' || x.tag === 'candles') ? i : -1).filter((i) => i >= 0), flower: 'burgundy', cloth: 'ivory', chair: 'gold', sash: 'blush', sent: false };
+    const L = WB.FN_LOOK;
+    const pickRoom = () => { const fit = rooms.map((r, i) => [i, num(r.cap && r.cap[st.style], 0)]).filter((p) => p[1] >= st.guests).sort((a, b) => a[1] - b[1]); if (fit.length && !fit.some((p) => p[0] === st.room)) st.room = fit[0][0]; };
+    const look = () => ({ flower: st.flower, cloth: st.cloth, chair: st.chair, sash: st.sash, style: st.style, extras: st.extras.map((i) => X[i] && X[i].tag).filter(Boolean) });
+    const opt = (v, list, lab) => list.map((x, i) => '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(lab(x)) + '</option>').join('');
+    const sw = (k, o) => { const col = Array.isArray(o.c) ? o.c : [o.c]; return '<button type="button" data-fl="' + k + '|' + o.id + '" class="' + (st[k] === o.id ? 'on' : '') + '" aria-pressed="' + (st[k] === o.id) + '"><i style="background:' + (col.length > 1 ? 'conic-gradient(' + col.map((cc, i) => cc + ' ' + (i * 100 / col.length) + '% ' + ((i + 1) * 100 / col.length) + '%').join(',') + ')' : col[0]) + '"></i>' + esc(o.name) + '</button>'; };
+
+    function result() {
+      if (!rooms.length) return '<div class="wb-qt-res"><small>Your estimate</small><div class="wb-qt-big">Add a room</div><p class="wb-qt-small">Set up your rooms and prices in the editor.</p></div>';
+      const x = WB.fnCalc(c, st), line = (a, b, s) => '<div class="wb-qt-line' + (s ? ' tot' : '') + '"><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
+      const tag = x.ph ? x.ph + ': public holiday rates' + (x.rate ? ', +' + Math.round(x.rate * 100) + '% on food and drinks' : '') : x.dt === 'sun' ? 'Sunday' + (x.rate ? ': +' + Math.round(x.rate * 100) + '% on food and drinks' : ' rates') : x.dt === 'sat' ? 'Saturday: peak room hire and minimum spend' : x.dt === 'fri' ? 'Friday rates' : 'Weekday rates: our best value';
+      return '<div class="wb-qt-res"><small>Estimated total</small><div class="wb-qt-big">' + money(x.lo) + ' – ' + money(x.hi) + '</div>' +
+        '<p class="wb-qt-small">about ' + money(x.pp) + ' per guest · ' + x.g + ' guests · ' + esc(x.r.name) + ', ' + (x.day ? 'day' : 'evening') + '</p><span class="wb-fn-tag">' + esc(tag) + '</span>' +
+        '<div class="wb-qt-lines">' + line('Room hire', money(x.hire)) + line(x.food.name, money(x.g * x.food.price)) + line(x.bev.name, x.bev.price ? money(x.g * x.bev.price) : 'as consumed') +
+        (x.sur ? line(x.dt === 'ph' ? 'Public holiday surcharge' : 'Sunday surcharge', money(x.sur)) : '') + x.ex.map((e) => line(e.name, money(e.amt))).join('') +
+        (x.top ? line('Minimum spend top-up', money(x.top)) : '') + line('Total', money(x.total), true) + '</div>' +
+        '<p class="wb-qt-small">Minimum spend on food and drinks for this room and day: ' + money(x.min) + '.' + (x.top ? ' Your packages sit below it, so the difference is added.' : '') + ' Deposit to secure the date: <b>' + money(x.dep) + '</b>.</p>' +
+        (!x.fits ? '<p class="wb-qt-small wb-qt-warn">' + esc(x.r.name) + (x.cap ? ' holds up to ' + x.cap + ' guests' : ' isn’t set up') + ' in this layout. Pick another room or layout.</p>' : '') +
+        (c.note ? '<p class="wb-qt-small">' + esc(c.note) + '</p>' : '') + '</div>';
+    }
+    function preview() { return c.styling === false ? '' : '<div class="wb-fn-look">' + lookSvg(look()) + '<div class="wb-fn-cap"><b>' + esc(lookText(look())) + '</b>See how your tables could look. Your stylist brings real samples to your consultation.</div></div>'; }
+    function draw() {
+      pickRoom();
+      const roomOpts = rooms.map((r, i) => { const cap = num(r.cap && r.cap[st.style], 0); return '<option value="' + i + '"' + (i === st.room ? ' selected' : '') + (cap < st.guests ? ' disabled' : '') + '>' + esc(r.name) + (cap < st.guests ? (cap ? ' (up to ' + cap + ')' : ' (not this layout)') : '') + '</option>'; }).join('');
+      box.innerHTML = '<div class="wb-qt-card wb-qt-est wb-fn">' +
+        '<div class="wb-qt-cols"><div class="wb-qt-in">' +
+        '<div class="wb-qt-grid2">' + (types.length ? '<label>Type of function<select data-f="type">' + opt(st.type, types, (t) => t) + '</select></label>' : '') + '<label>Guests<input type="number" data-f="guests" min="1" max="2000" value="' + st.guests + '" inputmode="numeric"></label></div>' +
+        '<div class="wb-qt-grid2"><label>Date<input type="date" data-f="date" value="' + st.date + '"></label><label>Session<select data-f="sess"><option value="eve"' + (st.sess === 'eve' ? ' selected' : '') + '>' + esc(c.eveLabel) + '</option><option value="day"' + (st.sess === 'day' ? ' selected' : '') + '>' + esc(c.dayLabel) + '</option></select></label></div>' +
+        (lays.length > 1 ? '<label>Room layout</label><div class="wb-fn-lays">' + lays.map((l) => '<button type="button" data-lay="' + l[0] + '" class="' + (st.style === l[0] ? 'on' : '') + '" aria-pressed="' + (st.style === l[0]) + '">' + WB.fnPlan(l[0]) + '<b>' + esc(l[1]) + '</b><span>' + esc(l[2]) + '</span></button>').join('') + '</div>' : '') +
+        '<label>Room<select data-f="room">' + roomOpts + '</select></label>' +
+        '<div class="wb-qt-grid2"><label>Food package<select data-f="food">' + opt(st.food, food, (f) => f.name + (f.price ? ' · ' + money(f.price) + ' pp' : '')) + '</select></label>' +
+        '<label>Drinks package<select data-f="bev">' + opt(st.bev, drinks, (f) => f.name + (f.price ? ' · ' + money(f.price) + ' pp' : '')) + '</select></label></div>' +
+        (c.styling !== false ? '<div class="wb-fn-sty"><b class="wb-fn-h">Styling</b>' +
+          '<div><span>Flowers</span><div class="wb-fn-sw">' + L.flower.map((o) => sw('flower', o)).join('') + '</div></div>' +
+          '<div><span>Tablecloth</span><div class="wb-fn-sw">' + L.cloth.map((o) => sw('cloth', o)).join('') + '</div></div>' +
+          '<div><span>Chairs</span><div class="wb-fn-sw">' + L.chair.map((o) => sw('chair', o)).join('') + '</div></div>' +
+          (st.chair === 'covered' ? '<div><span>Sash colour</span><div class="wb-fn-sw">' + L.sash.map((o) => sw('sash', o)).join('') + '</div></div>' : '') + '</div>' : '') +
+        (X.length ? '<b class="wb-fn-h">Extras</b><div class="wb-fn-ex">' + X.map((x, i) => '<label class="wb-qt-chk1"><input type="checkbox" data-ex="' + i + '"' + (st.extras.indexOf(i) >= 0 ? ' checked' : '') + '>' + esc(x.name) + '<em>' + money(x.price) + (x.perGuest ? ' pp' : '') + '</em></label>').join('') + '</div>' : '') +
+        '</div><div class="wb-qt-out"><div class="wb-fn-prev">' + preview() + '</div><div class="wb-qt-resbox">' + result() + '</div>' +
+        (st.sent ? '<div class="wb-qt-done"><span>✓</span><b>Enquiry sent</b><p>' + esc(c.success) + '</p></div>' : Q.requestForm(c, '').replace('Get your written quote', 'Talk to our events team')) + '</div></div></div>';
+      Q.wireRequest(box, c, ctx, summary, () => { st.sent = true; draw(); });
+      after();
+    }
+    function refresh(full) {
+      if (full) return draw();
+      const rb = box.querySelector('.wb-qt-resbox'); if (rb) rb.innerHTML = result();
+      const pv = box.querySelector('.wb-fn-prev'); if (pv) pv.innerHTML = preview();
+    }
+    function summary(d) {
+      if (!rooms.length) return '';
+      const x = WB.fnCalc(c, st), dt = new Date(st.date + 'T12:00:00');
+      return 'FUNCTION ENQUIRY' + (types[st.type] ? ' · ' + types[st.type] : '') +
+        '\nDate: ' + dt.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + (st.sess === 'day' ? c.dayLabel : c.eveLabel) + (x.ph ? ' (' + x.ph + ')' : '') +
+        '\nGuests: ' + x.g + '\nRoom: ' + x.r.name + ', ' + ((WB.FN_LAYOUTS.find((l) => l[0] === st.style) || [])[1] || st.style) + (x.fits ? '' : ' (too small for this layout: please suggest another room)') +
+        '\nFood: ' + x.food.name + '\nDrinks: ' + x.bev.name +
+        (c.styling !== false ? '\nStyling: ' + lookText(look()) : '') +
+        (x.ex.length ? '\nExtras: ' + x.ex.map((e) => e.name).join(', ') : '') +
+        '\n\nOnline estimate: ' + money(x.lo) + ' – ' + money(x.hi) + ' (about ' + money(x.pp) + ' per guest), deposit ' + money(x.dep) +
+        (x.top ? '\nIncludes a minimum spend top-up of ' + money(x.top) : '') + '\n\nThis is a guide price, not a quote.';
+    }
+    if (!still) {
+      box.addEventListener('click', (e) => {
+        const l = e.target.closest('[data-lay]'); if (l) { st.style = l.dataset.lay; return draw(); }
+        const f = e.target.closest('[data-fl]'); if (f) { const p = f.dataset.fl.split('|'); st[p[0]] = p[1]; return p[0] === 'chair' ? draw() : (box.querySelectorAll('[data-fl^="' + p[0] + '|"]').forEach((b) => { b.classList.toggle('on', b === f); b.setAttribute('aria-pressed', b === f); }), refresh()); }
+      });
+      const upd = (e) => {
+        const t = e.target;
+        if (t.dataset.ex != null) { const i = +t.dataset.ex; st.extras = st.extras.filter((v) => v !== i); if (t.checked) st.extras.push(i); return refresh(); }
+        const k = t.dataset.f; if (!k) return;
+        if (k === 'date' || k === 'sess') st[k] = t.value || st[k];
+        else if (k === 'guests') { const v = Math.round(Number(t.value)); if (!(v >= 1 && v <= 2000)) return; st.guests = v; if (e.type === 'change') return draw(); }
+        else st[k] = Number(t.value);
+        if (k === 'room' || k === 'type') return refresh(); refresh();
+      };
+      box.addEventListener('input', upd); box.addEventListener('change', upd);
+    }
+    draw();
+  };
+
+  WB.FN_CSS = `
+.wb-fn .wb-fn-h{display:block;font:600 15px var(--f-body);color:var(--qt-fg);margin:6px 0 8px}
+.wb-fn-lays{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:6px 0 12px}
+.wb-fn-lays button{display:grid;gap:3px;text-align:left;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--qt-mut) 28%,transparent);background:var(--qt-field);color:var(--qt-fg);cursor:pointer;font:inherit}
+.wb-fn-lays button svg{width:100%;height:auto;color:var(--qt-mut);margin-bottom:4px}
+.wb-fn-lays button b{font-size:13.5px;line-height:1.2}.wb-fn-lays button span{font-size:11.5px;color:var(--qt-mut);line-height:1.3}
+.wb-fn-lays button.on{border-color:var(--qt-acc);box-shadow:0 0 0 2px var(--qt-acc)}.wb-fn-lays button.on svg{color:var(--qt-acc)}
+.wb-fn-sty{display:grid;gap:10px;margin:4px 0 12px}.wb-fn-sty>div>span{display:block;font-size:13px;font-weight:600;color:var(--qt-mut);margin-bottom:5px}
+.wb-fn-sw{display:flex;flex-wrap:wrap;gap:6px}
+.wb-fn-sw button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 11px 0 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--qt-mut) 28%,transparent);background:var(--qt-card);color:var(--qt-fg);cursor:pointer;font:500 13px var(--f-body)}
+.wb-fn-sw button i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}.wb-fn-sw button.on{border-color:var(--qt-acc);box-shadow:0 0 0 2px var(--qt-acc)}
+.wb-fn-ex{display:grid;gap:7px;margin-bottom:10px}.wb-fn-ex label{font-weight:500!important;font-size:14px}.wb-fn-ex em{margin-left:auto;font-style:normal;color:var(--qt-mut);font-size:13px;white-space:nowrap}
+.wb-fn-look{border-radius:16px;overflow:hidden;background:var(--qt-field);margin-bottom:14px}.wb-fn-look svg{display:block;width:100%;height:auto}
+.wb-fn-cap{padding:10px 14px 12px;font-size:12.5px;color:var(--qt-mut);line-height:1.45}.wb-fn-cap b{display:block;color:var(--qt-fg);font-size:14px;margin-bottom:2px}
+.wb-fn-tag{display:inline-block;background:color-mix(in srgb,var(--qt-acc) 14%,transparent);color:var(--qt-fg);border-radius:999px;padding:4px 11px;font-size:12px;margin:6px 0 4px}
 `;
 })(window);
 
@@ -4219,6 +4466,30 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       E('quote', 100, 270, 1000, 1040, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.move)), A('fadeUp', 0.15))
     ], { anchor: 'estimate' });
   } };
+  L.quote_func = { label: 'Function estimate (Platinum)', group: 'Business', make: (o) => {
+    o = o || {};
+    return sec('Function estimate', 1700, { type: 'color', color: '@surface' }, [
+      eyebrow(o.eyebrow || 'Instant estimate', 300, 70, 600, 'center'),
+      title(o.title || 'Estimate your function', 200, 104, 800, 64, 48, 'center'),
+      E('text', 220, 180, 760, 60, { size: 17, lh: 1.7, color: '@muted', align: 'center' }, o.text || 'Pick your date, guests, layout and packages for a guide price in under a minute. Our coordinator confirms the final quote at your consultation.', A('fadeUp', 0.1)),
+      E('quote', 50, 270, 1100, 1380, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.func)), A('fadeUp', 0.15))
+    ], { anchor: 'estimate' });
+  } };
+  L.rooms3 = { label: 'Rooms — three cards', group: 'Business', make: (o) => {
+    o = o || {};
+    const items = o.items || [['Grand Ballroom', '160–380 seated · 550 cocktail', 'Draped ceiling, chandeliers and a sunken dance floor. Our largest room, with its own bridal suite.'], ['Crystal Room', '50–160 seated · 220 cocktail', 'Soft drapes, crystal chandeliers and a private entrance. Made for engagements and smaller weddings.'], ['Terrace Lounge', '20–60 seated · 120 cocktail', 'An open-air lounge under festoon lights, with a retractable roof for wet nights.']];
+    const els = [eyebrow(o.eyebrow || 'Our rooms', 300, 80, 600, 'center'), title(o.title || 'A room for every celebration', 160, 116, 880, 64, 46, 'center')];
+    items.forEach((it, i) => {
+      const x = 80 + i * 360, d = 0.12 * i;
+      els.push(card(x, 228, 320, 560, { bg: '@bg', radius: 22, shadow: 'soft' }, A('fadeUp', d)));
+      els.push(img(x, 228, 320, 240, { radius: 22, hover: 'zoom' }, A('fadeUp', d), it[0]));
+      els.push(E('heading', x + 28, 492, 264, 40, { font: 'head', size: 28, weight: 600, lh: 1.2, color: '@text', tag: 'h3' }, it[0], A('fadeUp', d + 0.05)));
+      els.push(E('text', x + 28, 536, 264, 24, { size: 13, weight: 600, upper: true, ls: 1.5, color: '@accent' }, it[1], A('fadeUp', d + 0.08)));
+      els.push(para(it[2], x + 28, 572, 264, 120, 'left', '@muted', A('fadeUp', d + 0.1), 15));
+      els.push(btn('Get an estimate', x + 28, 706, 190, 'outline', '#estimate', { bg: '@accent' }, A('fadeUp', d + 0.12)));
+    });
+    return sec('Rooms', 860, { type: 'color', color: '@surface' }, els, { anchor: 'rooms' });
+  } };
   L.blank = { label: 'Blank section', group: 'Basic', make: () => sec('Section', 480, { type: 'color', color: '@bg' }, []) };
   L.text_block = { label: 'Heading + text', group: 'Basic', make: (o) => {
     o = o || {};
@@ -4366,6 +4637,21 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
         L.contact.make({ title: 'Book or say hello', formTitle: 'Make an enquiry' })
       ] },
       { name: 'Menu', slug: 'menu', sections: [Object.assign(L.menu.make({ title: 'Full menu' }), { name: 'Full menu' })] }
+    ]
+  }) };
+  T.function_centre = { label: 'Function centre', desc: 'Rooms, function estimate with layouts and table styling, gallery, consultations', palette: 'claret', fonts: 'elegant', build: () => ({
+    header: L.header_overlay.make({ logo: 'Your Venue', cta: 'Plan your function', scrollBg: 'rgba(36,8,15,.9)' }),
+    footer: L.footer.make({ logo: 'Your Venue', text: 'Weddings · Engagements · Corporate events · Celebrations<br>12 Example Street, Sydney · Open for visits Tue–Sat' }),
+    pages: [
+      { name: 'Home', slug: '', sections: [
+        Object.assign(L.hero_photo.make({ eyebrow: 'Function centre · Sydney', title: 'Celebrate in<br>beautiful rooms', text: 'Weddings, engagements, corporate events and every milestone, with one team looking after you from the first visit to the last dance.', b1: 'Get an estimate', h1: '#estimate', b2: 'See our rooms', h2: '#rooms' }), { bg: { type: 'image', images: [], anim: 'kenburns', speed: 'slow', color: '#24080f', overlay: 0.62, ovStyle: 'side', ovColor: '#000000' } }),
+        L.rooms3.make({}),
+        L.features.make({ eyebrow: 'What we host', title: 'One coordinator, from first visit to last dance', items: [['Weddings', 'Reception, bridal suite, styling and cake from one team, with a menu tasting.'], ['Corporate events', 'Conferences, awards nights and end-of-year parties, with AV ready to go.'], ['Celebrations', 'Engagements, christenings, birthdays and formals, from 20 to 500 guests.']] }),
+        L.gallery.make({ eyebrow: 'Gallery', title: 'A look inside our rooms' }),
+        L.quote_func.make({}),
+        L.testimonial.make({ quote: 'Add a real review from one of your couples or clients here. Short and specific works best.', name: 'Your client — Google review' }),
+        L.contact.make({ title: 'Come and see the rooms', formTitle: 'Book a free consultation' })
+      ] }
     ]
   }) };
   T.spa = { label: 'Spa / beauty / health', desc: 'Treatments, team, bookings', palette: 'sage', fonts: 'elegant', build: () => ({
@@ -7298,7 +7584,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['map', 'Map', 'map'], ['form', 'Contact form', 'form'], ['nav', 'Menu bar', 'nav'], ['social', 'Social icons', 'social'],
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'],
-    ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['queue', 'Scan & Queue', 'users'],
+    ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'],
     ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['look', 'Shop the look', 'tag']
   ];
   function newElement(kind, site) {
@@ -7325,6 +7611,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'qcol': return E('quote', 760, 760, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.colours)));
       case 'qpaint': return E('quote', 1000, 900, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.paint)));
       case 'qmove': return E('quote', 1000, 1100, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.move)));
+      case 'qfunc': return E('quote', 1100, 1500, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.func)));
       case 'queue': return E('queue', 520, 640, {}, JSON.parse(JSON.stringify(WB.QQ_DEFAULTS)));
       case 'slides': return E('slides', 1200, 640, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.slides)));
       case 'compare': return E('compare', 900, 560, { radius: 24 }, { before: '', after: '', bl: 'Before', al: 'After', pos: 50 });
@@ -9163,6 +9450,9 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'itcut' && f) return cutBackground(f.el.id, { item: +b.dataset.i });
       if (a === 'itenh' && f) return enhancePhoto(f.el.id, { item: +b.dataset.i });
       if (a === 'lookimg' && f) { const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c.src = u[0]; }); return; }
+      if (a === 'fnroomadd' && f) return change(() => { const q = WB.qtCfg(f.el.c); f.el.c.rooms = JSON.parse(JSON.stringify(q.rooms)); f.el.c.rooms.push({ name: 'New room', cap: { banquet: 100, cocktail: 150, theatre: 120, boardroom: 20 }, hire: { wd: 800, fri: 1200, sat: 1800, sun: 1400 }, min: { wd: 4000, fri: 7000, sat: 10000, sun: 8000 } }); });
+      if (a === 'fnroomdel' && f) return change(() => { const q = WB.qtCfg(f.el.c); f.el.c.rooms = JSON.parse(JSON.stringify(q.rooms)); if (f.el.c.rooms.length > 1) f.el.c.rooms.splice(+b.dataset.i, 1); });
+      if (a === 'fnlay' && f) { const k = b.dataset.r; return change(() => { const q = WB.qtCfg(f.el.c); let arr = (q.layouts || []).slice(); const i = arr.indexOf(k); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(k); f.el.c.layouts = WB.FN_LAYOUTS.map((l) => l[0]).filter((x) => arr.indexOf(x) >= 0); }); }
       if (a === 'lookadd' && f) return change(() => { const sp = f.el.c.spots = Array.isArray(f.el.c.spots) ? f.el.c.spots : []; sp.push({ x: 50, y: 50, pid: '', title: 'New item', price: '', href: '' }); });
       if (a === 'lookdel' && f) return change(() => { f.el.c.spots.splice(+b.dataset.i, 1); });
       if (a === 'cmpimg' && f) { const k = b.dataset.k; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c[k] = u[0]; }); return; }
@@ -9400,6 +9690,30 @@ WB.AI_DEMO_PLAN = function (a) {
             C.chk('el', 'c.gst', q.gst !== false, 'Add 10% GST') + C.chk('el', 'c.ext', q.ext !== false, 'Offer outside painting') +
             '<p class="i-note">Built in: 3 coats add 35%; fair surfaces add 20%, poor add 45%; two storeys add 25%; walls allow 10% for doors and windows.</p>' +
             row('Button text', C.text('el', 'c.btn', q.btn, 'Request my quote')) + row('Thank-you message', C.area('el', 'c.success', q.success));
+        } else if (K === 'func') {
+          const R = q.rooms || [], L = WB.FN_LAYOUTS, DY = WB.FN_DAYS;
+          const n3 = (k, v) => C.num('el', k, v, { min: 0, max: 1000000 });
+          g = note('Guests pick the date, number of guests, room layout, room, food and drinks packages, styling and extras, and see a price range from <b>your prices</b>. Their enquiry arrives in your <b>Messages</b> with every detail. Prices include GST.') + plat +
+            '<label class="i-lab">Room layouts to offer</label><div class="i-days" style="flex-wrap:wrap">' + L.map((l) => '<button type="button" style="width:auto;padding:0 10px;white-space:nowrap" data-ia="fnlay" data-r="' + l[0] + '" class="' + ((q.layouts || []).indexOf(l[0]) >= 0 ? 'on' : '') + '">' + esc(l[0] === 'banquet' ? 'Seated' : l[1]) + '</button>').join('') + '</div>' +
+            R.map((r, i) => '<details class="i-grp" style="margin:8px 0"><summary>' + esc(r.name || 'Room') + '</summary><div class="i-body">' +
+              row('Room name', C.text('el', 'c.rooms.' + i + '.name', r.name)) +
+              '<p class="i-note" style="margin:6px 0 4px">Guests it holds (0 = not offered)</p>' + L.map((l) => row(l[1], n3('c.rooms.' + i + '.cap.' + l[0], (r.cap || {})[l[0]] || 0))).join('') +
+              '<p class="i-note" style="margin:6px 0 4px">Room hire, evening ($)</p>' + DY.map((d) => row(d[1], n3('c.rooms.' + i + '.hire.' + d[0], (r.hire || {})[d[0]] || 0))).join('') +
+              '<p class="i-note" style="margin:6px 0 4px">Minimum spend on food and drinks, evening ($)</p>' + DY.map((d) => row(d[1], n3('c.rooms.' + i + '.min.' + d[0], (r.min || {})[d[0]] || 0))).join('') +
+              (R.length > 1 ? '<div class="i-acts"><button class="btn sm ghost" data-ia="fnroomdel" data-i="' + i + '">Remove this room</button></div>' : '') + '</div></details>').join('') +
+            (R.length < 8 ? '<div class="i-acts"><button class="btn sm" data-ia="fnroomadd">+ Add a room</button></div>' : '') +
+            '<label class="i-lab">Function types (one per line)</label>' + C.area('el', 'c.types', q.types) +
+            '<label class="i-lab">Food packages: name | price per guest</label>' + C.area('el', 'c.food', q.food, 'Gold banquet | 115') +
+            '<label class="i-lab">Drinks packages: name | price per guest</label>' + C.area('el', 'c.drinks', q.drinks, 'Standard drinks, 5 hours | 35') +
+            '<label class="i-lab">Extras: name | price | guest (for per-guest prices)</label>' + C.area('el', 'c.extras', q.extras, 'Floral centrepieces | 15 | guest') +
+            '<details class="i-grp" style="margin:8px 0"><summary>Day sessions, Sundays &amp; public holidays</summary><div class="i-body">' +
+            row('Evening session', C.text('el', 'c.eveLabel', q.eveLabel)) + row('Day session', C.text('el', 'c.dayLabel', q.dayLabel)) +
+            money('dayHire', 'Day room hire', '% of evening') + money('dayMin', 'Day minimum spend', '% of evening') +
+            money('sunday', 'Sunday surcharge', '% on food & drinks') + money('holiday', 'Public holiday surcharge', '% on food & drinks') +
+            '<label class="i-lab">Public holidays (YYYY-MM-DD name, one per line)</label>' + C.area('el', 'c.holidays', q.holidays) + '<p class="i-note">Public holidays use Saturday prices plus the surcharge.</p></div></details>' +
+            money('deposit', 'Deposit', '% of total') + money('depositMin', 'Smallest deposit', '$') + money('spreadLow', 'Range below', '%') + money('spreadHigh', 'Range above', '%') + money('guests', 'Starting guests', 'number') +
+            C.chk('el', 'c.styling', q.styling !== false, 'Show the table styling preview (flowers, linen, chairs)') +
+            row('Button text', C.text('el', 'c.btn', q.btn, 'Send my enquiry')) + row('Thank-you message', C.area('el', 'c.success', q.success)) + row('Small print', C.area('el', 'c.note', q.note));
         } else {
           g = note('Customers enter their rooms, the trip, stairs and lifts, bulky items and packing, and see a price range from <b>your rates</b>. A request arrives in your <b>Messages</b> with every detail. Rates are before GST.') + plat +
             money('hourlyRate', 'Crew & truck', '$ per hour') + money('perKm', 'Distance', '$ per km') + money('calloutFee', 'Call-out', '$') + money('minimumHours', 'Minimum hours', 'hours') + money('minimum', 'Smallest job', '$') +
@@ -9411,7 +9725,7 @@ WB.AI_DEMO_PLAN = function (a) {
             money('stairsMinutes', 'Stairs', 'minutes per floor') + money('liftMinutes', 'Lift', 'minutes') + money('carryMinutes', 'Carrying', 'minutes per 25 m') + '</div></details>' +
             row('Button text', C.text('el', 'c.btn', q.btn, 'Request my quote')) + row('Thank-you message', C.area('el', 'c.success', q.success));
         }
-        h += grp('qt', { colours: 'Colour visualiser', paint: 'Painting estimate', move: 'Moving estimate' }[K], g);
+        h += grp('qt', { colours: 'Colour visualiser', paint: 'Painting estimate', move: 'Moving estimate', func: 'Function estimate' }[K], g);
         h += grp('qts', 'Look', row('Buttons & highlights', C.color('el', 's.accent', s.accent || '@accent')) + row('Button text colour', C.color('el', 's.onAccent', s.onAccent || '@onaccent')) +
           row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Boxes', C.color('el', 's.field', s.field || '@bg')) + row('Text', C.color('el', 's.color', s.color || '@text')) +
           row('Soft text', C.color('el', 's.muted', s.muted || '@muted')) + row('Corners', C.range('el', 's.radius', s.radius == null ? 22 : s.radius, 0, 40, 1, pxF)));
@@ -11137,7 +11451,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   const LESSONS = [['xKKhU8QLnG8', 'Getting started'], ['lH0xCeD1RCE', 'Text & photos'], ['54onfcv6Qrk', 'Sections & components'], ['siX19L462rg', 'Your look'], ['mrerFNhOi1A', 'Pages, menu & phones'], ['ZGktSt3G4X8', 'Platinum: bookings & AI'], ['g1kPhEfzYHs', 'Your online shop'], ['VduCIH5b7Yo', 'Import a menu or price list'], ['xb1Ic5CBR1k', 'Your website from your resume'], ['wduWjpCg4hA', 'Your live menu on your website'], ['islUhuxWorY', 'Build your website with AI'], ['9YCn4Wwr0vU', 'Showcase'], ['ug9tb06Gzck', 'Enhance your photos'], ['iUpmdaWVho8', 'Scan & Queue'], ['HaeIKC8VhkU', 'Areas & Just ask'], ['b-rLNH-AIKc', 'Order & pay at the table'], ['XL8bWu5Uokg', 'Get help while you build'], ['AZX0BG_sF4s', 'Motion feel'], ['grRMvZwZUmQ', 'Modern sections'], ['4QecGTHb1LU', 'Your own web address']];
   WB.HELP_LESSONS = LESSONS;
   const TABS = { add: 'Add tab', sections: 'Sections tab', theme: 'Theme tab', pages: 'Pages tab', extras: 'Platinum tab', shop: 'Shop tab', settings: 'Site tab' };
-  const ADDN = { livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
+  const ADDN = { livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
   const LABEL = (a) => TABS[a] || (a.indexOf('add-') === 0 ? 'Add → ' + (ADDN[a.slice(4)] || a.slice(4)) : ({
     publish: 'Publish button', preview: 'Preview button', tables: 'Order & pay at the table', enhance: '✨ Enhance photo', 'import-menu': 'Import menu / price list', 'import-resume': 'Build from a resume',
     booking: 'Online bookings', chat: 'AI assistant', 'shop-qr': 'Shop QR code', 'shop-add': 'Add product', 'shop-orders': 'Shop orders', newsite: 'New website', insights: 'Insights & customers',
@@ -11339,6 +11653,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     if (/menu/.test(q)) return { reply: 'Go to the **Sections** tab and press **Import menu / price list** to bring in a PDF or Word menu. On Restaurant Deluxe? Add a **Live menu** block from the **Add** tab instead.', actions: ['import-menu', 'add-livemenu'], lessons: [8] };
     if (/colou?r|font/.test(q)) return { reply: 'Open the **Theme** tab: pick one of the colour themes or your own colours, and a font pair. It changes the whole website at once.', actions: ['theme'], lessons: [4] };
     if (/publish|live/.test(q)) return { reply: 'Press **Publish** at the top right. Your website goes live straight away; publish again after any change.', actions: ['publish'], lessons: [1] };
+    if (/function (cent|estimate|quote)|wedding venue|reception venue|table layout|banquet|event venue/.test(q)) return { reply: 'For a venue, start from the **Function centre** template (New website). It comes with your rooms, photos and a **Function estimate** block. Guests pick date, guests, room layout (seated, cocktail, theatre or boardroom), room, food and drinks, styling and extras, and see a price range. Click the estimate to set your rooms, prices and minimum spends. Enquiries land in **Messages**. You can also add it to any site from the **Add** tab (Platinum).' };
     if (/ticker|bento|open now|opening hours|shop the look|to life|steam|sparkle|modern/.test(q)) return { reply: 'Press **Add section** and look in the **Modern ✦** group for a bento grid, moving ticker or Shop the look. The **Open now** badge is in the **Add** tab. To bring a photo to life, click the photo and open **Bring to life ✨**.', lessons: [19] };
     if (/domain|web address|own address|\.com|www/.test(q)) return { reply: 'On **Your websites**, press **🌐 Web address** on your website’s card (or **Connect my web address** in the editor’s **Platinum** tab). Type the address you bought, add the one record it shows where you bought it, then press **Check now**.', actions: ['domain'], lessons: [20] };
     if (/photo|picture|image/.test(q)) return { reply: 'Click the photo on the page, then **Replace** to change it, or **✨ Enhance photo** to make it look its best.', actions: ['enhance'], lessons: [13] };
