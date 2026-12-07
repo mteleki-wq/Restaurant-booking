@@ -252,6 +252,7 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
       <div id="quickBox" style="margin:18px 0 4px;padding:16px;border:1px solid #E6D9BC;border-radius:6px;background:#FDFAF2">
         <h3 style="margin:0">⚡ Send to just one</h3>
         <div class="sub" style="margin:4px 0 10px">Pick a college and send it now — no list, no queue.</div>
+        <div id="offNote2" class="hide" style="margin:0 0 12px;font-size:13px;color:#8A6D2F">One-tap sending is off — these buttons will copy the email and open Gmail instead.</div>
         <div class="row">
           <select id="quickWho" style="flex:1;min-width:200px"></select>
           <button class="b gold" id="btnQuickOne">⚡ Send</button>
@@ -294,6 +295,11 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
     </div>
     <div class="q">
       <div class="card">
+        <div id="offNote" class="hide" style="margin:0 0 14px;padding:12px 14px;border:1px solid #E6D9BC;border-radius:6px;background:#FDFAF2;font-size:14px;color:#6A5B3A;line-height:1.5">
+          <b style="color:#14304F">One-tap sending is off on this device.</b><br>
+          Nothing is sent from this screen. Use <b>Copy &amp; open Gmail</b> below and send it yourself — or
+          <button type="button" id="goSettings" class="b ghost sm" style="margin-left:4px">turn on n8n in Settings</button>
+        </div>
         <h3>This email</h3>
         <div class="kv"><b>To</b><span id="qTo"></span></div>
         <div class="kv"><b>Subject</b><span id="qSubject"></span></div>
@@ -911,6 +917,11 @@ $("cQuick").addEventListener("click", function(){
   $("mCollege").classList.remove("on");
   quickSend(c, null);
 });
+var goS=$("goSettings");
+if(goS) goS.addEventListener("click", function(){
+  var t=document.querySelector('.tabs button[data-tab="settings"]');
+  if(t){ t.click(); var h=$("sHook"); if(h){ h.focus(); h.scrollIntoView({block:"center"}); } }
+});
 $("qSearch").addEventListener("input", renderTable);
 $("qStatus").addEventListener("change", renderTable);
 $("qState").addEventListener("change", renderTable);
@@ -1509,6 +1520,9 @@ $("sLive").addEventListener("change", function(){
 function liveOn(){ return !!(DB.settings.live && (DB.settings.hook||"").trim()); }
 function liveButtons(){
   var on=liveOn();
+  var n1=$("offNote"), n2=$("offNote2");
+  if(n1) n1.classList.toggle("hide", on);
+  if(n2) n2.classList.toggle("hide", on);
   $("btnLive").classList.toggle("hide", !on);
   $("btnLiveAll").classList.toggle("hide", !on);
   $("btnCopyOpen").classList.toggle("gold", !on);
