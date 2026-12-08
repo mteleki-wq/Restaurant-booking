@@ -1909,7 +1909,7 @@
         subject:"Your website is waiting for you", resendSubject:"Anything we can help with?", preheader:"Everything you made is saved, plus a few new things to try." })
     ].concat(hubPresets('builder'));
   }
-  PRESETS = [whyPreset('restaurant')].concat(hubPresets('restaurant')).concat(meetPresets('restaurant')).concat(bldPresets('restaurant')).concat(PRESETS);
+  PRESETS = hubPresets('restaurant').concat(meetPresets('restaurant')).concat(bldPresets('restaurant')).concat(PRESETS);
 
   var camps = PRESETS.map(function(c){ return JSON.parse(JSON.stringify(c)); });
   var cur = 0;
@@ -4203,11 +4203,11 @@
       subject:'New: make your '+({restaurant:'dishes',service:'work','function':'venue',trade:'work'}[p])+' the star of your website', resendSubject:'Have you tried Showcase yet?', preheader:'Big-brand animations and one-click background removal, free in the Webescapade Site Builder.'
     })];
   }
-  function presetsFor(p){ return whyPresets(p).concat(showcasePresets(p)).concat(presetsBase(p)); }
+  function presetsFor(p){ return (p==='builder'||p==='painter'||p==='removalist'?[]:[whyPreset(p)]).concat(whyPresets(p)).concat(showcasePresets(p)).concat(presetsBase(p)); }
   /* the restaurant list was built before WHY existed: put its Why email first */
-  try{ Array.prototype.unshift.apply(CAMPS_BY.restaurant, whyPresets('restaurant').concat(showcasePresets('restaurant')).map(function(c){ return JSON.parse(JSON.stringify(c)); })); }catch(e){ console.error('restaurant presets', e); }
+  try{ Array.prototype.unshift.apply(CAMPS_BY.restaurant, [whyPreset('restaurant')].concat(whyPresets('restaurant')).concat(showcasePresets('restaurant')).map(function(c){ return JSON.parse(JSON.stringify(c)); })); }catch(e){ console.error('restaurant presets', e); }
 
-  function presetsBase(p){ if(p==='builder') return sbUserPresets(); if(window.WE_DELUXE && WE_DELUXE.get(p)) return WE_DELUXE.presets(p,preset,FIRST,offerFor(p)); return p==='service' ? [whyPreset(p)].concat(hubPresets(p)).concat(meetPresets(p)).concat(bldPresets(p)).concat(svcPresets()) : p==='function' ? [whyPreset(p)].concat(hubPresets(p)).concat(meetPresets(p)).concat(bldPresets(p)).concat(fnPresets()) : p==='trade' ? [whyPreset(p)].concat(hubPresets(p)).concat(meetPresets(p)).concat(bldPresets(p)).concat(trdPresets()) : PRESETS; }
+  function presetsBase(p){ if(p==='builder') return sbUserPresets(); if(window.WE_DELUXE && WE_DELUXE.get(p)) return WE_DELUXE.presets(p,preset,FIRST,offerFor(p)); return p==='service' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(svcPresets()) : p==='function' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(fnPresets()) : p==='trade' ? hubPresets(p).concat(meetPresets(p)).concat(bldPresets(p)).concat(trdPresets()) : PRESETS; }
   function offerFor(p){ var info=PRODUCTS_INFO[p]||{}; if(window.WE_DELUXE && WE_DELUXE.get(p)) return info.offer||WE_DELUXE.get(p).offer; return p==='service' ? (info.offer||SVC_OFFER) : p==='function' ? (info.offer||FN_OFFER) : p==='trade' ? (info.offer||TRD_OFFER) : null; }
   function setOffer(p,o){ if(!o) return; if(window.WE_DELUXE && WE_DELUXE.get(p)) WE_DELUXE.get(p).offer=o; if(p==='service') SVC_OFFER=o; if(p==='function') FN_OFFER=o; if(p==='trade') TRD_OFFER=o; }
   var OTHER_PRODUCTS=['service','function','trade','painter','removalist'];   /* products with their own offer boxes */
