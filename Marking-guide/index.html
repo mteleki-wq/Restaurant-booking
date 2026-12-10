@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Marking Guide Merge</title>
-<meta name="claude:search" content="A browser tool for assessors that fills a unit’s Word marking guide for every student from a results spreadsheet and merges them into one Word file. Upload the guide and the grades export, check the matching and preview, then download. Also called a marking guide mail merge or assessment results filler.">
+<meta name="claude:search" content="A browser tool for assessors that fills a unit’s Word marking guide for every student from a results spreadsheet, merges them into one Word file, and exports a tidy class results spreadsheet. Also called a marking guide mail merge or assessment results filler.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Caveat:wght@700&display=swap">
@@ -94,6 +94,7 @@ fieldset.mode{border:1px solid var(--line);border-radius:8px;padding:12px 14px;d
 fieldset.mode legend{font-weight:600;font-size:13.5px;padding:0 6px}
 fieldset.mode input[type=radio]{width:auto}
 .pill.d{background:var(--warn-bg);color:var(--warn)}
+.tag.dns{background:var(--warn-bg);color:var(--warn)}
 td.res{font-size:13px;color:var(--muted)}
 </style>
 
@@ -185,6 +186,21 @@ td.res{font-size:13px;color:var(--muted)}
       <span class="status" id="status"></span>
     </div>
     <p class="hint">Every student's guide starts on a new page, in the original college layout. To get a PDF, open the file in Word and choose File, then Save As, then PDF.</p>
+  </section>
+
+  <section class="step" aria-labelledby="s6">
+    <h2 id="s6"><span class="n">6</span>Class results spreadsheet</h2>
+    <p class="hint">A tidy results sheet for the whole class, in the college layout: every student with each task result, a Final Result (C, NYC or DNS) worked out by formula, a summary with totals and the result rules. It uses the spreadsheet from step 3, including students who did not submit.</p>
+    <div class="grid">
+      <label>Title<input id="xlTitle" placeholder="e.g. BSBLDR602 - Provide Leadership Across the Organisation"></label>
+      <label>Second line<input id="xlSub" placeholder="e.g. Class 2 — Assessment Final Results"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="xlSort" checked> Sort students by surname</label>
+    <div class="found" id="xlCounts"></div>
+    <div class="export">
+      <button class="primary" id="goXl" disabled>Download results spreadsheet (.xlsx)</button>
+      <span class="status" id="xlStatus"></span>
+    </div>
   </section>
 </div>
 
@@ -920,6 +936,114 @@ var MGT = (function () {
 })();
 
 
+/* ===== Class results spreadsheet: the college "Final Results" layout ===== */
+var MGX = (function () {
+  var C = { navy: "FF1F4E78", blue: "FF2E75B6", head: "FF305496", band: "FFF2F2F2", white: "FFFFFFFF",
+            green: "FF70AD47", red: "FFC00000", grey: "FFBFBFBF", line: "FFAAAAAA" };
+  var thin = { style: "thin", color: { argb: C.line } };
+  var box = { top: thin, left: thin, bottom: thin, right: thin };
+  function fill(c) { return { type: "pattern", pattern: "solid", fgColor: { argb: c } }; }
+  function font(sz, bold, white) { return { name: "Arial", size: sz, bold: !!bold, color: { argb: white ? C.white : "FF000000" } }; }
+  function al(h, wrap) { return { horizontal: h, vertical: "middle", wrapText: !!wrap }; }
+  function colLetter(n) { var s = ""; n++; while (n) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; }
+  function titleCase(s) { return String(s).replace(/\b([a-z])/g, function (m) { return m.toUpperCase(); }); }
+
+  /* C / NYC / DNS from the raw task results */
+  function finalResult(vals) {
+    var r = vals.map(function (v) { return MG.result(v); });
+    if (r.some(function (x) { return x === "NYS" || x === "?"; })) return "NYC";
+    if (r.every(function (x) { return x === "S"; })) return "C";
+    if (r.every(function (x) { return x === "DNS" || x === ""; })) return "DNS";
+    return "NYC";
+  }
+
+  /* sheet: parsed spreadsheet (MG.parse); opts: {title, subtitle, sortBySurname} */
+  function rows(sheet, opts) {
+    var list = sheet.students.map(function (s) {
+      var vals = s.results.map(function (r) { return r.raw; });
+      var last = s.name.split(" ").filter(function (w) { return w === w.toUpperCase() && /[A-Z]/.test(w); }).join(" ") || s.name.split(" ").slice(-1)[0];
+      return { name: s.name, id: s.id, vals: vals, final: finalResult(vals), sortKey: (last + " " + s.name).toLowerCase() };
+    });
+    if (opts.sortBySurname) list.sort(function (a, b) { return a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0; });
+    return list;
+  }
+  function counts(list) {
+    var c = { C: 0, NYC: 0, DNS: 0 };
+    list.forEach(function (r) { c[r.final]++; });
+    return c;
+  }
+
+  function build(ExcelJS, sheet, opts) {
+    var list = rows(sheet, opts), n = sheet.tasks.length, last = 3 + n; /* columns: # | name | id | tasks… | final */
+    var L = colLetter(last), firstTask = colLetter(3), lastTask = colLetter(2 + n);
+    var wb = new ExcelJS.Workbook();
+    wb.creator = opts.author || ""; wb.created = new Date();
+    var ws = wb.addWorksheet("Final Results", {
+      views: [{ showGridLines: false, state: "frozen", ySplit: 4 }],
+      pageSetup: { orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+                   margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 }, printTitlesRow: "4:4" }
+    });
+    ws.columns = [{ width: 6 }, { width: 32 }, { width: 12 }].concat(sheet.tasks.map(function () { return { width: 22 }; })).concat([{ width: 16 }]);
+
+    function band(r, text, f, sz, h) {
+      ws.mergeCells("A" + r + ":" + L + r);
+      var c = ws.getCell("A" + r); c.value = text; c.font = font(sz, true, true); c.fill = fill(f); c.alignment = al("center");
+      ws.getRow(r).height = h;
+    }
+    band(1, opts.title, C.navy, 14, 26);
+    band(2, opts.subtitle, C.blue, 11, 20);
+    ws.getRow(3).height = 15;
+
+    var head = ["#", "Student Name", "Student ID"].concat(sheet.tasks.map(titleCase)).concat(["Final Result"]);
+    var hr = ws.getRow(4); hr.height = 32;
+    head.forEach(function (h, i) { var c = hr.getCell(i + 1); c.value = h; c.font = font(11, true, true); c.fill = fill(C.head); c.alignment = al("center", true); c.border = box; });
+
+    list.forEach(function (s, k) {
+      var r = 5 + k, row = ws.getRow(r), bg = fill(k % 2 ? C.band : C.white);
+      row.height = 22;
+      var cells = [k + 1, s.name, s.id].concat(s.vals);
+      cells.forEach(function (v, i) {
+        var c = row.getCell(i + 1);
+        c.value = i === 0 ? v : (v == null ? "" : String(v));
+        if (i === 2 || i >= 3) c.numFmt = "@";
+        c.font = font(10); c.fill = bg; c.border = box; c.alignment = al(i === 1 ? "left" : "center");
+      });
+      var rg = firstTask + r + ":" + lastTask + r;
+      var f = 'IF(COUNTIF(' + rg + ',"Not Satisfactory")+COUNTIF(' + rg + ',"NS")>0,"NYC",IF(COUNTIF(' + rg + ',"Satisfactory")+COUNTIF(' + rg + ',"S")=' + n +
+              ',"C",IF(COUNTIF(' + rg + ',"Did Not Submit")+COUNTIF(' + rg + ',"DNS")+COUNTBLANK(' + rg + ')=' + n + ',"DNS","NYC")))';
+      var fc = row.getCell(last + 1);
+      fc.value = { formula: f, result: s.final };
+      fc.font = font(11, true); fc.fill = bg; fc.border = box; fc.alignment = al("center");
+    });
+
+    var end = 4 + list.length, sr = end + 2, rng = colLetter(last) + "5:" + colLetter(last) + end;
+    band(sr, "Summary", C.navy, 12, 22);
+    [["Competent (C)", 'COUNTIF(' + rng + ',"C")', C.green, "C"],
+     ["Not Yet Competent (NYC)", 'COUNTIF(' + rng + ',"NYC")', C.red, "NYC"],
+     ["Did Not Submit (DNS)", 'COUNTIF(' + rng + ',"DNS")', C.grey, "DNS"],
+     ["Total Students", "COUNTA(B5:B" + end + ")", C.head, "T"]].forEach(function (x, i) {
+      var r = sr + 1 + i, cnt = counts(list);
+      ws.mergeCells("A" + r + ":" + colLetter(last - 1) + r);
+      var a = ws.getCell("A" + r); a.value = x[0]; a.font = font(10, true); a.fill = fill(C.white); a.border = box; a.alignment = al("right");
+      var v = ws.getCell(colLetter(last) + r); v.value = { formula: x[1], result: x[3] === "T" ? list.length : cnt[x[3]] };
+      v.font = font(11, true, true); v.fill = fill(x[2]); v.border = box; v.alignment = al("center");
+      ws.getRow(r).height = 22;
+    });
+    var rr = sr + 6;
+    band(rr, "Result Rules", C.blue, 11, 20);
+    ["C — All assessment tasks marked Satisfactory",
+     "NYC — Any task Not Satisfactory, OR mix of Satisfactory and Did Not Submit",
+     "DNS — All assessment tasks Did Not Submit / no submission"].forEach(function (t, i) {
+      var r = rr + 1 + i; ws.mergeCells("A" + r + ":" + L + r);
+      var c = ws.getCell("A" + r); c.value = t; c.font = font(10); c.alignment = al("left"); c.border = box; ws.getRow(r).height = 20;
+    });
+    return wb;
+  }
+
+  return { build: build, rows: rows, counts: counts, finalResult: finalResult };
+})();
+
+
 </script>
 <script>
 (function(){
@@ -967,8 +1091,8 @@ function loadTemplate(name,bytes,example,remember){
       return Promise.all(hs.map(function(k){return zip.file(k).async("string")})).then(function(arr){
         /* the page header usually says which task this guide is for, e.g. "Marking Guide task 2" */
         var t=arr.join(" ").replace(/<[^>]+>/g," ")+" "+xml.slice(0,20000).replace(/<[^>]+>/g," "),mm=/\btask\s*([0-9]+)\b/i.exec(t);
-        if(mm)tpl.taskNo=+mm[1];
-      }).catch(function(){}).then(function(){if(token!==tplToken)return;showFound(); drawLib(); remap(); render();});
+        if(mm)tpl.taskNo=+mm[1];tpl.headerText=t;
+      }).catch(function(){}).then(function(){if(token!==tplToken)return;showFound(); drawLib(); remap(); render(); drawXl();});
     });
   }).catch(function(e){note("tnotes",e.message||"That file could not be opened. Save it as .docx from Word and try again.","err")});
 }
@@ -1006,7 +1130,7 @@ function loadSheet(rows,name,example){
   if(extra.length)note("snotes",extra.join("; ").replace(/^./,function(c){return c.toUpperCase()})+".","info");
   sheet.warnings.slice(0,30).forEach(function(w){note("snotes",w)});
   if(sheet.warnings.length>30)note("snotes","…and "+(sheet.warnings.length-30)+" more.");
-  remap();render();
+  remap();render();drawXl();
 }
 var mode="rows",wholeCol=0;
 function numOf(s){var m=/\b(?:task|at|assessment)\s*([0-9]+)\b/i.exec(s);return m?+m[1]:null}
@@ -1105,6 +1229,44 @@ dropZone($("sdrop"),$("sfile"),function(f){
     loadSheet(XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:false}),f.name,false)}catch(e){$("snotes").innerHTML="";note("snotes","That file could not be read as a spreadsheet. Save it as .xlsx or .csv and try again.","err")}};
   r.readAsArrayBuffer(f);
 });
+
+/* ---------- class results spreadsheet ---------- */
+var xlTouched={xlTitle:false,xlSub:false};
+["xlTitle","xlSub"].forEach(function(id){$(id).addEventListener("input",function(){xlTouched[id]=true})});
+$("xlSort").addEventListener("change",drawXl);
+function tc(s){return s.toLowerCase().replace(/\b([a-z])/g,function(m){return m.toUpperCase()}).replace(/\b(Of|The|And|In|For|To|With|A|An)\b/g,function(w,_,i){return i?w.toLowerCase():w})}
+function guessTitle(){
+  var src=(tpl&&tpl.headerText)||"",m=/\b([A-Z]{3,8}\d{3,4}[A-Z]?)\s*[-–]\s*([^–\n]+?)\s*(?:[–-]\s*marking|$)/i.exec(src.replace(/\s+/g," "));
+  if(m)return m[1].toUpperCase()+" - "+tc(m[2].trim());
+  var code=(tpl&&tpl.info.unitCode)||(sheet&&sheet.unitCode)||"";
+  var t=sheet&&sheet.title&&sheet.title.join(" ");return t||code;
+}
+function guessSub(){var f=($("sname").textContent||""),m=/class[\s_-]*(\d+|[a-z])\b/i.exec(f);return (m?"Class "+m[1].toUpperCase():"Class 1")+" — Assessment Final Results"}
+function drawXl(){
+  if(!xlTouched.xlTitle)$("xlTitle").value=guessTitle();
+  if(!xlTouched.xlSub)$("xlSub").value=guessSub();
+  var box=$("xlCounts");box.innerHTML="";$("goXl").disabled=!sheet;
+  if(!sheet)return;
+  var c=MGX.counts(MGX.rows(sheet,{sortBySurname:false}));
+  [["Competent",c.C,""],["Not Yet Competent",c.NYC," miss"],["Did Not Submit",c.DNS," dns"],["Students",sheet.students.length,""]].forEach(function(x){var s=document.createElement("span");s.className="tag"+x[2];s.textContent=x[0]+": "+x[1];box.appendChild(s)});
+}
+var excelLib=null;
+function loadExcel(){
+  if(window.ExcelJS)return Promise.resolve(window.ExcelJS);
+  if(excelLib)return excelLib;
+  excelLib=new Promise(function(ok,no){var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";s.onload=function(){ok(window.ExcelJS)};s.onerror=function(){excelLib=null;no(new Error("The spreadsheet library could not load. Check the internet connection and try again."))};document.head.appendChild(s)});
+  return excelLib;
+}
+$("goXl").onclick=function(){
+  var st=$("xlStatus");st.className="status";st.textContent="Building the results spreadsheet…";
+  loadExcel().then(function(X){
+    var o={title:$("xlTitle").value.trim(),subtitle:$("xlSub").value.trim(),sortBySurname:$("xlSort").checked,author:setup().assessor};
+    return MGX.build(X,sheet,o).xlsx.writeBuffer().then(function(buf){
+      var name=safe((o.title.split(" ")[0]||"Results")+" "+(o.subtitle.replace(/\s*—.*$/,"")||"")+" Final Results")+".xlsx";
+      st.textContent="";return save(name,new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})).then(function(){var s=$("status");if(s.textContent.indexOf("Saved")===0){st.textContent=s.textContent;st.className="status ok";s.textContent=""}});
+    });
+  }).catch(function(e){st.className="status bad";st.textContent=e.message||"The spreadsheet could not be built."});
+};
 
 /* ---------- downloads ---------- */
 var dl=null;(window.claude&&claude.use?claude.use("downloads"):Promise.resolve(null)).then(function(x){dl=x}).catch(function(){});
