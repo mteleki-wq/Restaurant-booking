@@ -441,6 +441,17 @@ a{color:var(--ui-a2)}
 .pst-alist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .pst-achip{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer}.pst-achip.on{border-color:#ff40a0;background:rgba(255,64,160,.16)}
 .pst-aed{border-top:1px solid rgba(255,255,255,.08);padding-top:8px}
+.qb-sum{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.qb-sum .qb-filt{grid-column:1/-1;background:none;border:0;padding:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start}
+.qb-add select.inp{width:auto;min-width:130px}
+.qb-who{width:auto;padding:6px 8px;font-size:13px;min-width:90px}
+.bkm-tech{color:var(--ui-m)}
+.i-team{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center}
+.i-team-av{width:46px;height:46px;border-radius:50%;border:1px dashed var(--ui-line);background:var(--ui-p2) center/cover no-repeat;color:var(--ui-m);cursor:pointer;display:grid;place-items:center;padding:0}
+.i-team-f .i-chk{margin-top:4px}
+.i-svc{display:grid;grid-template-columns:1fr 62px 70px auto;gap:6px;align-items:center;margin-bottom:6px}
+.i-svc{grid-template-columns:1fr 1fr auto;row-gap:4px;padding-bottom:6px;border-bottom:1px solid var(--ui-line)}
+.i-svc>.i-text:first-child{grid-column:1/-1}
 
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
@@ -2711,11 +2722,12 @@ a{color:var(--ui-a2)}
       slot: 30, seats: 20, maxParty: 8, notice: 2, ahead: 60, closed: '', note: 'For groups larger than 8, please call us.', btn: 'Book a table', optin: true },
     trade: { kind: 'trade', jobs: 'Repair or fault\nNew installation\nQuote or inspection\nMaintenance or service', days: [1, 2, 3, 4, 5],
       am: { on: true, from: '07:00', to: '12:00', cap: 2 }, pm: { on: true, from: '12:00', to: '17:00', cap: 2 },
-      notice: 1, ahead: 45, closed: '', area: '', btn: 'Request a booking', optin: true }
+      notice: 1, ahead: 45, closed: '', area: '', btn: 'Request a booking', optin: true },
+    salon: { kind: 'salon', days: [1, 2, 3, 4, 5, 6], from: '09:30', to: '18:00', slot: 15, notice: 2, ahead: 60, closed: '', btn: 'Book now', optin: true, note: '' }
   };
   WB.bkCfg = function (c) {
     c = c && typeof c === 'object' ? c : {};
-    const k = c.kind === 'trade' ? 'trade' : 'restaurant';
+    const k = c.kind === 'trade' ? 'trade' : c.kind === 'salon' ? 'salon' : 'restaurant';
     return Object.assign(JSON.parse(JSON.stringify(WB.BK_DEFAULTS[k])), c, { kind: k });
   };
   WB.bkJobs = (c) => String(c.jobs || '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 12);
@@ -2752,18 +2764,46 @@ a{color:var(--ui-a2)}
     return Promise.resolve({ ok: true, kind: c.kind, today: ymd(today), last: ymd(last), days: out });
   };
 
+  // salon: free start times per nail tech (Preview only — every chair is free)
+  WB.bkLocalSalon = function (c, sal, from, days, service, staff) {
+    c = WB.bkCfg(c);
+    const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    const ahead = Math.min(Math.max(+c.ahead || 60, 1), 180), last = new Date(today); last.setDate(last.getDate() + ahead);
+    let ids = WB.salonStaff(sal).map((x) => x.id); if (!ids.length) ids = ['_'];
+    if (staff && staff !== 'any') ids = ids.indexOf(staff) >= 0 ? [staff] : [];
+    const mins = WB.salonMin(sal, service), step = Math.min(Math.max(+c.slot || 30, 10), 120);
+    let d0 = from ? parseD(from) : today; if (d0 < today) d0 = today;
+    const out = [];
+    for (let i = 0; i < Math.min(days || 14, 31); i++) {
+      const d = new Date(d0); d.setDate(d.getDate() + i); if (d > last) break;
+      const ds = ymd(d), slots = [];
+      if (ids.length && String(c.closed || '').indexOf(ds) < 0 && (c.days || []).indexOf(d.getDay()) >= 0) {
+        const t2 = hm(c.to);
+        for (let t = hm(c.from); t != null && t2 != null && t + mins <= t2; t += step) {
+          const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(t / 60), t % 60);
+          if (at - now >= (+c.notice || 0) * 3600e3) slots.push({ t: pad(Math.floor(t / 60)) + ':' + pad(t % 60), left: ids.length, free: ids.slice() });
+        }
+      }
+      out.push({ date: ds, slots });
+    }
+    return Promise.resolve({ ok: true, kind: 'salon', today: ymd(today), last: ymd(last), days: out, minutes: mins });
+  };
+
   /* ---------------- the form ---------------- */
   // ctx.booking: { live, slug, rest, key, fn, plan } on the live website; { preview: true, plan } in Preview
   WB.bookForm = function (box, el, ctx, w) {
-    const c = WB.bkCfg(el.c), R = c.kind === 'restaurant';
+    const c = WB.bkCfg(el.c), R = c.kind === 'restaurant', SL = c.kind === 'salon';
     const site = ctx.site || {}, B = ctx.booking || {};
+    const sal = WB.salonGet ? WB.salonGet(site) : { staff: [], services: [] };
+    const svcs = SL ? WB.salonServices(sal) : [], team = SL ? WB.salonStaff(sal) : [];
+    const av = (x) => x.photo ? '<span class="wb-bkf-av" style="background-image:url(\'' + esc(x.photo).replace(/'/g, '%27') + '\')"></span>' : '<span class="wb-bkf-av">' + esc((x.name || '?').charAt(0).toUpperCase()) + '</span>';
     const grow = () => { if (w && WB.growSection) WB.growSection(w); };
     const deluxeUrl = WB.bookingUrl && WB.bookingUrl(site.booking || {});
     const title = R ? 'Book a table' : 'Book a job';
 
     // still picture in the editor
     if (ctx.editor || ctx.thumb) {
-      box.innerHTML = head() + (deluxeUrl ? handoverHtml() : (R ? stillRestaurant() : stillTrade())) +
+      box.innerHTML = head() + (deluxeUrl ? handoverHtml() : (SL ? stillSalon() : R ? stillRestaurant() : stillTrade())) +
         '<div class="wb-bkf-tag">' + (deluxeUrl ? 'Uses your connected booking system' : 'Platinum · works in Preview and on your live site') + '</div>';
       box.querySelectorAll('button,input,select,textarea').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
       return;
@@ -2774,8 +2814,11 @@ a{color:var(--ui-a2)}
     }
     if (deluxeUrl) { box.innerHTML = head() + handoverHtml(); return grow(); }
 
-    const st = { party: Math.min(2, +c.maxParty || 2), from: null, data: null, date: null, time: null, win: null, job: WB.bkJobs(c)[0] || '', step: 'pick', busy: false, err: '' };
-    const api = (from, days) => B.live
+    const st = { party: Math.min(2, +c.maxParty || 2), from: null, data: null, date: null, time: null, win: null, job: SL ? ((svcs[0] || {}).name || '') : (WB.bkJobs(c)[0] || ''), staff: 'any', step: 'pick', busy: false, err: '' };
+    const api = (from, days) => SL ? (B.live
+      ? fetch(B.rest + '/rest/v1/rpc/builder_bk_salon_slots', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key },
+          body: JSON.stringify({ p_slug: B.slug, p_el: el.id, p_from: from, p_days: days, p_service: st.job, p_staff: st.staff }) }).then((r) => r.json())
+      : WB.bkLocalSalon(c, sal, from, days, st.job, st.staff)) : B.live
       ? fetch(B.rest + '/rest/v1/rpc/builder_bk_slots', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key },
           body: JSON.stringify({ p_slug: B.slug, p_el: el.id, p_from: from, p_days: days, p_party: st.party }) }).then((r) => r.json())
       : WB.bkLocal(c, from, days, st.party);
@@ -2792,6 +2835,13 @@ a{color:var(--ui-a2)}
         '<div class="wb-bkf-l">Time</div><div class="wb-bkf-times">' + ['5:30 pm', '6:00 pm', '6:30 pm', '7:00 pm', '7:30 pm', '8:00 pm'].map((t, i) => '<button class="' + (i === 2 ? 'on' : '') + '">' + t + '</button>').join('') + '</div>' +
         '<button class="wb-bkf-go">' + esc(c.btn || 'Book a table') + '</button></div>';
     }
+    function stillSalon() {
+      return '<div class="wb-bkf-card"><div class="wb-bkf-l">Service</div><div class="wb-bkf-chips">' + svcs.slice(0, 4).map((x, i) => '<button class="' + (i ? '' : 'on') + '">' + esc(x.name) + '</button>').join('') + '</div>' +
+        '<div class="wb-bkf-l">With</div><div class="wb-bkf-team"><button class="on"><span class="wb-bkf-av wb-bkf-any">✦</span><b>Anyone</b></button>' + team.slice(0, 4).map((x) => '<button>' + av(x) + '<b>' + esc(x.name) + '</b></button>').join('') + '</div>' +
+        '<div class="wb-bkf-l">Date</div><div class="wb-bkf-days">' + [0, 1, 2, 3, 4, 5].map((i) => '<button class="' + (i === 1 ? 'on' : '') + '"><small>' + DOW[(new Date().getDay() + i) % 7] + '</small><b>' + (new Date(Date.now() + i * 864e5).getDate()) + '</b></button>').join('') + '</div>' +
+        '<div class="wb-bkf-l">Time</div><div class="wb-bkf-times">' + ['9:30 am', '10:00 am', '10:45 am', '11:30 am', '1:15 pm', '2:00 pm'].map((t, i) => '<button class="' + (i === 2 ? 'on' : '') + '">' + t + '</button>').join('') + '</div>' +
+        '<button class="wb-bkf-go">' + esc(c.btn || 'Book now') + '</button></div>';
+    }
     function stillTrade() {
       return '<div class="wb-bkf-card"><div class="wb-bkf-l">What do you need?</div><div class="wb-bkf-chips">' + WB.bkJobs(c).slice(0, 4).map((j, i) => '<button class="' + (i ? '' : 'on') + '">' + esc(j) + '</button>').join('') + '</div>' +
         '<div class="wb-bkf-l">Day</div><div class="wb-bkf-days">' + [1, 2, 3, 4, 5].map((i) => '<button class="' + (i === 2 ? 'on' : '') + '"><small>' + DOW[(new Date().getDay() + i) % 7] + '</small><b>' + (new Date(Date.now() + i * 864e5).getDate()) + '</b></button>').join('') + '</div>' +
@@ -2801,17 +2851,22 @@ a{color:var(--ui-a2)}
 
     function dayStrip() {
       const days = (st.data && st.data.days) || [];
-      const has = (d) => R ? (d.slots || []).some((s) => s.left >= st.party) : (d.wins || []).some((x) => x.left > 0);
+      const has = (d) => SL ? (d.slots || []).some((s) => s.left > 0) : R ? (d.slots || []).some((s) => s.left >= st.party) : (d.wins || []).some((x) => x.left > 0);
       const canPrev = st.from && st.data && st.from > st.data.today;
       const canNext = st.data && days.length && days[days.length - 1].date < st.data.last;
-      return '<div class="wb-bkf-dayhead"><span class="wb-bkf-l">' + (R ? 'Date' : 'Day') + '</span>' + (days[0] ? '<span class="wb-bkf-mon">' + MON[parseD(days[0].date).getMonth()] + '</span>' : '') +
+      return '<div class="wb-bkf-dayhead"><span class="wb-bkf-l">' + (R || SL ? 'Date' : 'Day') + '</span>' + (days[0] ? '<span class="wb-bkf-mon">' + MON[parseD(days[0].date).getMonth()] + '</span>' : '') +
         '<span class="wb-bkf-nav"><button type="button" data-bk="prev" aria-label="Earlier dates"' + (canPrev ? '' : ' disabled') + '>‹</button><button type="button" data-bk="next" aria-label="Later dates"' + (canNext ? '' : ' disabled') + '>›</button></span></div>' +
         '<div class="wb-bkf-days">' + days.map((d) => { const dt = parseD(d.date), ok = has(d);
           return '<button type="button" data-day="' + d.date + '" class="' + (st.date === d.date ? 'on' : '') + (ok ? '' : ' off') + '"' + (ok ? '' : ' disabled') + ' aria-label="' + esc(longDay(d.date)) + (ok ? '' : ', unavailable') + '"><small>' + DOW[dt.getDay()] + '</small><b>' + dt.getDate() + '</b></button>'; }).join('') + '</div>';
     }
     function choices() {
       const d = ((st.data && st.data.days) || []).find((x) => x.date === st.date);
-      if (!d) return '<p class="wb-bkf-muted">Choose a ' + (R ? 'date' : 'day') + ' to see available times.</p>';
+      if (!d) return '<p class="wb-bkf-muted">Choose a ' + (R || SL ? 'date' : 'day') + ' to see available times.</p>';
+      if (SL) {
+        const sl = (d.slots || []).filter((s) => s.left > 0);
+        if (!sl.length) return '<p class="wb-bkf-muted">No free times on ' + esc(longDay(d.date)) + (st.staff !== 'any' ? ' with ' + esc(techName(st.staff)) : '') + '. Please try another day' + (st.staff !== 'any' ? ' or choose “Anyone”' : '') + '.</p>';
+        return '<div class="wb-bkf-l">Time</div><div class="wb-bkf-times">' + sl.map((s) => '<button type="button" data-time="' + s.t + '" class="' + (st.time === s.t ? 'on' : '') + '">' + t12(s.t) + '</button>').join('') + '</div>';
+      }
       if (R) {
         const sl = (d.slots || []);
         if (!sl.some((s) => s.left >= st.party)) return '<p class="wb-bkf-muted">No tables for ' + st.party + ' on ' + esc(longDay(d.date)) + '. Please try another day.</p>';
@@ -2823,15 +2878,17 @@ a{color:var(--ui-a2)}
       return '<div class="wb-bkf-l">Time</div><div class="wb-bkf-wins">' + ws.map((x) => { const ok = x.left > 0;
         return '<button type="button" data-win="' + x.k + '" class="' + (st.win === x.k ? 'on' : '') + (ok ? '' : ' off') + '"' + (ok ? '' : ' disabled') + '><b>' + (x.k === 'am' ? 'Morning' : 'Afternoon') + '</b><small>' + (ok ? esc(t12(x.from) + ' – ' + t12(x.to)) : 'Fully booked') + '</small></button>'; }).join('') + '</div>';
     }
+    function techName(id) { const t = team.find((x) => x.id === id); return t ? t.name : ''; }
     function summary() {
+      if (SL) return esc(st.job) + ' · ' + (st.staff !== 'any' ? 'with ' + esc(techName(st.staff)) : (st.doneWith ? 'with ' + esc(st.doneWith) : 'anyone available')) + ' · ' + esc(longDay(st.date)) + ' · ' + t12(st.time);
       return R ? esc(longDay(st.date)) + ' · ' + t12(st.time) + ' · ' + st.party + ' guest' + (st.party === 1 ? '' : 's')
         : esc(st.job) + ' · ' + esc(longDay(st.date)) + ' · ' + (st.win === 'am' ? 'Morning' : 'Afternoon');
     }
     function draw() {
       let h = '<div class="wb-bkf-card">';
       if (st.step === 'done') {
-        h += '<div class="wb-bkf-done"><span>✓</span><b>' + (R ? 'You’re booked!' : 'Request sent!') + '</b><p>' + summary() + '</p><p class="wb-bkf-muted">' +
-          (R ? 'A confirmation is on its way to ' + esc(st.email) + '.' : 'We’ll confirm by email shortly. A copy of your request is on its way to ' + esc(st.email) + '.') +
+        h += '<div class="wb-bkf-done"><span>✓</span><b>' + (R || SL ? 'You’re booked!' : 'Request sent!') + '</b><p>' + summary() + '</p><p class="wb-bkf-muted">' +
+          (R || SL ? 'A confirmation is on its way to ' + esc(st.email) + '.' : 'We’ll confirm by email shortly. A copy of your request is on its way to ' + esc(st.email) + '.') +
           (st.ref ? ' Your reference is <b>' + esc(st.ref) + '</b>.' : '') + (B.preview ? '<br><i>Preview only — nothing was booked.</i>' : '') + '</p>' +
           '<button type="button" class="wb-bkf-link" data-bk="again">Make another booking</button></div></div>';
         box.innerHTML = h; return grow();
@@ -2839,31 +2896,35 @@ a{color:var(--ui-a2)}
       if (st.step === 'details') {
         h += '<div class="wb-bkf-sum"><span>' + summary() + '</span><button type="button" class="wb-bkf-link" data-bk="back">Change</button></div>' +
           '<form class="wb-bkf-form" novalidate>' +
-          (R ? '' : '<label class="wb-bkf-l">Address for the job<input name="address" autocomplete="street-address" required placeholder="Street, suburb"></label>' +
+          (R || SL ? '' : '<label class="wb-bkf-l">Address for the job<input name="address" autocomplete="street-address" required placeholder="Street, suburb"></label>' +
             '<label class="wb-bkf-l">Tell us about the job<textarea name="details" rows="3" placeholder="What’s the problem or what do you need done?"></textarea></label>') +
           '<div class="wb-bkf-row"><label class="wb-bkf-l">Your name<input name="name" autocomplete="name" required></label><label class="wb-bkf-l">Phone<input name="phone" type="tel" autocomplete="tel" required></label></div>' +
           '<label class="wb-bkf-l">Email<input name="email" type="email" autocomplete="email" required></label>' +
           (R ? '<label class="wb-bkf-l">Notes <i>(optional)</i><textarea name="details" rows="2" placeholder="Allergies, high chair, special occasion…"></textarea></label>' : '') +
+          (SL ? '<label class="wb-bkf-l">Notes <i>(optional)</i><textarea name="details" rows="2" placeholder="Colour or design ideas, removal of old gel or acrylic…"></textarea></label>' : '') +
           '<input name="company" tabindex="-1" autocomplete="off" class="wb-bkf-hp" aria-hidden="true">' +
           (c.optin !== false ? '<label class="wb-bkf-opt"><input type="checkbox" name="optin"><span>Keep me posted with news and offers</span></label>' : '') +
           (st.err ? '<p class="wb-bkf-err" role="alert">' + esc(st.err) + '</p>' : '') +
-          '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Booking…' : esc(c.btn || (R ? 'Book a table' : 'Request a booking'))) + '</button>' +
-          (R ? '' : '<p class="wb-bkf-muted wb-bkf-small">This is a request. We’ll confirm your booking by email.</p>') + '</form></div>';
+          '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Booking…' : esc(c.btn || (R ? 'Book a table' : SL ? 'Book now' : 'Request a booking'))) + '</button>' +
+          (R || SL ? '' : '<p class="wb-bkf-muted wb-bkf-small">This is a request. We’ll confirm your booking by email.</p>') + '</form></div>';
         box.innerHTML = h;
         const f = box.querySelector('form');
         if (st.form) Object.keys(st.form).forEach((k) => { const n = f.elements[k]; if (n) { if (n.type === 'checkbox') n.checked = !!st.form[k]; else n.value = st.form[k]; } });
         f.onsubmit = (e) => { e.preventDefault(); submit(f); };
         return grow();
       }
-      if (R) h += '<div class="wb-bkf-row"><label class="wb-bkf-l">Guests<select data-bk="party">' + Array.from({ length: Math.min(+c.maxParty || 8, 50) }, (_, i) => '<option value="' + (i + 1) + '"' + (st.party === i + 1 ? ' selected' : '') + '>' + (i + 1) + ' guest' + (i ? 's' : '') + '</option>').join('') + '</select></label></div>';
+      if (SL) h += (svcs.length ? '<label class="wb-bkf-l">Service<select data-bk="svc">' + svcs.map((x) => '<option value="' + esc(x.name) + '"' + (st.job === x.name ? ' selected' : '') + '>' + esc(x.name) + ' · ' + x.min + ' min' + (x.price ? ' · ' + esc(x.price) : '') + '</option>').join('') + '</select></label>' : '') +
+        '<div class="wb-bkf-l" style="margin-top:14px">With</div><div class="wb-bkf-team"><button type="button" data-tech="any" class="' + (st.staff === 'any' ? 'on' : '') + '"><span class="wb-bkf-av wb-bkf-any">✦</span><b>Anyone</b><small>first available</small></button>' +
+        team.map((x) => '<button type="button" data-tech="' + esc(x.id) + '" class="' + (st.staff === x.id ? 'on' : '') + '">' + av(x) + '<b>' + esc(x.name) + '</b></button>').join('') + '</div>';
+      else if (R) h += '<div class="wb-bkf-row"><label class="wb-bkf-l">Guests<select data-bk="party">' + Array.from({ length: Math.min(+c.maxParty || 8, 50) }, (_, i) => '<option value="' + (i + 1) + '"' + (st.party === i + 1 ? ' selected' : '') + '>' + (i + 1) + ' guest' + (i ? 's' : '') + '</option>').join('') + '</select></label></div>';
       else h += '<div class="wb-bkf-l">What do you need?</div><div class="wb-bkf-chips">' + WB.bkJobs(c).map((j) => '<button type="button" data-job="' + esc(j) + '" class="' + (st.job === j ? 'on' : '') + '">' + esc(j) + '</button>').join('') + '</div>' +
         (c.area ? '<p class="wb-bkf-muted wb-bkf-small">' + esc(c.area) + '</p>' : '');
       if (!st.data) h += '<p class="wb-bkf-muted">Checking availability…</p>';
       else if (!st.data.ok) h += '<p class="wb-bkf-muted">' + (st.data.error === 'not_available' ? 'Online booking is not available right now. Please contact us to book.' : 'We couldn’t load availability. <button type="button" class="wb-bkf-link" data-bk="retry">Try again</button>') + '</p>';
       else h += dayStrip() + choices();
-      const ready = R ? st.date && st.time : st.date && st.win && st.job;
+      const ready = SL ? st.date && st.time && (st.job || !svcs.length) : R ? st.date && st.time : st.date && st.win && st.job;
       h += '<button type="button" class="wb-bkf-go" data-bk="continue"' + (ready ? '' : ' disabled') + '>Continue</button>' +
-        (R && c.note ? '<p class="wb-bkf-muted wb-bkf-small">' + esc(c.note) + '</p>' : '') + '</div>';
+        ((R || SL) && c.note ? '<p class="wb-bkf-muted wb-bkf-small">' + esc(c.note) + '</p>' : '') + '</div>';
       box.innerHTML = h;
       grow();
     }
@@ -2871,9 +2932,10 @@ a{color:var(--ui-a2)}
       st.data = null; draw();
       api(from || null, 14).then((d) => {
         st.data = d || { ok: false }; st.from = d && d.days && d.days[0] ? d.days[0].date : from;
-        const ok = (x) => R ? (x.slots || []).some((s) => s.left >= st.party) : (x.wins || []).some((v) => v.left > 0);
+        const ok = (x) => SL ? (x.slots || []).some((s) => s.left > 0) : R ? (x.slots || []).some((s) => s.left >= st.party) : (x.wins || []).some((v) => v.left > 0);
         const days = (d && d.days) || [];
         if (!days.some((x) => x.date === st.date && ok(x))) { const f = days.find(ok); st.date = f ? f.date : null; st.time = null; st.win = null; }
+        if (SL && st.time) { const dd = days.find((x) => x.date === st.date); if (!dd || !dd.slots.some((s) => s.t === st.time && s.left > 0)) st.time = null; }
         if (R && st.time) { const dd = days.find((x) => x.date === st.date); if (!dd || !dd.slots.some((s) => s.t === st.time && s.left >= st.party)) st.time = null; }
         draw();
       }).catch(() => { st.data = { ok: false }; draw(); });
@@ -2882,17 +2944,17 @@ a{color:var(--ui-a2)}
       const v = (k) => (f.elements[k] ? (f.elements[k].type === 'checkbox' ? f.elements[k].checked : String(f.elements[k].value || '').trim()) : '');
       st.form = { name: v('name'), phone: v('phone'), email: v('email'), details: v('details'), address: v('address'), optin: v('optin') };
       const F = st.form;
-      if (!R && !F.address) { st.err = 'Please enter the address for the job.'; return draw(); }
+      if (!R && !SL && !F.address) { st.err = 'Please enter the address for the job.'; return draw(); }
       if (!F.name) { st.err = 'Please enter your name.'; return draw(); }
       if (F.phone.replace(/\D/g, '').length < 8) { st.err = 'Please enter your phone number.'; return draw(); }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(F.email)) { st.err = 'Please enter a valid email address.'; return draw(); }
       st.err = ''; st.busy = true; draw();
-      const body = { action: 'book', slug: B.slug, el: el.id, date: st.date, time: st.time, win: st.win, party: st.party, job: st.job, name: F.name, email: F.email, phone: F.phone, address: F.address, details: F.details, optin: !!F.optin, company: v('company') };
+      const body = { action: 'book', slug: B.slug, el: el.id, date: st.date, time: st.time, win: st.win, party: st.party, job: st.job, staff: SL ? st.staff : undefined, name: F.name, email: F.email, phone: F.phone, address: F.address, details: F.details, optin: !!F.optin, company: v('company') };
       const go = B.live ? fetch(B.fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key }, body: JSON.stringify(body) }).then((r) => r.json())
-        : new Promise((res) => setTimeout(() => res({ ok: true, ref: 'PREVIEW' }), 600));
+        : new Promise((res) => setTimeout(() => res({ ok: true, ref: 'PREVIEW', staff_name: SL && st.staff === 'any' && team[0] ? team[0].name : null }), 600));
       go.then((r) => {
         st.busy = false;
-        if (r && r.ok) { st.email = F.email; st.ref = r.ref; st.step = 'done'; st.form = null; return draw(); }
+        if (r && r.ok) { st.email = F.email; st.ref = r.ref; st.doneWith = r.staff_name || ''; st.step = 'done'; st.form = null; return draw(); }
         st.err = (r && r.error) || 'Sorry, that didn’t work. Please try again.';
         if (r && r.full) { st.step = 'pick'; st.time = null; st.win = null; load(st.from); return; }
         draw();
@@ -2904,15 +2966,16 @@ a{color:var(--ui-a2)}
       if (b.dataset.time) { st.time = b.dataset.time; return draw(); }
       if (b.dataset.win) { st.win = b.dataset.win; return draw(); }
       if (b.dataset.job) { st.job = b.dataset.job; return draw(); }
+      if (b.dataset.tech) { st.staff = b.dataset.tech; st.time = null; return load(st.from); }
       const a = b.dataset.bk;
       if (a === 'continue') { st.step = 'details'; st.err = ''; return draw(); }
       if (a === 'back') { st.step = 'pick'; st.err = ''; return draw(); }
-      if (a === 'again') { st.step = 'pick'; st.time = null; st.win = null; st.ref = ''; return load(st.from); }
+      if (a === 'again') { st.step = 'pick'; st.time = null; st.win = null; st.ref = ''; st.doneWith = ''; return load(st.from); }
       if (a === 'retry') return load(st.from);
       if (a === 'next' && st.data && st.data.days.length) { const d = parseD(st.data.days[st.data.days.length - 1].date); d.setDate(d.getDate() + 1); return load(ymd(d)); }
       if (a === 'prev' && st.from) { const d = parseD(st.from); d.setDate(d.getDate() - 14); return load(ymd(d) < st.data.today ? st.data.today : ymd(d)); }
     });
-    box.addEventListener('change', (e) => { if (e.target.dataset.bk === 'party') { st.party = +e.target.value; load(st.from); } });
+    box.addEventListener('change', (e) => { if (e.target.dataset.bk === 'party') { st.party = +e.target.value; load(st.from); } if (e.target.dataset.bk === 'svc') { st.job = e.target.value; st.time = null; load(st.from); } });
     load(null);
   };
 
@@ -2955,6 +3018,12 @@ a{color:var(--ui-a2)}
 .wb-bkf-done{text-align:center;padding:10px 0}.wb-bkf-done>span{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--bk-acc);color:var(--bk-on);font-size:28px;margin-bottom:12px}
 .wb-bkf-done>b{display:block;font:600 26px var(--f-head);margin-bottom:6px}.wb-bkf-done p{margin:0 0 10px;font-size:15.5px}
 .wb-bkf-hand{text-align:center}.wb-bkf-hand b{display:block;font:600 24px var(--f-head);margin-bottom:8px}.wb-bkf-hand p{color:var(--bk-mut);margin:0 0 18px}
+.wb-bkf-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:14px}
+.wb-bkf-team button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--bk-mut) 25%,transparent);background:var(--bk-field);color:var(--bk-fg);font:inherit;cursor:pointer}
+.wb-bkf-team button.on{border-color:var(--bk-acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--bk-acc) 22%,transparent)}
+.wb-bkf-team b{font-size:14px}.wb-bkf-team small{font-size:11.5px;color:var(--bk-mut)}
+.wb-bkf-av{width:48px;height:48px;border-radius:50%;background:color-mix(in srgb,var(--bk-acc) 18%,var(--bk-card)) center/cover no-repeat;display:grid;place-items:center;font:700 18px var(--f-head);color:var(--bk-acc)}
+.wb-bkf-any{background:var(--bk-acc);color:var(--bk-on)}
 .wb-bkf-tag{margin-top:10px;text-align:center;font-size:12px;color:var(--bk-mut);opacity:.8}
 `;
 })(window);
@@ -3590,6 +3659,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     btn: 'Join the queue', ready: 'Please come to the front counter and we’ll seat you.', closed: 'The queue is closed right now. Please ask us at the counter.',
     hold: 10, pace: 8, maxParty: 10, askPhone: true, rdLink: ''
   };
+  WB.QQ_SALON = { kind: 'salon', title: 'Walk in? Join the queue', text: 'Choose your service and your favourite nail tech, or whoever is free first. We’ll let you know on your phone when it’s your turn.', ready: 'Please come to the front desk.', btn: 'Join the queue', hold: 10 };
   WB.qqCfg = (c) => Object.assign({}, WB.QQ_DEFAULTS, c && typeof c === 'object' ? c : {});
   WB.qqFind = (site) => { // first Scan & Queue block on a site
     let f = null;
@@ -3601,12 +3671,44 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     return null;
   };
 
+  /* ---------- salon (nail tech / hairdresser) mode: one shared team + services list on the site ---------- */
+  WB.SALON_DEFAULTS = {
+    staff: [{ id: 'jess', name: 'Jess', photo: '', on: true }, { id: 'mia', name: 'Mia', photo: '', on: true }, { id: 'linh', name: 'Linh', photo: '', on: true }, { id: 'ava', name: 'Ava', photo: '', on: true }],
+    services: [{ name: 'Gel manicure', min: 45, price: '$55' }, { name: 'Classic manicure', min: 30, price: '$35' }, { name: 'Gel pedicure', min: 60, price: '$65' },
+      { name: 'Acrylic full set', min: 75, price: '$85' }, { name: 'Infills', min: 60, price: '$60' }, { name: 'Nail art', min: 30, price: 'from $15' }]
+  };
+  WB.salonGet = (site) => { const s = (site && site.salon) || {}; return { staff: Array.isArray(s.staff) ? s.staff : [], services: Array.isArray(s.services) ? s.services : [] }; };
+  WB.salonStaff = (sal) => (sal.staff || []).filter((x) => x && x.id && x.on !== false).map((x) => ({ id: x.id, name: String(x.name || '').slice(0, 40), photo: x.photo || '' }));
+  WB.salonServices = (sal) => (sal.services || []).filter((x) => x && String(x.name || '').trim()).map((x) => ({ name: String(x.name).trim().slice(0, 60), min: WB.salonMin(sal, x.name), price: String(x.price || '').slice(0, 20) }));
+  WB.salonMin = (sal, name) => { const k = String(name || '').trim().toLowerCase(); const f = (sal.services || []).find((x) => x && String(x.name || '').trim().toLowerCase() === k && /^\d+$/.test(String(x.min))); return f ? Math.max(5, Math.min(480, +f.min)) : 45; };
+  // who serves whom and how long each person waits — the same rules as builder_q_salon_sim
+  WB.salonSim = function (rows, sal) {
+    const now = Date.now(), loads = {};
+    WB.salonStaff(sal).forEach((x) => { loads[x.id] = 0; });
+    if (!Object.keys(loads).length) loads._ = 0;
+    const least = () => Object.keys(loads).sort((a, b) => loads[a] - loads[b] || (a < b ? -1 : 1))[0];
+    rows.forEach((r) => { if (r.status === 'seated' && r.served_by && r.served_by in loads && Date.parse(r.finished_at) > now - 8 * 3600e3) loads[r.served_by] += Math.max(0, (r.minutes || 45) - (now - Date.parse(r.finished_at)) / 60000); });
+    const out = {};
+    rows.filter((r) => /^(waiting|called|coming)$/.test(r.status)).sort((a, b) => ((a.status === 'waiting') - (b.status === 'waiting')) || (Date.parse(a.created_at) - Date.parse(b.created_at)))
+      .forEach((r) => { let p = r.served_by || (r.staff && r.staff !== 'any' ? r.staff : null); if (!p || !(p in loads)) p = least();
+        if (r.status === 'waiting') out[r.id] = { wait: Math.ceil(loads[p]), staff: p }; loads[p] += r.minutes || 45; });
+    return { loads, rows: out };
+  };
+  WB.salonInfo = function (rows, sal) {
+    const sim = WB.salonSim(rows, sal), r5 = (v) => Math.ceil((v || 0) / 5) * 5;
+    const vals = Object.keys(sim.loads).map((k) => sim.loads[k]);
+    return { staff: WB.salonStaff(sal).map((x) => Object.assign(x, { waiting: rows.filter((r) => r.status === 'waiting' && r.staff === x.id).length, wait: r5(sim.loads[x.id]) })),
+      any_wait: r5(vals.length ? Math.min.apply(null, vals) : 0), services: WB.salonServices(sal) };
+  };
+
   /* ---------- the demo queue (Preview and the demo dashboard share it) ---------- */
-  function local(key, cfgFn) {
+  function local(key, cfgFn, salonFn) {
     const K = 'wb.q.' + key;
     const load = () => { let d = null; try { d = JSON.parse(localStorage.getItem(K)); } catch (e) { /* none */ } return d && d.rows ? d : { open: true, rows: [] }; };
     const save = (d) => { try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) { /* full */ } };
     const cfg = () => WB.qqCfg(cfgFn ? cfgFn() : {});
+    const isSalon = () => cfg().kind === 'salon';
+    const sal = () => (salonFn ? salonFn() : null) || { staff: [], services: [] };
     const nowIso = () => new Date().toISOString();
     const tidy = (d) => { const old = Date.now() - 6 * 3600e3; d.rows.forEach((r) => { if (/^(waiting|called|coming)$/.test(r.status) && Date.parse(r.created_at) < old) { r.status = 'left'; r.finished_at = nowIso(); } }); };
     const est = (d, ahead) => {
@@ -3618,31 +3720,49 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     };
     const tok = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
     const api = {
-      async info() { const d = load(); tidy(d); save(d); const n = d.rows.filter((r) => r.status === 'waiting').length; const c = cfg(); return { ok: true, open: d.open, waiting: n, est_minutes: est(d, n), hold_minutes: num(c.hold, 10, 2, 30), max_party: num(c.maxParty, 10, 1, 40) }; },
-      async join(name, party, phone, device) {
+      async info() { const d = load(); tidy(d); save(d); const n = d.rows.filter((r) => r.status === 'waiting').length; const c = cfg(); return Object.assign({ ok: true, open: d.open, waiting: n, est_minutes: est(d, n), hold_minutes: num(c.hold, 10, 2, 30), max_party: num(c.maxParty, 10, 1, 40) }, isSalon() ? WB.salonInfo(d.rows, sal()) : {}); },
+      async join(name, party, phone, device, opt) {
         const d = load(); const c = cfg(); name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
         if (!d.open) throw new Error('The queue is closed right now.');
         if (!name) throw new Error('Please enter your name.');
-        if (!(party >= 1 && party <= num(c.maxParty, 10, 1, 40))) throw new Error('For a group this size, please talk to us at the counter.');
+        if (opt) { party = 1; const st = opt.staff || 'any'; if (st !== 'any' && !WB.salonStaff(sal()).some((x) => x.id === st)) throw new Error('That person isn’t working right now. Please choose someone else.'); }
+        else if (!(party >= 1 && party <= num(c.maxParty, 10, 1, 40))) throw new Error('For a group this size, please talk to us at the counter.');
         const mine = d.rows.find((r) => r.device === device && /^(waiting|called|coming)$/.test(r.status));
         if (mine) return { ok: true, token: mine.token, resumed: true };
         const r = { id: tok(), token: tok(), device, name, party, phone: String(phone || '').replace(/[^0-9+ ]/g, '').slice(0, 20) || null, source: 'online', status: 'waiting', created_at: nowIso() };
+        if (opt) Object.assign(r, { staff: opt.staff || 'any', service: opt.service || null, minutes: WB.salonMin(sal(), opt.service) });
         d.rows.push(r); save(d); return { ok: true, token: r.token, resumed: false };
       },
       async status(token) {
         const d = load(); tidy(d); save(d); const w = d.rows.find((r) => r.token === token);
         if (!w) return { ok: false, error: 'unknown_ticket' };
         const ahead = w.status === 'waiting' ? d.rows.filter((r) => r.status === 'waiting' && d.rows.indexOf(r) < d.rows.indexOf(w)).length : 0;
-        return { ok: true, status: w.status, name: w.name, party: w.party, position: w.status === 'waiting' ? ahead + 1 : null, est_minutes: w.status === 'waiting' ? est(d, ahead) : null,
+        const o = { ok: true, status: w.status, name: w.name, party: w.party, position: w.status === 'waiting' ? ahead + 1 : null, est_minutes: w.status === 'waiting' ? est(d, ahead) : null,
           seconds_left: /^(called|coming)$/.test(w.status) ? Math.max(0, Math.floor((Date.parse(w.hold_until) - Date.now()) / 1000)) : null, open: d.open };
+        if (isSalon()) {
+          const S2 = sal(), who = w.served_by || (w.staff !== 'any' ? w.staff : null);
+          if (w.status === 'waiting') {
+            o.est_minutes = Math.ceil(((WB.salonSim(d.rows, S2).rows[w.id] || {}).wait || 0) / 5) * 5;
+            if (w.staff && w.staff !== 'any') o.position = d.rows.filter((r) => r.status === 'waiting' && (r.staff === w.staff || r.staff === 'any') && d.rows.indexOf(r) < d.rows.indexOf(w)).length + 1;
+          }
+          const t = (S2.staff || []).find((x) => x.id === who);
+          Object.assign(o, { salon: true, service: w.service, staff: w.staff || 'any', staff_name: t ? t.name : null });
+        }
+        return o;
       },
       async respond(token, coming) { const d = load(); const w = d.rows.find((r) => r.token === token && /^(called|coming)$/.test(r.status)); if (w) { w.status = coming ? 'coming' : 'left'; w.responded_at = nowIso(); if (!coming) w.finished_at = nowIso(); save(d); } return { ok: !!w }; },
       async leave(token) { const d = load(); const w = d.rows.find((r) => r.token === token && /^(waiting|called|coming)$/.test(r.status)); if (w) { w.status = 'left'; w.finished_at = nowIso(); save(d); } return { ok: !!w }; },
       // owner side
-      async board() { const d = load(); tidy(d); save(d); const cut = Date.now() - 3 * 3600e3; return { ok: true, open: d.open, hold_minutes: num(cfg().hold, 10, 2, 30), now: nowIso(), rows: d.rows.filter((r) => /^(waiting|called|coming)$/.test(r.status) || Date.parse(r.finished_at) > cut).map((r) => { const x = Object.assign({}, r); delete x.token; delete x.device; return x; }) }; },
-      async add(name, party, phone) { const d = load(); name = String(name || '').trim().slice(0, 40); if (!name) throw new Error('Please enter a name.'); if (!(party >= 1 && party <= 40)) throw new Error('Party size must be 1 to 40.'); d.rows.push({ id: tok(), token: tok(), name, party, phone: phone || null, source: 'walkin', status: 'waiting', created_at: nowIso() }); save(d); return { ok: true }; },
-      async set(id, action) {
+      async board() { const d = load(); tidy(d); save(d); const cut = Date.now() - 3 * 3600e3; return { salon: isSalon() ? WB.salonInfo(d.rows, sal()) : undefined, plan: isSalon() ? WB.salonSim(d.rows, sal()).rows : undefined, ok: true, open: d.open, hold_minutes: num(cfg().hold, 10, 2, 30), now: nowIso(), rows: d.rows.filter((r) => /^(waiting|called|coming)$/.test(r.status) || Date.parse(r.finished_at) > cut).map((r) => { const x = Object.assign({}, r); delete x.token; delete x.device; return x; }) }; },
+      async add(name, party, phone, staff, service) { const d = load(); name = String(name || '').trim().slice(0, 40); if (!name) throw new Error('Please enter a name.'); if (staff === undefined && !(party >= 1 && party <= 40)) throw new Error('Party size must be 1 to 40.');
+        const r = { id: tok(), token: tok(), name, party: staff === undefined ? party : 1, phone: phone || null, source: 'walkin', status: 'waiting', created_at: nowIso() };
+        if (staff !== undefined) Object.assign(r, { staff: staff || 'any', service: service || null, minutes: WB.salonMin(sal(), service) });
+        d.rows.push(r); save(d); return { ok: true }; },
+      async set(id, action, staff) {
         const d = load(); const w = d.rows.find((r) => r.id === id); if (!w) throw new Error('This guest is no longer in the queue.');
+        if (action === 'call') w.served_by = staff || (w.staff && w.staff !== 'any' ? w.staff : null) || ((WB.salonSim(d.rows, sal()).rows[w.id] || {}).staff || '').replace(/^_$/, '') || null;
+        else if (action === 'back') w.served_by = null;
+        else if (action === 'seated' && staff) w.served_by = staff;
         if (action === 'call') { w.status = 'called'; w.called_at = nowIso(); w.responded_at = null; w.hold_until = new Date(Date.now() + num(cfg().hold, 10, 2, 30) * 60000).toISOString(); }
         else if (action === 'back') { w.status = 'waiting'; w.called_at = w.hold_until = w.responded_at = w.finished_at = null; }
         else if (/^(seated|noshow|removed)$/.test(action)) { w.status = action; w.finished_at = nowIso(); }
@@ -3660,7 +3780,8 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j && j.message) || 'Something went wrong. Please try again.'); return j; });
     return {
       info: () => rpc('builder_q_info', { p_slug: B.slug }),
-      join: (name, party, phone, device) => rpc('builder_q_join', { p_slug: B.slug, p_name: name, p_party: party, p_phone: phone || '', p_device: device }),
+      join: (name, party, phone, device, opt) => opt ? rpc('builder_q_join2', { p_slug: B.slug, p_name: name, p_phone: phone || '', p_device: device, p_staff: opt.staff || 'any', p_service: opt.service || '' })
+        : rpc('builder_q_join', { p_slug: B.slug, p_name: name, p_party: party, p_phone: phone || '', p_device: device }),
       status: (token) => rpc('builder_q_status', { p_slug: B.slug, p_token: token }),
       respond: (token, coming) => rpc('builder_q_respond', { p_slug: B.slug, p_token: token, p_coming: coming }),
       leave: (token) => rpc('builder_q_leave', { p_slug: B.slug, p_token: token })
@@ -3673,19 +3794,21 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   }
 
   /* ---------- sound + vibration for "your table is ready" ---------- */
-  let AC = null, alertT = null, alertT0 = '';
+  let AC = null, alertT = null, alertT0 = '', alertMsg = '🔔 Your table is ready!';
   const unlock = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } };
   const beep = () => {
     if (navigator.vibrate) try { navigator.vibrate([400, 150, 400, 150, 600]); } catch (e) { /* no vibration */ }
     if (!AC) return;
     [0, 0.28, 0.56].forEach((t, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = [880, 1175, 1568][i]; g.gain.setValueAtTime(0.0001, AC.currentTime + t); g.gain.exponentialRampToValueAtTime(0.35, AC.currentTime + t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + t + 0.25); o.connect(g).connect(AC.destination); o.start(AC.currentTime + t); o.stop(AC.currentTime + t + 0.3); });
   };
-  const startAlert = () => { if (alertT) return; beep(); let n = 0; alertT0 = document.title; alertT = setInterval(() => { n++; if (n % 3 === 0) beep(); document.title = n % 2 ? '🔔 Your table is ready!' : alertT0; }, 1500); };
+  const startAlert = () => { if (alertT) return; beep(); let n = 0; alertT0 = document.title; alertT = setInterval(() => { n++; if (n % 3 === 0) beep(); document.title = n % 2 ? alertMsg : alertT0; }, 1500); };
   const stopAlert = () => { if (!alertT) return; clearInterval(alertT); document.title = alertT0; alertT = null; };
 
   /* ---------- the block on the website ---------- */
   WB.queueBlock = function (box, el, ctx, w) {
-    const c = WB.qqCfg(el.c), B = ctx.booking || {};
+    const c = WB.qqCfg(el.c), B = ctx.booking || {}, SAL = c.kind === 'salon';
+    alertMsg = SAL ? '🔔 It’s your turn!' : '🔔 Your table is ready!';
+    const salDemo = () => { const sal = WB.salonGet(ctx.site); const st = WB.salonStaff(sal); return { ok: true, waiting: 3, est_minutes: 15, any_wait: 10, services: WB.salonServices(sal), staff: st.map((x, i) => Object.assign(x, { waiting: [1, 0, 2, 1][i % 4], wait: [20, 0, 45, 25][i % 4] })) }; };
     const still = !!(ctx.editor || ctx.thumb);
     const grow = () => { if (w && WB.growSection) WB.growSection(w); };
     const done = () => { if (still) box.querySelectorAll('button,input,select,a').forEach((n) => { n.tabIndex = -1; if (n.tagName !== 'A') n.disabled = true; }); grow(); };
@@ -3696,6 +3819,10 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     const head = (open, stats) => '<div class="wb-qq-top"><span class="wb-qq-pill' + (open ? '' : ' off') + '"><i></i>' + (open ? 'Queue open' : 'Queue paused') + '</span></div>' +
       '<h3 class="wb-qq-h">' + esc(c.title) + '</h3><p class="wb-qq-p">' + esc(c.text) + '</p>' + (stats || '');
     const statLine = (i) => {
+      if (SAL) {
+        if (!i || !i.ok) return '<div class="wb-qq-stats"><div><b>–</b><small>waiting</small></div><div><b>–</b><small>shortest wait</small></div></div>';
+        return '<div class="wb-qq-stats"><div><b>' + (i.waiting | 0) + '</b><small>' + (i.waiting === 1 ? 'person' : 'people') + ' waiting</small></div><div><b>' + (i.any_wait ? '~' + (i.any_wait | 0) + ' min' : 'No wait') + '</b><small>' + (i.any_wait ? 'shortest wait' : 'someone’s free') + '</small></div></div>';
+      }
       if (!i || !i.ok) return '<div class="wb-qq-stats"><div><b>–</b><small>groups waiting</small></div><div><b>–</b><small>estimated wait</small></div></div>';
       return '<div class="wb-qq-stats"><div><b>' + (i.waiting | 0) + '</b><small>' + (i.waiting === 1 ? 'group' : 'groups') + ' waiting</small></div><div><b>' + (i.waiting ? '~' + (i.est_minutes | 0) + ' min' : 'No wait') + '</b><small>' + (i.waiting ? 'estimated wait' : 'right now') + '</small></div></div>';
     };
@@ -3716,8 +3843,9 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     }
 
     /* our own queue */
-    if (still) { box.innerHTML = '<div class="wb-qt-card wb-qq">' + head(true, statLine({ ok: true, waiting: 3, est_minutes: 15 })) + form(c) + '</div><div class="wb-qt-tag">Platinum · try it in Preview and on your live site</div>'; return done(); }
-    const api = B.live ? live(B) : local(B.local || (ctx.site && ctx.site.name) || 'demo', () => (WB.qqFind(ctx.site) || {}).c);
+    if (still) { const di = SAL ? salDemo() : null; box.innerHTML = '<div class="wb-qt-card wb-qq">' + head(true, statLine(di || { ok: true, waiting: 3, est_minutes: 15 })) + (SAL ? salonForm(c, di, 'any') : form(c)) + '</div><div class="wb-qt-tag">Platinum · try it in Preview and on your live site</div>'; return done(); }
+    const api = B.live ? live(B) : local(B.local || (ctx.site && ctx.site.name) || 'demo', () => (WB.qqFind(ctx.site) || {}).c, () => WB.salonGet(ctx.site));
+    let pickTech = 'any';
     const KEY = 'wbq.t.' + (B.slug || B.local || 'demo');
     let dev = ''; try { dev = localStorage.getItem('wbq.dev') || ''; if (!dev) { dev = 'd' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('wbq.dev', dev); } } catch (e) { dev = 'd' + Math.random().toString(36).slice(2) + 'x'; }
     let token = ''; try { token = localStorage.getItem(KEY) || ''; } catch (e) { /* private mode */ }
@@ -3729,9 +3857,24 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     function showJoin(info) {
       stopAlert(); removeOverlay();
       const open = !info || info.open !== false;
-      box.innerHTML = '<div class="wb-qt-card wb-qq">' + head(open, statLine(info)) + (open ? form(c, info) : '<p class="wb-qq-closed">' + esc(c.closed) + '</p>') + '</div>';
+      box.innerHTML = '<div class="wb-qt-card wb-qq">' + head(open, statLine(info)) + (open ? (SAL ? salonForm(c, info, pickTech) : form(c, info)) : '<p class="wb-qq-closed">' + esc(c.closed) + '</p>') + '</div>';
       grow();
       if (!open) return schedule(refreshInfo, 30000);
+      if (SAL) {
+        const f = box.querySelector('form');
+        f.querySelectorAll('[data-tech]').forEach((b) => { b.onclick = () => { pickTech = b.dataset.tech; f.querySelectorAll('[data-tech]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); }; });
+        f.onsubmit = async (e) => {
+          e.preventDefault(); unlock();
+          if (f.website && f.website.value) return;
+          const btn = f.querySelector('button[type=submit]'), err = f.querySelector('.wb-qq-err'); btn.disabled = true; err.textContent = '';
+          try {
+            const r = await api.join(f.qname.value, 1, f.qphone ? f.qphone.value : '', dev, { staff: pickTech, service: f.qsvc ? f.qsvc.value : '' });
+            token = r.token; try { localStorage.setItem(KEY, token); } catch (x) { /* private mode */ }
+            poll();
+          } catch (x) { err.textContent = x.message; btn.disabled = false; }
+        };
+        return schedule(refreshInfo, 20000);
+      }
       const f = box.querySelector('form'), out = box.querySelector('.wb-qq-party b');
       let party = 2;
       box.querySelectorAll('[data-pp]').forEach((b) => { b.onclick = () => { party = Math.max(1, Math.min(info && info.max_party ? info.max_party : num(c.maxParty, 10, 1, 40), party + (+b.dataset.pp))); out.textContent = party; }; });
@@ -3748,13 +3891,17 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       schedule(refreshInfo, 20000);
     }
     async function refreshInfo() { if (!alive()) return; let i = null; try { i = await api.info(); } catch (e) { /* offline */ } if (token) return; const f = box.querySelector('form');
-      if (f && i && last && i.open === last.open) { last = i; const st = box.querySelector('.wb-qq-stats'); if (st) st.outerHTML = statLine(i); return schedule(refreshInfo, 20000); }
+      if (f && i && last && i.open === last.open) { last = i; const st = box.querySelector('.wb-qq-stats'); if (st) st.outerHTML = statLine(i);
+        if (SAL && i.staff) i.staff.forEach((x) => { const n = f.querySelector('[data-tech="' + CSS.escape(x.id) + '"] small'); if (n) n.textContent = techLine(x); });
+        if (SAL) { const n = f.querySelector('[data-tech="any"] small'); if (n) n.textContent = i.any_wait ? 'about ' + i.any_wait + ' min' : 'free now'; }
+        return schedule(refreshInfo, 20000); }
       last = i; showJoin(i); }
 
     function removeOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
     function showReady(s) {
       const coming = s.status === 'coming';
-      const html = '<div class="wb-qq-ready-in"><div class="wb-qq-bell">🔔</div><h2>' + (coming ? 'See you in a moment, ' : 'Your table is ready, ') + esc(s.name) + '!</h2><p>' + esc(coming ? 'Show this screen at the counter.' : c.ready) + '</p>' +
+      const readyTxt = SAL && s.staff_name && !coming ? s.staff_name + ' is ready for you. ' + c.ready : c.ready;
+      const html = '<div class="wb-qq-ready-in"><div class="wb-qq-bell">🔔</div><h2>' + (coming ? 'See you in a moment, ' : (SAL ? 'It’s your turn, ' : 'Your table is ready, ')) + esc(s.name) + '!</h2><p>' + esc(coming ? 'Show this screen at the ' + (SAL ? 'front desk.' : 'counter.') : readyTxt) + '</p>' +
         '<div class="wb-qq-hold"><small>We’re holding it for</small><b data-cd>' + mmss(s.seconds_left) + '</b></div>' +
         (coming ? '<div class="wb-qq-coming">✓ We know you’re on your way</div>' : '<button class="wb-qq-yes" data-r="1">I’m on my way</button><button class="wb-qq-no" data-r="0">Sorry, we can’t make it</button>') +
         '<button class="wb-qq-x" data-hide aria-label="Hide">Hide</button></div>';
@@ -3764,7 +3911,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
         overlay.querySelectorAll('[data-r]').forEach((b) => { b.onclick = async () => { b.disabled = true; stopAlert(); try { await api.respond(token, b.dataset.r === '1'); } catch (e) { /* retry on next poll */ } poll(); }; });
         overlay.querySelector('[data-hide]').onclick = () => { hideOverlay = true; stopAlert(); removeOverlay(); };
       }
-      box.innerHTML = '<div class="wb-qt-card wb-qq wb-qq-on">' + '<div class="wb-qq-big">🔔</div><h3 class="wb-qq-h">' + (coming ? 'See you in a moment!' : 'Your table is ready!') + '</h3><p class="wb-qq-p">' + esc(coming ? 'Show this screen at the counter.' : c.ready) + '</p>' +
+      box.innerHTML = '<div class="wb-qt-card wb-qq wb-qq-on">' + '<div class="wb-qq-big">🔔</div><h3 class="wb-qq-h">' + (coming ? 'See you in a moment!' : (SAL ? 'It’s your turn!' : 'Your table is ready!')) + '</h3><p class="wb-qq-p">' + esc(coming ? 'Show this screen at the ' + (SAL ? 'front desk.' : 'counter.') : readyTxt) + '</p>' +
         '<div class="wb-qq-hold"><small>Held for</small><b data-cd>' + mmss(s.seconds_left) + '</b></div>' + (coming ? '' : '<button class="wb-qt-go" data-r="1">I’m on my way</button><button class="wb-qt-ghost wb-qq-leave" data-r="0">Sorry, we can’t make it</button>') + '</div>';
       box.querySelectorAll('[data-r]').forEach((b) => { b.onclick = async () => { b.disabled = true; stopAlert(); try { await api.respond(token, b.dataset.r === '1'); } catch (e) { /* retry */ } poll(); }; });
       if (!coming) startAlert(); else stopAlert();
@@ -3778,8 +3925,10 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       box.innerHTML = '<div class="wb-qt-card wb-qq">' +
         '<div class="wb-qq-top"><span class="wb-qq-pill"><i></i>You’re in the queue</span></div>' +
         '<div class="wb-qq-pos"><b>' + (next ? 'Next' : ordinal(s.position)) + '</b><small>' + (next ? 'you’re first in line' : 'in line') + '</small></div>' +
-        '<div class="wb-qq-meta"><span>' + esc(s.name) + ' · ' + s.party + (s.party === 1 ? ' person' : ' people') + '</span><span>' + (s.est_minutes ? 'About ' + s.est_minutes + ' min' : 'Any moment now') + '</span></div>' +
-        '<p class="wb-qt-note">Keep this page open. Your phone will ring and this screen will change when your table is ready.</p>' +
+        (SAL ? '<div class="wb-qq-meta"><span>' + esc(s.name) + (s.service ? ' · ' + esc(s.service) : '') + '</span><span>' + (s.est_minutes ? 'About ' + s.est_minutes + ' min' : 'Any moment now') + '</span></div>' +
+          '<p class="wb-qq-with">' + (s.staff && s.staff !== 'any' && s.staff_name ? 'With <b>' + esc(s.staff_name) + '</b>' : 'With the <b>first available</b> nail tech') + '</p>'
+          : '<div class="wb-qq-meta"><span>' + esc(s.name) + ' · ' + s.party + (s.party === 1 ? ' person' : ' people') + '</span><span>' + (s.est_minutes ? 'About ' + s.est_minutes + ' min' : 'Any moment now') + '</span></div>') +
+        '<p class="wb-qt-note">Keep this page open. Your phone will ring and this screen will change when ' + (SAL ? 'it’s your turn. Feel free to grab a coffee nearby.' : 'your table is ready.') + '</p>' +
         '<button class="wb-qt-ghost wb-qq-snd">🔔 Test the sound</button> <button class="wb-qt-ghost wb-qq-leave">Leave the queue</button></div>';
       box.querySelector('.wb-qq-snd').onclick = () => { unlock(); beep(); };
       box.querySelector('.wb-qq-leave').onclick = async (e) => { if (!window.confirm('Leave the queue? You’ll lose your place.')) return; e.target.disabled = true; try { await api.leave(token); } catch (x) { /* ignore */ } forget(); refreshInfo(); };
@@ -3787,7 +3936,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     }
     function showEnd(s) {
       stopAlert(); removeOverlay(); clearInterval(tick);
-      const t = { seated: ['🎉', 'Enjoy, ' + s.name + '!', 'You’ve been seated. Thanks for waiting with us.'], noshow: ['⏱️', 'We gave your table to the next guest', 'We couldn’t hold it any longer. You’re welcome to join the queue again.'], left: ['👋', 'You’ve left the queue', 'Hope to see you another time.'], removed: ['👋', 'You’re no longer in the queue', 'Please ask us at the counter if this is a mistake.'] }[s.status] || ['👋', 'Your ticket has ended', ''];
+      const t = { seated: ['🎉', 'Enjoy, ' + s.name + '!', SAL ? 'Relax and enjoy your treatment. Thanks for waiting with us.' : 'You’ve been seated. Thanks for waiting with us.'], noshow: ['⏱️', SAL ? 'We moved on to the next client' : 'We gave your table to the next guest', 'We couldn’t hold it any longer. You’re welcome to join the queue again.'], left: ['👋', 'You’ve left the queue', 'Hope to see you another time.'], removed: ['👋', 'You’re no longer in the queue', 'Please ask us at the counter if this is a mistake.'] }[s.status] || ['👋', 'Your ticket has ended', ''];
       box.innerHTML = '<div class="wb-qt-card wb-qq"><div class="wb-qq-big">' + t[0] + '</div><h3 class="wb-qq-h">' + esc(t[1]) + '</h3><p class="wb-qq-p">' + esc(t[2]) + '</p><button class="wb-qt-go">Join the queue again</button></div>';
       box.querySelector('.wb-qt-go').onclick = () => { forget(); refreshInfo(); };
       grow();
@@ -3809,6 +3958,20 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     let tries = 0; const start = () => { if (alive()) return poll(); if (++tries < 100) setTimeout(start, 100); }; setTimeout(start, 0);
   };
 
+  const techLine = (x) => (x.waiting ? x.waiting + ' waiting · ' : '') + (x.wait ? 'about ' + x.wait + ' min' : 'free now');
+  function salonForm(c, info, pick) {
+    info = info || {};
+    const svc = info.services || [], st = info.staff || [];
+    const av = (x) => x.photo ? '<span class="wb-qq-av" style="background-image:url(\'' + esc(x.photo).replace(/'/g, '%27') + '\')"></span>' : '<span class="wb-qq-av">' + esc((x.name || '?').charAt(0).toUpperCase()) + '</span>';
+    return '<form class="wb-qt-est wb-qq-f" novalidate><label>Your name<input name="qname" maxlength="40" autocomplete="given-name" placeholder="e.g. Sam" required></label>' +
+      (svc.length ? '<label>What would you like?<select name="qsvc">' + svc.map((x) => '<option value="' + esc(x.name) + '">' + esc(x.name) + ' · ' + x.min + ' min' + (x.price ? ' · ' + esc(x.price) : '') + '</option>').join('') + '</select></label>' : '') +
+      '<div class="wb-qq-lab">Who would you like?</div><div class="wb-qq-techs" role="group" aria-label="Choose who looks after you">' +
+      '<button type="button" data-tech="any" class="' + (pick === 'any' ? 'on' : '') + '" aria-pressed="' + (pick === 'any') + '"><span class="wb-qq-av wb-qq-any">✦</span><b>Anyone available</b><small>' + (info.any_wait ? 'about ' + info.any_wait + ' min' : 'free now') + '</small></button>' +
+      st.map((x) => '<button type="button" data-tech="' + esc(x.id) + '" class="' + (pick === x.id ? 'on' : '') + '" aria-pressed="' + (pick === x.id) + '">' + av(x) + '<b>' + esc(x.name) + '</b><small>' + esc(techLine(x)) + '</small></button>').join('') + '</div>' +
+      (c.askPhone !== false ? '<label>Mobile <span class="wb-qq-opt">(optional, so we can call you)</span><input name="qphone" type="tel" maxlength="20" autocomplete="tel"></label>' : '') +
+      '<input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">' +
+      '<button class="wb-qt-go" type="submit">' + esc(c.btn) + '</button><p class="wb-qq-err" role="alert"></p></form>';
+  }
   function form(c, info) {
     const maxP = info && info.max_party ? info.max_party : num(c.maxParty, 10, 1, 40);
     return '<form class="wb-qt-est wb-qq-f" novalidate><label>Your name<input name="qname" maxlength="40" autocomplete="given-name" placeholder="e.g. Sam" required></label>' +
@@ -3857,6 +4020,16 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 .wb-qq-no,.wb-qq-x{display:block;width:100%;border:1px solid currentColor;border-radius:999px;padding:13px;font:600 15px var(--f-body);background:transparent;color:inherit;cursor:pointer;margin-bottom:10px;opacity:.9}
 .wb-qq-x{border:0;opacity:.7;text-decoration:underline}
 .wb-qq-coming{background:rgba(255,255,255,.18);border-radius:14px;padding:14px;font-weight:700;margin-bottom:12px}
+.wb-qq-f select{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:16px;color:var(--qt-fg);background:var(--qt-field);border:1px solid color-mix(in srgb,var(--qt-mut) 35%,transparent);border-radius:12px;padding:12px 14px}
+.wb-qq-lab{font-weight:600;font-size:14px;color:var(--qt-fg);margin:2px 0 8px}
+.wb-qq-techs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-bottom:14px}
+.wb-qq-techs button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 8px;border-radius:16px;border:1.5px solid color-mix(in srgb,var(--qt-mut) 25%,transparent);background:var(--qt-field);color:var(--qt-fg);font:inherit;cursor:pointer;text-align:center;transition:border-color .15s,transform .15s}
+.wb-qq-techs button:hover{transform:translateY(-1px)}
+.wb-qq-techs button.on{border-color:var(--qt-acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--qt-acc) 22%,transparent)}
+.wb-qq-techs b{font-size:14.5px;line-height:1.2}.wb-qq-techs small{font-size:12px;color:var(--qt-mut);line-height:1.3}
+.wb-qq-av{width:54px;height:54px;border-radius:50%;background:color-mix(in srgb,var(--qt-acc) 18%,var(--qt-card)) center/cover no-repeat;display:grid;place-items:center;font:700 20px var(--f-head);color:var(--qt-acc)}
+.wb-qq-any{background:var(--qt-acc);color:var(--qt-on);font-size:22px}
+.wb-qq-with{text-align:center;margin:10px 0 0;color:var(--qt-fg);font-size:15px}
 @media (prefers-reduced-motion:reduce){.wb-qq-bell,.wb-qq-pill i{animation:none}}
 `;
 })();
@@ -5099,6 +5272,46 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     quote: ['The gift box was perfect: beautifully wrapped, smelled amazing and arrived the next day. My sister loved it.', 'Jess K. — Google review'], dark: '#243127',
     delivery: { post: { on: true, fee: '9.95', freeOver: '80' }, local: { on: true, fee: '8' }, pickup: { on: true, note: 'Pick up from the studio: 12 Example Street, Sat 9am–1pm' } },
     cols: 4, footer: 'Handmade candles & homewares<br>Posted Australia-wide · Free over $80' }) };
+  // Nail salon — walk-in queue with "choose your nail tech", bookings with a chosen tech, price list, team.
+  T.nail_salon = { label: 'Nail salon', isNew: true, desc: 'Walk-in queue where clients choose their nail tech, bookings, price list, team', palette: 'blush', fonts: 'editorial', build: () => {
+    const sal = JSON.parse(JSON.stringify(WB.SALON_DEFAULTS));
+    const hero = withImg(L.hero_photo.make({ eyebrow: 'Nail bar · Walk-ins welcome', title: 'Beautiful nails,<br>without the wait', text: 'Walk in and join our queue from your phone, choose your favourite nail tech, or book ahead in a minute.', b1: 'Join the queue', h1: '#queue', b2: 'Book ahead', h2: '#book' }), []);
+    hero.bg = { type: 'image', images: [SMP + 'nl-hero.jpg'], anim: 'kenburns', speed: 'slow', color: '#3a2026', overlay: 0.55, ovStyle: 'side', ovColor: '#1d0f13' };
+    const menu = L.menu.make({ eyebrow: 'Services', title: 'Services &amp; prices', items: sal.services.map((x) => [x.name, x.price, ({ 'Gel manicure': 'Shape, cuticle care and long-lasting gel colour · 45 min', 'Classic manicure': 'Shape, buff and regular polish · 30 min', 'Gel pedicure': 'Soak, scrub, massage and gel colour · 60 min', 'Acrylic full set': 'A new full set in the length and shape you love · 75 min', 'Infills': 'Refresh your acrylics or BIAB · 60 min', 'Nail art': 'Chrome, French, ombré or your own design · 30 min' })[x.name] || '']) });
+    menu.name = 'Services'; menu.anchor = 'services';
+    const team = sec('Team', 660, { type: 'color', color: '@bg' }, [eyebrow('Our nail techs', 300, 80, 600, 'center'), title('Choose your favourite', 200, 114, 800, 60, 44, 'center')], { anchor: 'team' });
+    sal.staff.forEach((x, i) => {
+      const cx = 165 + i * 290, d = i * 0.12;
+      team.els.push(img(cx - 95, 220, 190, 190, { radius: 999, shadow: 'soft', hover: 'none' }, A('zoomIn', d), x.name));
+      team.els.push(E('heading', cx - 130, 430, 260, 34, { font: 'head', size: 26, weight: 600, align: 'center', color: '@text', lh: 1.3, tag: 'h3' }, x.name, A('fadeUp', d + 0.1)));
+      team.els.push(para(['Gel &amp; nail art', 'Acrylics &amp; BIAB', 'Pedicures', 'Nail art &amp; chrome'][i], cx - 130, 468, 260, 28, 'center', '@muted', A('fadeUp', d + 0.15), 15));
+      team.els.push(btn('Book with ' + x.name, cx - 105, 520, 210, 'outline', '#book', { bg: '@accent', size: 14 }, A('fadeUp', d + 0.2)));
+    });
+    const queue = sec('Join the queue', 1000, { type: 'color', color: '@surface' }, [
+      eyebrow('Walk-ins welcome', 80, 170, 420, 'left'),
+      title('Join the queue from your phone', 80, 204, 460, 120, 48, 'left'),
+      E('text', 80, 350, 440, 300, { size: 17, lh: 1.8, color: '@muted' }, '1. Scan the QR code at the door, or join right here.<br>2. Choose your service and your nail tech, or anyone who’s free first.<br>3. See how long you’ll wait. Grab a coffee nearby — your phone rings when it’s your turn.', A('fadeUp', 0.1)),
+      E('queue', 600, 60, 560, 880, {}, Object.assign(JSON.parse(JSON.stringify(WB.QQ_DEFAULTS)), WB.QQ_SALON), A('fadeUp', 0.15))
+    ], { anchor: 'queue' });
+    const book = sec('Book ahead', 980, { type: 'color', color: '@bg' }, [
+      eyebrow('Book online', 80, 170, 420, 'left'),
+      title('Book ahead with your nail tech', 80, 204, 460, 120, 48, 'left'),
+      E('text', 80, 350, 440, 160, { size: 17, lh: 1.8, color: '@muted' }, 'Choose a service, who you’d like and a time that suits you. You’ll get a confirmation by email straight away, with a link to cancel if plans change.', A('fadeUp', 0.1)),
+      E('booking', 600, 60, 560, 860, {}, JSON.parse(JSON.stringify(WB.BK_DEFAULTS.salon)), A('fadeUp', 0.15))
+    ], { anchor: 'book' });
+    const gal = L.gallery.make({ eyebrow: 'Gallery', title: 'Fresh from the table' });
+    let gi = 0; const gimg = ['nl-polish.jpg', 'nl-tips.jpg', 'nl-station.jpg', 'spa-salon-2.jpg', 'nl-hero.jpg', 'spa-salon-4.jpg'];
+    gal.els.forEach((e) => { if (e.t === 'image') e.c = { src: SMP + gimg[gi++ % gimg.length], alt: 'Nail salon' }; });
+    return {
+      salon: sal,
+      header: L.header_overlay.make({ logo: 'Polished Nail Bar', cta: 'Join the queue', href: '#queue', scrollBg: 'rgba(58,32,38,.9)' }),
+      footer: L.footer.make({ logo: 'Polished Nail Bar', text: 'Manicures · Pedicures · Acrylics · Nail art · Walk-ins welcome<br>12 Example Street, Sydney · Open Mon–Sat', copy: '© ' + new Date().getFullYear() + ' Polished Nail Bar. All rights reserved.' }),
+      pages: [{ name: 'Home', slug: '', sections: [hero, menu, team, queue, book, gal,
+        L.testimonial.make({ quote: 'Add a real review from one of your clients here. Short and specific works best.', name: 'Your client — Google review' }),
+        L.contact.make({ title: 'Come and see us', formTitle: 'Ask us anything', text: '<b>Address</b><br>12 Example Street, Sydney NSW<br><br><b>Phone</b> 02 9000 0000<br><b>Hours</b> Mon–Fri 9:30–6 · Sat 9–5' })
+      ] }]
+    };
+  } };
   WB.TEMPLATES = T;
   WB.buildTemplate = function (key, name) {
     const t = T[key] || T.blank;
@@ -5110,6 +5323,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       header: b.header, footer: b.footer, pages: b.pages
     };
     if (b.shop) site.shop = b.shop;
+    if (b.salon) site.salon = b.salon;
     return WB.normalizeSite(site);
   };
 })();
@@ -6904,7 +7118,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async domains() { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf('wb.domain.') === 0) { try { const v = JSON.parse(localStorage.getItem(k)); out.push({ site: k.slice(10), domain: v.domain, status: v.status }); } catch (e) { /* skip */ } } } return out; },
       domain(row) { return WB.domainLocal(row); },
       async help(p) { return WB.helpLocal(p); },
-      queue(row) { return WB.qqLocal(row.id, () => { let d = null; try { d = (JSON.parse(localStorage.getItem('wb.site.' + row.id)) || {}).draft; } catch (e) { /* none */ } return (WB.qqFind(d || row.draft) || {}).c; }); },
+      queue(row) { const dr = () => { let d = null; try { d = (JSON.parse(localStorage.getItem('wb.site.' + row.id)) || {}).draft; } catch (e) { /* none */ } return d || row.draft; }; return WB.qqLocal(row.id, () => (WB.qqFind(dr()) || {}).c, () => WB.salonGet(dr())); },
       async deleteMessage(row, m) { const a = (await this.messages(row)).filter((x) => x.id !== m.id); localStorage.setItem('wb.msg.' + row.slug, JSON.stringify(a)); },
       viewUrl(row) { return CFG.viewerUrl + '?local=' + encodeURIComponent(row.id); },
       // demo mode: a fixed sample plan so the AI flow can be tried without a server
@@ -6993,8 +7207,9 @@ WB.AI_DEMO_PLAN = function (a) {
     },
     queue(row) {
       const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw friendly(error); return data; };
-      return { board: () => call('builder_q_board', { p_site: row.id }), add: (name, party, phone) => call('builder_q_add', { p_site: row.id, p_name: name, p_party: party, p_phone: phone || '' }),
-        set: (id, action) => call('builder_q_set', { p_id: id, p_action: action }), setOpen: (open) => call('builder_q_open', { p_site: row.id, p_open: !!open }) };
+      return { board: () => call('builder_q_board', { p_site: row.id }), add: (name, party, phone, staff, service) => staff !== undefined ? call('builder_q_add2', { p_site: row.id, p_name: name, p_phone: phone || '', p_staff: staff || 'any', p_service: service || '' })
+          : call('builder_q_add', { p_site: row.id, p_name: name, p_party: party, p_phone: phone || '' }),
+        set: (id, action, staff) => staff !== undefined ? call('builder_q_set2', { p_id: id, p_action: action, p_staff: staff || '' }) : call('builder_q_set', { p_id: id, p_action: action }), setOpen: (open) => call('builder_q_open', { p_site: row.id, p_open: !!open }) };
     },
     async messages(row) { const { data, error } = await sb.from('builder_messages').select('*').eq('site_id', row.id).order('created_at', { ascending: false }).limit(300); if (error) throw friendly(error); return data || []; },
     async deleteMessage(row, m) { const { error } = await sb.from('builder_messages').delete().eq('id', m.id); if (error) throw friendly(error); },
@@ -7455,7 +7670,7 @@ WB.AI_DEMO_PLAN = function (a) {
     if (count >= CFG.maxSites) return toast('You have reached the maximum of ' + CFG.maxSites + ' websites.', 'bad', 5000);
     let chosen = 'business';
     const m = modal('<h2>Start a new website</h2><p class="muted" style="margin:0">Choose a starting point — you can change every colour, word, photo and position afterwards.</p>' +
-      '<div class="tpl-grid">' + Object.keys(WB.TEMPLATES).map((k) => '<button class="tpl' + (k === chosen ? ' on' : '') + '" data-k="' + k + '"><div class="pv"></div><div class="tx"><b>' + (WB.TEMPLATES[k].dynamic ? '<em class="tpl-new">NEW ✨</em>' : '') + esc(WB.TEMPLATES[k].label) + '</b><span>' + esc(WB.TEMPLATES[k].desc) + '</span></div></button>').join('') + '</div>' +
+      '<div class="tpl-grid">' + Object.keys(WB.TEMPLATES).map((k) => '<button class="tpl' + (k === chosen ? ' on' : '') + '" data-k="' + k + '"><div class="pv"></div><div class="tx"><b>' + (WB.TEMPLATES[k].dynamic || WB.TEMPLATES[k].isNew ? '<em class="tpl-new">NEW ✨</em>' : '') + esc(WB.TEMPLATES[k].label) + '</b><span>' + esc(WB.TEMPLATES[k].desc) + '</span></div></button>').join('') + '</div>' +
       '<div class="i-2"><label class="field"><span>Website name</span><input class="inp" id="n-name" placeholder="e.g. Serenity Day Spa"></label>' +
       '<label class="field"><span>Web address</span><input class="inp" id="n-slug" placeholder="serenity-day-spa"></label></div>' +
       '<div class="muted" id="n-url" style="font-size:12.5px;margin-top:-6px"></div><div class="acts"><button class="btn pri ai-btn" id="n-ai">✨ Build it with AI</button><button class="btn" id="n-cv" style="margin-right:auto">' + I('pages') + 'Start from my resume <em class="plat-tag">PLATINUM</em></button><button class="btn ghost" data-x>Cancel</button><button class="btn pri" id="n-go">Create website</button></div>', { wide: true });
@@ -7583,10 +7798,11 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shape', 'Box', 'shape'], ['circle', 'Circle', 'circle'], ['line', 'Line', 'line'], ['video', 'Video', 'video'],
     ['map', 'Map', 'map'], ['form', 'Contact form', 'form'], ['nav', 'Menu bar', 'nav'], ['social', 'Social icons', 'social'],
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
-    ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'],
-    ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'],
+    ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'], ['books', 'Salon booking', 'cal'],
+    ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'], ['qsalon', 'Salon walk-in queue', 'users'],
     ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['look', 'Shop the look', 'tag']
   ];
+  function salonInit(site) { if (site && !(site.salon && Array.isArray(site.salon.staff))) site.salon = JSON.parse(JSON.stringify(WB.SALON_DEFAULTS)); }
   function newElement(kind, site) {
     const E = (t, w, h, s, c) => ({ id: WB.uid('e'), t, x: 0, y: 0, w, h, z: 5, s: s || {}, c: c == null ? '' : c, m: null, a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
     switch (kind) {
@@ -7613,6 +7829,8 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'qmove': return E('quote', 1000, 1100, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.move)));
       case 'qfunc': return E('quote', 1100, 1500, {}, JSON.parse(JSON.stringify(WB.QT_DEFAULTS.func)));
       case 'queue': return E('queue', 520, 640, {}, JSON.parse(JSON.stringify(WB.QQ_DEFAULTS)));
+      case 'qsalon': salonInit(site); return E('queue', 560, 860, {}, Object.assign(JSON.parse(JSON.stringify(WB.QQ_DEFAULTS)), WB.QQ_SALON));
+      case 'books': salonInit(site); return E('booking', 560, 860, {}, JSON.parse(JSON.stringify(WB.BK_DEFAULTS.salon)));
       case 'slides': return E('slides', 1200, 640, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.slides)));
       case 'compare': return E('compare', 900, 560, { radius: 24 }, { before: '', after: '', bl: 'Before', al: 'After', pos: 50 });
       case 'story': return E('story', 1080, 560, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.story)));
@@ -8734,8 +8952,8 @@ WB.AI_DEMO_PLAN = function (a) {
     }
     function addElement(kind) {
       if (/^q(col|paint|move)$/.test(kind) && S.plan !== 'platinum') return upgradeModal({ title: 'Colour visualiser and estimates are Platinum features', text: 'Let customers <b>try paint colours</b> in a kitchen, bedroom, bathroom, lounge or outside, and get an <b>instant painting or moving estimate</b> from your own prices. Their request arrives in your Messages with every detail. These come with <b>Platinum</b>.' });
-      if (kind === 'queue' && S.plan !== 'platinum') return upgradeModal({ title: 'Scan & Queue is a Platinum feature', text: 'Guests <b>scan a QR code</b> at the door, put their name down and watch their place in line on their phone. You see everyone waiting on your <b>Queue board</b>, press <b>Call</b> when a table is free, and their phone rings. Scan &amp; Queue comes with <b>Platinum</b>.' });
-      if ((kind === 'bookr' || kind === 'bookt') && S.plan !== 'platinum') return upgradeModal({ title: 'Booking forms are a Platinum feature', text: 'Add a <b>table booking</b> or <b>job booking</b> form right on your page, with live availability, instant confirmations or requests you accept, and emails to you and your customer. Booking forms come with <b>Platinum</b>.' });
+      if ((kind === 'queue' || kind === 'qsalon') && S.plan !== 'platinum') return upgradeModal({ title: 'Scan & Queue is a Platinum feature', text: 'Guests <b>scan a QR code</b> at the door, put their name down and watch their place in line on their phone. You see everyone waiting on your <b>Queue board</b>, press <b>Call</b> when a table is free, and their phone rings. Scan &amp; Queue comes with <b>Platinum</b>.' });
+      if ((kind === 'bookr' || kind === 'bookt' || kind === 'books') && S.plan !== 'platinum') return upgradeModal({ title: 'Booking forms are a Platinum feature', text: 'Add a <b>table booking</b> or <b>job booking</b> form right on your page, with live availability, instant confirmations or requests you accept, and emails to you and your customer. Booking forms come with <b>Platinum</b>.' });
       let sec = targetSection();
       if (!sec) { const ns = WB.makeSection('blank'); page().sections.push(ns); sec = ns; }
       const el = newElement(kind, S.site);
@@ -9362,6 +9580,18 @@ WB.AI_DEMO_PLAN = function (a) {
     }
     const row = (label, ctrl) => '<label class="i-row"><span>' + label + '</span>' + ctrl + '</label>';
     const rowF = (ctrl) => '<div class="i-row full">' + ctrl + '</div>';
+    const salonTeam = () => {
+      const sal = WB.salonGet(S.site);
+      return '<p class="i-note" style="margin:0 0 10px">Shared by your walk-in queue and your booking form. Untick <b>Working</b> when someone is away and they’re hidden from both.</p>' +
+        sal.staff.map((x, i) => '<div class="i-bkblk i-team"><button type="button" class="i-team-av" data-ia="salstimg" data-i="' + i + '" title="Choose a photo"' + (x.photo ? ' style="background-image:url(\'' + esc(x.photo) + '\')"' : '') + '>' + (x.photo ? '' : I('image')) + '</button>' +
+          '<div class="i-team-f">' + C.text('site', 'salon.staff.' + i + '.name', x.name, 'Name') + C.chk('site', 'salon.staff.' + i + '.on', x.on !== false, 'Working') + '</div>' +
+          '<button type="button" class="btn sm ghost" data-ia="salstdel" data-i="' + i + '" title="Remove">✕</button></div>').join('') +
+        '<button type="button" class="btn sm" data-ia="salstadd">+ Add a team member</button>' +
+        '<label class="i-lab" style="margin-top:16px">Services · minutes · price</label>' +
+        sal.services.map((x, i) => '<div class="i-svc">' + C.text('site', 'salon.services.' + i + '.name', x.name, 'Service') + C.num('site', 'salon.services.' + i + '.min', x.min, { min: 5, max: 480, step: 5 }) + C.text('site', 'salon.services.' + i + '.price', x.price, '$') +
+          '<button type="button" class="btn sm ghost" data-ia="salsvdel" data-i="' + i + '" title="Remove">✕</button></div>').join('') +
+        '<button type="button" class="btn sm" data-ia="salsvadd">+ Add a service</button>';
+    };
     const grp = (id, title, body, closed) => '<details class="i-grp" data-g="' + id + '"' + ((S.open[id] != null ? S.open[id] : !closed) ? ' open' : '') + '><summary>' + title + '</summary><div class="i-body">' + body + '</div></details>';
     const pxF = 'px', pctF = 'pct', secF = 's';
 
@@ -9439,6 +9669,12 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'bkday' && f) { const p = b.dataset.p, d = +b.dataset.d; return change(() => { const ks = p.split('.'); let o = f.el; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; const arr = (o[ks[ks.length - 1]] || []).slice(); const i = arr.indexOf(d); if (i >= 0) arr.splice(i, 1); else arr.push(d); o[ks[ks.length - 1]] = arr.sort(); }); }
       if (a === 'qtroom' && f) { const r = b.dataset.r; return change(() => { const q = WB.qtCfg(f.el.c); let arr = q.rooms.slice(); const i = arr.indexOf(r); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(r); const order = ['lounge', 'bedroom', 'kitchen', 'bathroom', 'exterior']; f.el.c.rooms = order.filter((k) => arr.indexOf(k) >= 0); }); }
       if (a === 'qqboard') return WB.openQueue(S.row);
+      if (a === 'salstadd') return change(() => { salonInit(S.site); S.site.salon.staff.push({ id: 't' + Math.random().toString(36).slice(2, 8), name: 'New team member', photo: '', on: true }); });
+      if (a === 'salstdel') { const i = +b.dataset.i, x = S.site.salon.staff[i]; if (!(await confirmBox('Remove ' + (x.name || 'this person') + ' from your team?', 'They’ll no longer show on your queue or booking form. Bookings already made stay in your Bookings.', 'Remove', true))) return; return change(() => { S.site.salon.staff.splice(i, 1); }); }
+      if (a === 'salstimg') { const i = +b.dataset.i; const u = await chooseImages(false, 600); if (u[0]) change(() => { S.site.salon.staff[i].photo = u[0]; }); return; }
+      if (a === 'salsvadd') return change(() => { salonInit(S.site); S.site.salon.services.push({ name: 'New service', min: 30, price: '' }); });
+      if (a === 'salsvdel') return change(() => { S.site.salon.services.splice(+b.dataset.i, 1); });
+      if (a === 'qqqr' && f && (f.el.c || {}).kind === 'salon') return qrPoster(S.row, S.site, { hash: '#queue', h: 'Scan to join the queue', p: 'Choose your nail tech and we’ll let<br>you know on your phone when it’s your turn.', title: 'Your queue QR code', note: 'Print it for your door, front desk or window. It opens your published website at the queue. Publish first so the queue is live.' });
       if (a === 'qqqr') return qrPoster(S.row, S.site, { hash: '#queue', h: 'Scan to join the queue', p: 'Put your name down and we’ll let<br>you know when your table is ready.', title: 'Your queue QR code', note: 'Print it for your door, counter or window. It opens your published website at the queue. Publish first so the queue is live.' });
       if (a === 'bkpreview') { const pb = $('[data-a="preview"]', root); if (pb) pb.click(); return; }
       if (a === 'bklist') return WB.openBookings(S.row);
@@ -9736,6 +9972,19 @@ WB.AI_DEMO_PLAN = function (a) {
       if (t === 'queue') {
         const q = WB.qqCfg(el.c), RD = q.mode === 'rd', rd = WB.qqRd(q.rdLink);
         const note = (txt) => '<p class="i-note" style="margin:0 0 10px">' + txt + '</p>';
+        if (q.kind === 'salon') {
+          let g2 = note('Clients <b>scan your QR code</b> (or open your website), choose a service and <b>who they’d like</b> — or <b>anyone available</b> — and see their wait on their phone. Press <b>Call</b> on your Queue board when a nail tech is free: their phone rings and shows <b>It’s your turn</b>.') +
+            (S.plan !== 'platinum' ? '<p class="bk-st bad">Scan &amp; Queue works on Platinum websites. You can set it up now.</p>' : '') +
+            row('Hold the spot for', C.seg('el', 'c.hold', q.hold, [[5, '5 min'], [10, '10 min'], [15, '15 min'], [20, '20 min']])) +
+            C.chk('el', 'c.askPhone', q.askPhone !== false, 'Ask for a mobile number (optional for clients)') +
+            row('Your turn message', C.text('el', 'c.ready', q.ready, WB.QQ_SALON.ready)) +
+            row('Queue closed message', C.text('el', 'c.closed', q.closed, WB.QQ_DEFAULTS.closed)) +
+            row('Title', C.text('el', 'c.title', q.title, WB.QQ_SALON.title)) + row('Intro', C.area('el', 'c.text', q.text, WB.QQ_SALON.text)) + row('Button text', C.text('el', 'c.btn', q.btn, WB.QQ_DEFAULTS.btn)) +
+            '<div class="i-acts" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm pri" data-ia="qqboard">' + I('users') + 'Open the Queue board</button>' +
+            '<button class="btn sm" data-ia="qqqr">' + I('grid') + 'Make my QR code</button><button class="btn sm" data-ia="bkpreview">' + I('eye') + 'Try it in Preview</button></div>';
+          h += grp('qq', 'Salon walk-in queue', g2);
+          h += grp('sal', 'Your team & services', salonTeam());
+        } else {
         let g = note('Guests <b>scan your QR code</b> (or open your website), put their name down and see their place in line on their phone. When a table is free, press <b>Call</b> on your Queue board: their phone rings and shows <b>Your table is ready</b>.') +
           (S.plan !== 'platinum' ? '<p class="bk-st bad">Scan &amp; Queue works on Platinum websites. You can set it up now.</p>' : '') +
           row('Queue', C.seg('el', 'c.mode', q.mode, [['own', 'Our own queue'], ['rd', 'Restaurant Deluxe']]));
@@ -9756,6 +10005,7 @@ WB.AI_DEMO_PLAN = function (a) {
           '<div class="i-acts" style="margin-top:10px;flex-wrap:wrap">' + (RD ? '' : '<button class="btn sm pri" data-ia="qqboard">' + I('users') + 'Open the Queue board</button>') +
           '<button class="btn sm" data-ia="qqqr">' + I('grid') + 'Make my QR code</button><button class="btn sm" data-ia="bkpreview">' + I('eye') + 'Try it in Preview</button></div>';
         h += grp('qq', 'Scan & Queue', g);
+        }
         h += grp('qqs', 'Look', row('Button & highlights', C.color('el', 's.accent', s.accent || '@accent')) + row('Button text colour', C.color('el', 's.onAccent', s.onAccent || '@onaccent')) +
           row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Boxes', C.color('el', 's.field', s.field || '@bg')) + row('Text', C.color('el', 's.color', s.color || '@text')) +
           row('Soft text', C.color('el', 's.muted', s.muted || '@muted')) + row('Corners', C.range('el', 's.radius', s.radius == null ? 22 : s.radius, 0, 40, 1, pxF)));
@@ -9771,7 +10021,15 @@ WB.AI_DEMO_PLAN = function (a) {
           ' Customer and business both get an email. Settings go live when you press <b>Publish</b>.</p>' +
           (dl ? '<p class="bk-st">Your website is connected to a booking system in the Platinum tab, so this form sends people to that booking page instead.</p>' : '') +
           (S.plan !== 'platinum' ? '<p class="bk-st bad">Booking forms work on Platinum websites. You can set it up now.</p>' : '');
-        if (R) {
+        if (c.kind === 'salon') {
+          g = '<p class="i-note" style="margin:0 0 10px">Clients choose a service, <b>who they’d like</b> (or anyone available), a date and a time. Only times when that nail tech is free are shown, and bookings are <b>confirmed straight away</b>. Client and business both get an email. Settings go live when you press <b>Publish</b>.</p>' +
+            (S.plan !== 'platinum' ? '<p class="bk-st bad">Booking forms work on Platinum websites. You can set it up now.</p>' : '') +
+            '<label class="i-lab">Open days</label>' + days('c.days', c.days) + '<label class="i-lab">Opening and closing time</label>' + times('c', c.from, c.to) +
+            row('Start times every', C.seg('el', 'c.slot', c.slot, [[15, '15 min'], [30, '30 min'], [60, '1 hour']])) +
+            row('Book at least (hours ahead)', C.num('el', 'c.notice', c.notice, { min: 0, max: 72 })) +
+            row('Bookings open (days ahead)', C.num('el', 'c.ahead', c.ahead, { min: 1, max: 180 })) +
+            row('Note under the form', C.text('el', 'c.note', c.note, 'Running late? Please call us.'));
+        } else if (R) {
           (c.services || []).forEach((sv, i) => {
             const P = 'c.services.' + i;
             g += '<div class="i-bkblk">' + row('Service', C.text('el', P + '.name', sv.name, i ? 'Dinner' : 'Lunch')) + C.chk('el', P + '.on', sv.on !== false, 'Take bookings for ' + (sv.name || 'this service')) +
@@ -9796,10 +10054,11 @@ WB.AI_DEMO_PLAN = function (a) {
             row('Area you cover (optional)', C.text('el', 'c.area', c.area, 'We work across Sydney’s Inner West.'));
         }
         g += row('Closed dates', C.text('el', 'c.closed', c.closed, '2026-12-25, 2026-12-26')) +
-          row('Button text', C.text('el', 'c.btn', c.btn, R ? 'Book a table' : 'Request a booking')) +
+          row('Button text', C.text('el', 'c.btn', c.btn, R ? 'Book a table' : c.kind === 'salon' ? 'Book now' : 'Request a booking')) +
           C.chk('el', 'c.optin', c.optin !== false, 'Show “Keep me posted” tick box') +
           '<div class="i-acts" style="margin-top:10px"><button class="btn sm" data-ia="bkpreview">' + I('eye') + 'Try it in Preview</button><button class="btn sm" data-ia="bklist">' + I('cal') + 'See bookings</button></div>';
-        h += grp('bk', R ? 'Table booking' : 'Job booking', g);
+        h += grp('bk', c.kind === 'salon' ? 'Salon booking' : R ? 'Table booking' : 'Job booking', g);
+        if (c.kind === 'salon') h += grp('sal', 'Your team & services', salonTeam());
         h += grp('bks', 'Look', row('Button & highlights', C.color('el', 's.accent', s.accent || '@accent')) + row('Button text colour', C.color('el', 's.onAccent', s.onAccent || '@onaccent')) +
           row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Boxes', C.color('el', 's.field', s.field || '@bg')) + row('Text', C.color('el', 's.color', s.color || '@text')) +
           row('Soft text', C.color('el', 's.muted', s.muted || '@muted')) + row('Corners', C.range('el', 's.radius', s.radius == null ? 22 : s.radius, 0, 40, 1, pxF)));
@@ -10859,8 +11118,8 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     }
     function card(b) {
       const st = STATUS[b.status] || [b.status, ''];
-      const when = b.kind === 'restaurant' ? t12(b.btime) : (b.bwin === 'am' ? 'Morning' : 'Afternoon');
-      const what = b.kind === 'restaurant' ? b.party + ' guest' + (b.party === 1 ? '' : 's') : esc(b.job || 'Job');
+      const when = b.kind === 'restaurant' || b.kind === 'salon' ? t12(b.btime) : (b.bwin === 'am' ? 'Morning' : 'Afternoon');
+      const what = b.kind === 'restaurant' ? b.party + ' guest' + (b.party === 1 ? '' : 's') : b.kind === 'salon' ? esc(b.job || 'Appointment') + (b.minutes ? ' (' + b.minutes + ' min)' : '') + ' · <span class="bkm-tech">with ' + esc(b.staff_name || 'anyone') + '</span>' : esc(b.job || 'Job');
       const live = (b.status === 'confirmed' || b.status === 'requested') && b.bdate >= today;
       return '<div class="bkm-i"><div class="bkm-t"><b>' + esc(when) + '</b><span class="bkm-s ' + st[1] + '">' + st[0] + '</span></div>' +
         '<div class="bkm-d"><b>' + esc(b.name) + '</b> · ' + what + '<span class="bkm-ref">#' + esc(b.ref) + '</span>' +
@@ -10919,7 +11178,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   WB.openQueue = function (row) {
     const { modal, Store, esc, toast, confirmBox, $ } = D();
     const api = Store.queue(row);
-    let data = { open: true, rows: [] }, seen = null, timer = null, tick = null, skew = 0, sound = true, busy = false;
+    let data = { open: true, rows: [] }, seen = null, timer = null, tick = null, skew = 0, sound = true, busy = false, salonForm = false, filt = 'all';
     const m = modal('<div class="qb"><div class="bkm-h"><div><small>SCAN &amp; QUEUE</small><h2>' + esc(row.name || 'Website') + '</h2></div>' +
       '<button class="btn sm" data-q="open"></button><button class="btn sm" data-q="snd" title="Sound when someone joins">🔔</button><button class="btn sm" data-q="full" title="Full screen">⛶</button><button class="btn sm ghost" data-x>Close</button></div>' +
       '<div class="qb-sum"></div>' +
@@ -10939,13 +11198,49 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     f.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => { party = Math.max(1, Math.min(40, party + (+b.dataset.p))); $('.qb-pp b', f).textContent = party; }; });
     f.onsubmit = async (e) => {
       e.preventDefault(); const n = f.n.value.trim(); if (!n) return f.n.focus();
-      try { await api.add(n, party, f.ph.value.trim()); f.reset(); party = 2; $('.qb-pp b', f).textContent = 2; load(); } catch (x) { toast(x.message, 'bad', 5000); }
+      try {
+        if (salonForm) { await api.add(n, 1, f.ph.value.trim(), f.tech.value || 'any', f.svc ? f.svc.value : ''); f.n.value = ''; f.ph.value = ''; }
+        else { await api.add(n, party, f.ph.value.trim()); f.reset(); party = 2; $('.qb-pp b', f).textContent = 2; }
+        load();
+      } catch (x) { toast(x.message, 'bad', 5000); }
     };
 
     let AC = null;
     function chime() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); [0, 0.18].forEach((t, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = [660, 990][i]; g.gain.setValueAtTime(0.0001, AC.currentTime + t); g.gain.exponentialRampToValueAtTime(0.25, AC.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + t + 0.3); o.connect(g).connect(AC.destination); o.start(AC.currentTime + t); o.stop(AC.currentTime + t + 0.35); }); } catch (e) { /* no sound */ } }
 
+    const techName = (id) => { const t = ((data.salon || {}).staff || []).find((x) => x.id === id); return t ? t.name : ''; };
+    function salonSetup() {
+      const sl = data.salon; if (!sl) return;
+      const opts = '<option value="any">Anyone available</option>' + sl.staff.map((x) => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('');
+      if (!salonForm) {
+        salonForm = true;
+        f.innerHTML = '<input class="inp" name="n" placeholder="Walk-in name" maxlength="40" autocomplete="off">' +
+          (sl.services.length ? '<select class="inp" name="svc">' + sl.services.map((x) => '<option>' + esc(x.name) + '</option>').join('') + '</select>' : '') +
+          '<select class="inp" name="tech">' + opts + '</select><input class="inp" name="ph" placeholder="Mobile (optional)" maxlength="20" inputmode="tel"><button class="btn sm pri">+ Add to queue</button>';
+      } else if (f.tech && f.tech.dataset.n !== String(sl.staff.length)) { const v = f.tech.value; f.tech.innerHTML = opts; f.tech.value = v || 'any'; }
+      if (f.tech) f.tech.dataset.n = sl.staff.length;
+    }
+    function mine(r) { if (filt === 'all') return true; const who = r.served_by || (r.staff && r.staff !== 'any' ? r.staff : ((data.plan || {})[r.id] || {}).staff); return who === filt; }
+    function salonCard(r, i, now) {
+      const phone = r.phone ? '<a href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(r.phone) + '</a>' : '';
+      const tag = r.source === 'walkin' ? '<span class="qb-tag">Walk-in</span>' : '';
+      const plan = (data.plan || {})[r.id] || {};
+      const want = r.staff && r.staff !== 'any' ? 'Wants <b>' + esc(techName(r.staff) || 'a tech') + '</b>' : 'Anyone';
+      const svc = (r.service ? esc(r.service) : 'Service') + (r.minutes ? ' · ' + r.minutes + ' min' : '');
+      if (r.status === 'waiting') {
+        const def = r.staff && r.staff !== 'any' ? r.staff : plan.staff;
+        const sel = '<select class="inp qb-who" data-who="' + esc(r.id) + '" title="Who will look after them">' + data.salon.staff.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === def ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>';
+        return '<div class="qb-i"><div class="qb-n">' + (i + 1) + '</div><div class="qb-d"><b>' + esc(r.name) + '</b> · ' + svc + tag +
+          '<div class="qb-x">' + want + ' · waiting ' + mins(r.created_at, now) + ' min' + (plan.staff && plan.staff !== '_' ? ' · next free: ' + esc(techName(plan.staff)) + (plan.wait ? ' in ~' + plan.wait + ' min' : ' now') : '') + ' ' + phone + '</div></div>' +
+          '<div class="qb-a">' + (data.salon.staff.length ? sel : '') + '<button class="btn sm pri" data-a="call" data-id="' + esc(r.id) + '">🔔 Call</button><button class="btn sm ghost" data-a="removed" data-id="' + esc(r.id) + '" title="Remove">✕</button></div></div>';
+      }
+      const left = Math.floor((Date.parse(r.hold_until) - now) / 1000), late = left < 0;
+      return '<div class="qb-i qb-call' + (late ? ' late' : '') + '"><div class="qb-n">🔔</div><div class="qb-d"><b>' + esc(r.name) + '</b> · ' + svc + (r.served_by ? ' · with <b>' + esc(techName(r.served_by)) + '</b>' : '') + tag +
+        '<div class="qb-x">' + (r.status === 'coming' ? '<span class="qb-ok">✓ On the way</span> · ' : (r.source === 'walkin' ? 'Called (walk-in, no phone alert) · ' : 'Called, waiting for a reply · ')) + '<span data-left="' + esc(r.hold_until) + '">' + (late ? 'Hold time over ' : 'Held for ') + mmss(Math.abs(left)) + '</span> ' + phone + '</div></div>' +
+        '<div class="qb-a"><button class="btn sm pri" data-a="seated" data-id="' + esc(r.id) + '">Started</button><button class="btn sm" data-a="noshow" data-id="' + esc(r.id) + '">No-show</button><button class="btn sm ghost" data-a="back" data-id="' + esc(r.id) + '">Back to queue</button></div></div>';
+    }
     function card(r, i, now) {
+      if (data.salon) return salonCard(r, i, now);
       const phone = r.phone ? '<a href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(r.phone) + '</a>' : '';
       const tag = r.source === 'walkin' ? '<span class="qb-tag">Walk-in</span>' : '';
       if (r.status === 'waiting') {
@@ -10963,16 +11258,21 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       const now = Date.now() + skew;
       openB.textContent = data.open ? '● Queue open' : '❚❚ Queue paused';
       openB.className = 'btn sm ' + (data.open ? 'qb-on' : 'qb-off');
-      const W = data.rows.filter((r) => r.status === 'waiting'), C = data.rows.filter((r) => r.status === 'called' || r.status === 'coming');
+      const W = data.rows.filter((r) => r.status === 'waiting' && (!data.salon || mine(r))), C = data.rows.filter((r) => (r.status === 'called' || r.status === 'coming') && (!data.salon || mine(r)));
       const done = data.rows.filter((r) => !/^(waiting|called|coming)$/.test(r.status)).sort((a, b) => Date.parse(b.finished_at) - Date.parse(a.finished_at));
       const ppl = W.reduce((n, r) => n + (r.party || 0), 0);
       sum.innerHTML = '<div><b>' + W.length + '</b><small>' + (W.length === 1 ? 'group' : 'groups') + ' waiting</small></div><div><b>' + ppl + '</b><small>people waiting</small></div><div><b>' + C.length + '</b><small>called</small></div><div><b>' + done.filter((r) => r.status === 'seated').length + '</b><small>seated (3 h)</small></div>';
-      const name = { seated: 'Seated', noshow: 'No-show', left: 'Left the queue', removed: 'Removed' };
+      if (data.salon) {
+        sum.innerHTML = '<div><b>' + data.rows.filter((r) => r.status === 'waiting').length + '</b><small>waiting</small></div>' + data.salon.staff.map((x) => '<div><b>' + (x.wait ? '~' + x.wait + 'm' : 'Free') + '</b><small>' + esc(x.name) + (x.waiting ? ' · ' + x.waiting + ' asked' : '') + '</small></div>').join('') +
+          '<div class="qb-filt">' + [['all', 'Everyone']].concat(data.salon.staff.map((x) => [x.id, x.name])).map((o) => '<button class="btn sm' + (filt === o[0] ? ' pri' : '') + '" data-f="' + esc(o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
+      }
+      const name = { seated: data.salon ? 'Started' : 'Seated', noshow: 'No-show', left: 'Left the queue', removed: 'Removed' };
       body.innerHTML = (C.length ? '<h4 class="qb-h">Called</h4>' + C.map((r) => card(r, 0, now)).join('') : '') +
         '<h4 class="qb-h">Waiting' + (W.length ? '' : '') + '</h4>' + (W.length ? W.map((r, i) => card(r, i, now)).join('') : '<p class="muted bkm-empty">' + (data.open ? 'No one is waiting. When guests scan your QR code and join, they appear here straight away.' : 'The queue is paused, so new guests can’t join. Press “Queue paused” to open it.') + '</p>') +
         (done.length ? '<details class="qb-done"><summary>Earlier (last 3 hours) · ' + done.length + '</summary>' + done.map((r) => '<div class="qb-di"><span>' + esc(r.name) + ' · ' + r.party + '</span><span>' + name[r.status] + ' · ' + new Date(r.finished_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '</span></div>').join('') + '</details>' : '');
       const det = body.querySelector('.qb-done'); if (det && draw.openDone) det.open = true; if (det) det.ontoggle = () => { draw.openDone = det.open; };
     }
+    sum.addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filt = b.dataset.f; draw(); } });
     body.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-a]'); if (!b || busy) return;
       const r = data.rows.find((x) => x.id === b.dataset.id); if (!r) return;
@@ -10980,8 +11280,10 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       if (a === 'removed' && !(await confirmBox('Remove ' + r.name + ' from the queue?', 'Use this if they’ve gone or joined by mistake.', 'Remove', true))) return;
       busy = true; b.disabled = true;
       try {
-        await api.set(r.id, a);
-        if (a === 'call') toast(r.source === 'walkin' ? r.name + ' is called. Walk-ins don’t get a phone alert' + (r.phone ? ', so give them a ring.' : '.') : r.name + '’s phone is ringing now.', 'ok', 4000);
+        if (data.salon) { const w = body.querySelector('[data-who="' + CSS.escape(r.id) + '"]'); await api.set(r.id, a, a === 'call' && w ? w.value : ''); }
+        else await api.set(r.id, a);
+        if (a === 'call' && data.salon) toast(r.source === 'walkin' ? r.name + ' is called. Walk-ins don’t get a phone alert, so let them know.' : r.name + '’s phone is ringing now.', 'ok', 4000);
+        else if (a === 'call') toast(r.source === 'walkin' ? r.name + ' is called. Walk-ins don’t get a phone alert' + (r.phone ? ', so give them a ring.' : '.') : r.name + '’s phone is ringing now.', 'ok', 4000);
         await load(true);
       } catch (x) { toast(x.message, 'bad', 5000); b.disabled = false; }
       busy = false;
@@ -10994,7 +11296,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
         if (d.now) skew = Date.parse(d.now) - Date.now();
         const ids = d.rows.filter((r) => r.status === 'waiting' && r.source !== 'walkin').map((r) => r.id);
         if (seen && sound && !quiet && ids.some((id) => seen.indexOf(id) < 0)) chime();
-        seen = ids; data = d; draw();
+        seen = ids; data = d; salonSetup(); draw();
       } catch (e) { if (!data.rows.length) body.innerHTML = '<p class="hub-err">' + esc(e.message) + '</p>'; }
       timer = setTimeout(load, document.hidden ? 15000 : 5000);
     }
@@ -11454,7 +11756,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   const LESSONS = [['xKKhU8QLnG8', 'Getting started'], ['lH0xCeD1RCE', 'Text & photos'], ['54onfcv6Qrk', 'Sections & components'], ['siX19L462rg', 'Your look'], ['mrerFNhOi1A', 'Pages, menu & phones'], ['ZGktSt3G4X8', 'Platinum: bookings & AI'], ['g1kPhEfzYHs', 'Your online shop'], ['VduCIH5b7Yo', 'Import a menu or price list'], ['xb1Ic5CBR1k', 'Your website from your resume'], ['wduWjpCg4hA', 'Your live menu on your website'], ['islUhuxWorY', 'Build your website with AI'], ['9YCn4Wwr0vU', 'Showcase'], ['ug9tb06Gzck', 'Enhance your photos'], ['iUpmdaWVho8', 'Scan & Queue'], ['HaeIKC8VhkU', 'Areas & Just ask'], ['b-rLNH-AIKc', 'Order & pay at the table'], ['XL8bWu5Uokg', 'Get help while you build'], ['AZX0BG_sF4s', 'Motion feel'], ['grRMvZwZUmQ', 'Modern sections'], ['4QecGTHb1LU', 'Your own web address']];
   WB.HELP_LESSONS = LESSONS;
   const TABS = { add: 'Add tab', sections: 'Sections tab', theme: 'Theme tab', pages: 'Pages tab', extras: 'Platinum tab', shop: 'Shop tab', settings: 'Site tab' };
-  const ADDN = { livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
+  const ADDN = { livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qsalon: 'Salon walk-in queue', books: 'Salon booking', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
   const LABEL = (a) => TABS[a] || (a.indexOf('add-') === 0 ? 'Add → ' + (ADDN[a.slice(4)] || a.slice(4)) : ({
     publish: 'Publish button', preview: 'Preview button', tables: 'Order & pay at the table', enhance: '✨ Enhance photo', 'import-menu': 'Import menu / price list', 'import-resume': 'Build from a resume',
     booking: 'Online bookings', chat: 'AI assistant', 'shop-qr': 'Shop QR code', 'shop-add': 'Add product', 'shop-orders': 'Shop orders', newsite: 'New website', insights: 'Insights & customers',
@@ -11656,6 +11958,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     if (/menu/.test(q)) return { reply: 'Go to the **Sections** tab and press **Import menu / price list** to bring in a PDF or Word menu. On Restaurant Deluxe? Add a **Live menu** block from the **Add** tab instead.', actions: ['import-menu', 'add-livemenu'], lessons: [8] };
     if (/colou?r|font/.test(q)) return { reply: 'Open the **Theme** tab: pick one of the colour themes or your own colours, and a font pair. It changes the whole website at once.', actions: ['theme'], lessons: [4] };
     if (/publish|live/.test(q)) return { reply: 'Press **Publish** at the top right. Your website goes live straight away; publish again after any change.', actions: ['publish'], lessons: [1] };
+    if (/nail|salon|hairdress|barber|beauty bar|nail tech|choose (a|my|their) (tech|stylist)/.test(q)) return { reply: 'For a nail salon, start from the **Nail salon** template (New website). It has a price list, your team, a **Salon walk-in queue** and a **Salon booking** form. Walk-ins choose a service and **who they’d like** (or **anyone available**) and see each nail tech’s wait on their phone. Press **Call** on your Queue board and their phone rings. Online bookings only show times when that nail tech is free. Set up your team (names, photos, who’s working today) and your services (minutes and prices) in the block’s settings under **Your team & services**. Both are Platinum features.', actions: ['add-qsalon', 'add-books'] };
     if (/function (cent|estimate|quote)|wedding venue|reception venue|table layout|banquet|event venue/.test(q)) return { reply: 'For a venue, start from the **Function centre** template (New website). It comes with your rooms, photos and a **Function estimate** block. Guests pick date, guests, room layout (seated, cocktail, theatre or boardroom), room, food and drinks, styling and extras, and see a price range. Click the estimate to set your rooms, prices and minimum spends. Enquiries land in **Messages**. You can also add it to any site from the **Add** tab (Platinum).' };
     if (/ticker|bento|open now|opening hours|shop the look|to life|steam|sparkle|modern/.test(q)) return { reply: 'Press **Add section** and look in the **Modern ✦** group for a bento grid, moving ticker or Shop the look. The **Open now** badge is in the **Add** tab. To bring a photo to life, click the photo and open **Bring to life ✨**.', lessons: [19] };
     if (/domain|web address|own address|\.com|www/.test(q)) return { reply: 'On **Your websites**, press **🌐 Web address** on your website’s card (or **Connect my web address** in the editor’s **Platinum** tab). Type the address you bought, add the one record it shows where you bought it, then press **Check now**.', actions: ['domain'], lessons: [20] };
