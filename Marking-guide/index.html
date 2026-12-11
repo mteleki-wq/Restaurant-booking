@@ -90,6 +90,15 @@ td.id{font-family:var(--mono);font-size:13px;color:var(--muted)}
 .status{font-size:13.5px;color:var(--muted)}
 .status.ok{color:var(--ok)} .status.bad{color:var(--bad)}
 .sr{position:absolute;left:-9999px}
+.tut{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.tutv{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--accent)}
+.tutv img,.tutv iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.tutv button{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;padding:0;display:grid;place-items:center;border-radius:0}
+.tutv button span{width:60px;height:42px;border-radius:12px;background:rgba(15,30,36,.85);display:grid;place-items:center}
+.tutv button:hover span{background:var(--accent)}
+.tutt h2{margin:0 0 6px;font-size:18px}
+.btnlink{font:600 14px var(--sans);border-radius:7px;padding:9px 16px;background:var(--accent);color:var(--accent-ink);text-decoration:none}
+@media (max-width:640px){.tut{grid-template-columns:minmax(0,1fr)}}
 fieldset.mode{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:8px;margin:0;min-width:0}
 fieldset.mode legend{font-weight:600;font-size:13.5px;padding:0 6px}
 fieldset.mode input[type=radio]{width:auto}
@@ -105,6 +114,19 @@ td.res{font-size:13px;color:var(--muted)}
     <h1>Marking Guide Merge</h1>
     <p>Upload the unit's real marking guide and the results spreadsheet. The tool fills in a copy of the guide for every student and puts them all in one Word file, one after the other.</p>
   </header>
+
+  <section class="tut" id="tutCard" aria-label="Video tutorial">
+    <div class="tutv" id="tutv">
+      <img src="https://i.ytimg.com/vi/wJWXbmjJTWU/hqdefault.jpg" alt="" onerror="this.remove()">
+      <button type="button" id="tutPlay" aria-label="Play the tutorial video"><span><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"/></svg></span></button>
+    </div>
+    <div class="tutt">
+      <h2>New here? Watch the 2-minute tutorial</h2>
+      <p class="hint">See every step: upload the marking guide and the grades export, check the students, then download the Word file and the class results spreadsheet.</p>
+      <div class="row"><a class="btnlink" href="https://youtu.be/wJWXbmjJTWU" target="_blank" rel="noopener">Watch on YouTube ↗</a><button type="button" class="small" id="tutHide">Hide this</button></div>
+    </div>
+  </section>
+  <p class="hint" id="tutShow" hidden><button type="button" class="small" id="tutShowBtn">Show the tutorial video</button></p>
 
   <section class="step" aria-labelledby="s1">
     <h2 id="s1"><span class="n">1</span>Assessor</h2>
@@ -1229,6 +1251,12 @@ dropZone($("sdrop"),$("sfile"),function(f){
     loadSheet(XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:false}),f.name,false)}catch(e){$("snotes").innerHTML="";note("snotes","That file could not be read as a spreadsheet. Save it as .xlsx or .csv and try again.","err")}};
   r.readAsArrayBuffer(f);
 });
+
+/* ---------- tutorial video ---------- */
+$("tutPlay").onclick=function(){$("tutv").innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/wJWXbmjJTWU?autoplay=1&rel=0" title="Marking Guide Merge tutorial" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'};
+function tutVis(show){$("tutCard").hidden=!show;$("tutShow").hidden=show;store("mgm-tut-hidden",!show)}
+$("tutHide").onclick=function(){tutVis(false)};$("tutShowBtn").onclick=function(){tutVis(true)};
+if(store("mgm-tut-hidden"))tutVis(false);
 
 /* ---------- class results spreadsheet ---------- */
 var xlTouched={xlTitle:false,xlSub:false};
