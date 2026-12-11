@@ -432,6 +432,23 @@ section{position:relative}
 .tools .add button{background:rgba(124,92,255,.18);border-color:rgba(143,117,255,.45);color:#fff}
 .tools .add button:hover{background:#7c5cff}
 .tools .rs{margin-left:auto}
+.mk{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border-radius:12px;border:1.5px solid transparent;background:linear-gradient(#1d1938,#1d1938) padding-box,var(--grad) border-box;box-shadow:0 0 30px -8px rgba(124,92,255,.55)}
+.mk-l{font:700 13px var(--sans);color:#fff;padding:0 4px;white-space:nowrap}
+.mk input,.mk select{font:500 14px var(--sans);color:#fff;background:#121027;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:9px 11px;min-width:0}
+.mk input{flex:1 1 150px}.mk select{flex:0 1 auto;cursor:pointer}
+.mk input:focus,.mk select:focus{outline:2px solid #8f75ff;outline-offset:1px}
+.tools .mk button{font:700 13px var(--sans);color:#fff;background:var(--grad);border:0;border-radius:9px;padding:10px 14px;white-space:nowrap}
+.mk input.shake{animation:shake .45s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.mkov{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:rgba(12,10,24,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .3s}
+.mkov.on{opacity:1}
+.mkov div{display:grid;justify-items:center;gap:12px;color:#fff;text-align:center;padding:0 8%}
+.mkov i{font-style:normal;width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#22d3ee;animation:spin .8s linear infinite}
+.mkov b{font:500 clamp(16px,3.2cqw,28px)/1.2 var(--serif)}
+.mkov span{width:160px;height:4px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;position:relative}
+.mkov.on span:after{content:"";position:absolute;inset:0;background:var(--grad);transform-origin:left;animation:mkbar 1.05s ease-out forwards}
+@keyframes mkbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:600px){.bar .url{display:none}.dev{margin-left:auto}.tools .grp{flex-wrap:wrap}}
 .el .tag{display:none;position:absolute;left:-8px;top:-34px;background:#8f75ff;color:#fff;font:600 10px var(--sans);padding:4px 8px;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
 .el.sel .tag{opacity:1}
@@ -1198,11 +1215,13 @@ section[id]{scroll-margin-top:72px}
           <div class="el" data-x="7" data-y="61"><span class="tag">Text</span><div class="e-p">Fresh local produce, natural wines and a table waiting for you.</div></div>
           <div class="el" data-x="7" data-y="78"><span class="tag">Button · booking</span><div class="e-b">Book a table</div></div>
           <div class="el" data-x="29" data-y="78"><span class="tag">Button</span><div class="e-b e-b2">View menu</div></div>
-          <div class="hint gone" id="hint"><i>✋</i>Your turn: drag, resize, double-click to edit</div>
+          <div class="hint gone" id="hint"><i>✋</i>Your turn: drag anything, or type your business name below</div>
           <div class="etb" id="etb"><b id="etbl">Heading</b><button data-a="edit" id="etbe" title="Edit text">✎ Edit</button><button data-a="small" title="Smaller">A−</button><button data-a="big" title="Bigger">A+</button><button data-a="dup" title="Duplicate">⧉</button><button data-a="del" title="Delete">🗑</button></div>
+          <div class="mkov" id="mkov"><div><i></i><b>Building…</b><span></span></div></div>
           <div class="pubt" id="pubt">🎉 That’s how easy it is. <a href="https://webescapade.com/builder/">Build yours for real, free →</a></div>
         </div></div>
         <div class="tools">
+          <form class="mk" id="mk" autocomplete="off"><span class="mk-l">✨ Make it yours</span><input id="mkn" maxlength="40" placeholder="Your business name" aria-label="Your business name"><select id="mkt" aria-label="Type of business"><option value="restaurant">Restaurant</option><option value="cafe">Café or bakery</option><option value="venue">Function venue</option><option value="salon">Hair or nail salon</option><option value="spa">Spa or massage</option><option value="fitness">Gym or fitness</option><option value="trades">Tradie</option><option value="other">Something else</option></select><button type="submit">Build my page →</button></form>
           <div class="grp add">Add:
             <button data-add="photo">🖼 Photo</button><button data-add="badge">🏷 Badge</button><button data-add="button">▢ Button</button><button data-add="sticker">✺ Sticker</button>
           </div>
@@ -2251,6 +2270,67 @@ document.addEventListener('keydown',function(e){if(!m.hidden&&e.key==='Escape')h
   }
   $$('[data-fx]').forEach(function(b){ b.addEventListener('click', function(){ $$('[data-fx]').forEach(function(o){ o.setAttribute('aria-pressed', o === b); }); setFx(b.dataset.fx); }); });
   $$('[data-acc]').forEach(function(b){ b.addEventListener('click', function(){ $$('[data-acc]').forEach(function(o){ o.setAttribute('aria-pressed', o === b); }); cv.style.setProperty('--acc', b.dataset.acc); }); });
+
+  /* ---------- "Make it yours": the demo rebuilds itself around the visitor's business ---------- */
+  function escH(t){ return String(t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  var W2 = '/site-builder/img/welcome/', T2 = '/site-builder/img/try/';
+  var MK = {
+    restaurant: { ai:'restaurant', h:'Seasonal food,<br>warm welcome', p:'Fresh local produce, natural wines and a table waiting for you.', b:['Book a table','View menu'], nav:'Home Menu', acc:'#c65a3b', imgs:[W2+'maison.jpg', W2+'snapper.jpg', W2+'chocolate.jpg'], fx:'fx-ken' },
+    cafe:       { ai:'restaurant', h:'Good coffee,<br>better cake', p:'Fresh pastries every morning, and cakes made to order for pick-up.', b:['Order ahead','See the menu'], nav:'Home Cakes', acc:'#d4a017', imgs:[W2+'tart.jpg', W2+'chocolate.jpg', W2+'mango.jpg'], fx:'fx-cross' },
+    venue:      { ai:'venue', h:'Your night,<br>beautifully hosted', p:'Weddings, birthdays and work events, with a team that looks after every detail.', b:['Check my date','See the rooms'], nav:'Rooms Gallery', acc:'#b08d57', imgs:[W2+'ballroom.jpg', W2+'crystal.jpg', W2+'terrace.jpg'], fx:'fx-ken' },
+    salon:      { ai:'salon', h:'Look good,<br>feel better', p:'Cuts, colour, nails and brows, with the stylist you choose online.', b:['Book now','Prices'], nav:'Services Team', acc:'#b5536b', imgs:[T2+'salon-1.jpg', T2+'salon-2.jpg', T2+'salon-3.jpg'], fx:'fx-cross' },
+    spa:        { ai:'spa', h:'Slow down.<br>Breathe out.', p:'Massage, facials and quiet time, in a calm space made for you.', b:['Book a treatment','Gift vouchers'], nav:'Treatments Vouchers', acc:'#5b7f6a', imgs:[T2+'spa-1.jpg', T2+'spa-2.jpg', T2+'spa-3.jpg'], fx:'fx-ken' },
+    fitness:    { ai:'fitness', h:'Stronger,<br>every week', p:'Small classes, friendly coaches and a timetable you can book from your phone.', b:['Try a class','Timetable'], nav:'Classes Pricing', acc:'#7c5cff', imgs:[], fx:'fx-aurora' },
+    trades:     { ai:'trades', h:'Done right,<br>first time', p:'Fast quotes, tidy work and a team that turns up when we say we will.', b:['Get a quote','Our services'], nav:'Services Reviews', acc:'#2f80ed', imgs:[], fx:'fx-aurora' },
+    other:      { ai:'other', h:'Made for you,<br>right here', p:'Tell your story, show what you do and let customers get in touch in one tap.', b:['Get in touch','What we do'], nav:'About Services', acc:'#7c5cff', imgs:[], fx:'fx-aurora' }
+  };
+  var mkn = $('#mkn'), mkt = $('#mkt'), brand = $('.cnav b', cv), mkov = $('#mkov');
+  var BUILDER = 'https://webescapade.com/builder/', heroCta = $('.hero .ctas .btn.pri');
+  function short(n){ return n.length > 22 ? n.slice(0, 21) + '…' : n; }
+  function links(name, ai){
+    $$('a[href^="' + BUILDER + '"]').forEach(function(a){ a.href = BUILDER + (name ? '?name=' + encodeURIComponent(name) + '&type=' + ai : ''); });
+    heroCta.innerHTML = (name ? 'Build “' + escH(short(name)) + '” free' : 'Start building free') + ' <span class="arrow">→</span>';
+    $('#pubt a').textContent = name ? 'Build ' + short(name) + ' for real, free →' : 'Build yours for real, free →';
+  }
+  function live(){ var n = mkn.value.trim(); brand.textContent = n || 'Bella Cucina'; var e = $('.e-eye', cv); if(e && n) e.textContent = 'Welcome to ' + n; }
+  mkn.addEventListener('input', live);
+  function makeIt(name, key, animate){
+    var c = MK[key] || MK.other;
+    function fill(){
+      $('#rs').click();
+      var es = els();
+      $('.e-eye', cv).textContent = 'Welcome to ' + name;
+      $('#dragme .e-h').innerHTML = c.h;
+      $('.e-p', cv).textContent = c.p;
+      var bs = $$('.e-b', cv); bs[0].textContent = c.b[0]; bs[1].textContent = c.b[1];
+      brand.textContent = name;
+      $('.cnav span', cv).innerHTML = escH(c.nav) + ' <em>' + escH(c.b[0]) + '</em>';
+      imgs.forEach(function(im, k){ if(c.imgs[k]) im.src = c.imgs[k]; });
+      var fb = $('[data-fx="' + c.fx + '"]'); if(fb) fb.click();
+      $$('[data-acc]').forEach(function(o){ o.setAttribute('aria-pressed', String(o.dataset.acc === c.acc)); });
+      cv.style.setProperty('--acc', c.acc);
+      if(phone) stack();
+      if(animate) es.forEach(function(el, k){ el.style.animationDelay = (k * .09) + 's'; pop(el); setTimeout(function(){ el.style.animationDelay = ''; }, 1200); });
+      select(null);
+    }
+    links(name, c.ai);
+    try { localStorage.setItem('wb.start', JSON.stringify({ name:name, type:c.ai, k:key, t:Date.now() })); } catch(e){}
+    if(!animate || reduce){ fill(); return; }
+    $('b', mkov).textContent = 'Building ' + name + '…';
+    mkov.classList.add('on');
+    setTimeout(function(){ fill(); mkov.classList.remove('on'); }, 1100);
+  }
+  $('#mk').addEventListener('submit', function(e){
+    e.preventDefault();
+    var n = mkn.value.trim().replace(/\s+/g, ' ').slice(0, 40);
+    if(!n){ mkn.focus(); mkn.classList.add('shake'); setTimeout(function(){ mkn.classList.remove('shake'); }, 500); return; }
+    makeIt(n, mkt.value, true);
+  });
+  /* back again? show their page */
+  try {
+    var st = JSON.parse(localStorage.getItem('wb.start') || 'null');
+    if(st && st.name && st.k && MK[st.k] && Date.now() - st.t < 14 * 864e5){ mkn.value = st.name; mkt.value = st.k; makeIt(st.name, st.k, false); }
+  } catch(e){}
 
   /* ---------- videos ---------- */
   var video = $('#video'), cover = $('#cover'), cur = $('.vbtn[aria-pressed=true]');

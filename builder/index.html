@@ -7361,7 +7361,7 @@ WB.AI_DEMO_PLAN = function (a) {
   function setView(html) { if (destroyEditor) { destroyEditor(); destroyEditor = null; } app.innerHTML = ''; const n = frag(html); app.appendChild(n); setTimeout(() => { if (WB.helpSync) WB.helpSync(); }, 0); return n; }
 
   function showAuth() {
-    const v = setView('<div class="auth"><div class="auth-card"><div class="logo"><i></i>Webescapade Site Builder</div><h1>Welcome</h1><p class="muted" style="margin:0 0 20px">' + (storedDest() ? 'Sign in to open the website you asked for.' : 'Sign in to build and edit your website.') + '</p>' +
+    const v = setView('<div class="auth"><div class="auth-card"><div class="logo"><i></i>Webescapade Site Builder</div><h1>Welcome</h1><p class="muted" style="margin:0 0 20px">' + (readStart() && !storedDest() ? 'Create a free account and we’ll start building <b>' + esc(readStart().name) + '</b> with you.' : storedDest() ? 'Sign in to open the website you asked for.' : 'Sign in to build and edit your website.') + '</p>' +
       '<label class="field"><span>Email</span><input class="inp" type="email" id="au-e" autocomplete="email"></label>' +
       '<label class="field"><span>Password</span><input class="inp" type="password" id="au-p" autocomplete="current-password"></label>' +
       '<label class="auth-news"><input type="checkbox" id="au-news"><span>New here? Send me tips, new features and offers by email. You can unsubscribe any time.</span></label>' +
@@ -7408,6 +7408,7 @@ WB.AI_DEMO_PLAN = function (a) {
       newSiteModal(rows.length);
     };
     g.appendChild(nb);
+    if (!rows.length && readStart()) { const st = useStart(); setTimeout(() => newSiteModal(0, st), 250); }
     rows.forEach((r) => {
       const c = frag('<div class="scard"><div class="thumb"><div class="tpv"></div><span class="tletter">' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</span><small class="' + (r.published_at ? 'live' : '') + '">' + (r.published_at ? '● LIVE' : 'DRAFT') + '</small></div>' +
         '<div class="meta"><b>' + esc(r.name) + '</b><span>/' + esc(r.slug) + ' · edited ' + new Date(r.updated_at).toLocaleDateString() + '</span></div>' +
@@ -7553,7 +7554,7 @@ WB.AI_DEMO_PLAN = function (a) {
   const AI_DEFAULTS = { restaurant: ['menu', 'gallery', 'booking'], bar: ['menu', 'gallery'], venue: ['gallery', 'pricing', 'booking'], spa: ['pricing', 'team', 'booking'], salon: ['pricing', 'gallery', 'booking'], health: ['pricing', 'team', 'booking'], fitness: ['pricing', 'team'], trades: ['pricing', 'gallery', 'booking'], professional: ['pricing', 'team'], creative: ['gallery'], retail: ['shop', 'gallery'], other: ['gallery'] };
   const AI_BOOK = { restaurant: 'restaurant', bar: 'restaurant', venue: 'other', spa: 'service', salon: 'service', health: 'service', fitness: 'service', trades: 'trades' };
   function aiModal(onDone, init) {
-    const ans = { name: (init && init.name) || '', type: '', typeOther: '', suburb: '', address: '', phone: '', email: '', offer: '', hours: '', special: '', feel: '', want: null, venue: '', pasted: '' };
+    const ans = { name: (init && init.name) || '', type: (init && init.type) || '', typeOther: '', suburb: '', address: '', phone: '', email: '', offer: '', hours: '', special: '', feel: '', want: null, venue: '', pasted: '' };
     const m = modal('<div id="aim"></div>', { wide: true, sticky: true });
     const box = $('#aim', m);
     let step = 0, plan = null, busy = false;
@@ -7669,7 +7670,7 @@ WB.AI_DEMO_PLAN = function (a) {
     draw();
   }
 
-  function newSiteModal(count) {
+  function newSiteModal(count, start) {
     if (count >= CFG.maxSites) return toast('You have reached the maximum of ' + CFG.maxSites + ' websites.', 'bad', 5000);
     let chosen = 'business';
     const m = modal('<h2>Start a new website</h2><p class="muted" style="margin:0">Choose a starting point — you can change every colour, word, photo and position afterwards.</p>' +
@@ -7724,7 +7725,12 @@ WB.AI_DEMO_PLAN = function (a) {
       $('#n-go', m).textContent = 'Create my website';
       toast('Check the web address, then press Create my website.', 'ok', 5000);
       setTimeout(() => sl.focus(), 50);
-    }, { name: nm.value.trim() });
+    }, { name: nm.value.trim(), type: m.__type || '' });
+    if (start && start.name) {
+      // came from "Make it yours" on the Site Builder page: name filled in, straight into the AI questions
+      nm.value = start.name; sl.value = slugify(start.name); showUrl(); m.__type = start.type || '';
+      setTimeout(() => $('#n-ai', m).click(), 350);
+    }
     $('#n-go', m).onclick = async () => {
       const name = nm.value.trim() || 'My website', slug = sl.value || slugify(name);
       const err = slugError(slug); if (err) return toast(err, 'bad', 5000);
@@ -7744,8 +7750,22 @@ WB.AI_DEMO_PLAN = function (a) {
         m.remove(); openEditor(row.id);
       } catch (e) { btn.disabled = false; toast(e.message, 'bad', 5000); }
     };
-    setTimeout(() => nm.focus(), 50);
+    if (!(start && start.name)) setTimeout(() => nm.focus(), 50);
   }
+
+  /* "Make it yours" on webescapade.com/site-builder hands over the business name and type */
+  const START_TYPES = ['restaurant', 'bar', 'venue', 'spa', 'salon', 'health', 'fitness', 'trades', 'professional', 'creative', 'retail', 'other'];
+  function readStart() {
+    try {
+      const q = new URLSearchParams(location.search), n = (q.get('name') || '').trim().slice(0, 60);
+      if (n) localStorage.setItem('wb.start', JSON.stringify({ name: n, type: q.get('type') || '', t: Date.now() }));
+      const d = JSON.parse(localStorage.getItem('wb.start') || 'null');
+      if (!d || !d.name || Date.now() - (d.t || 0) > 14 * 864e5) { localStorage.removeItem('wb.start'); return null; }
+      if (START_TYPES.indexOf(d.type) < 0) d.type = '';
+      return d;
+    } catch (e) { return null; }
+  }
+  function useStart() { const d = readStart(); try { localStorage.removeItem('wb.start'); } catch (e) { /* ignore */ } return d; }
 
   function loadQrLib() {
     if (window.qrcode) return Promise.resolve();
@@ -10339,6 +10359,7 @@ WB.AI_DEMO_PLAN = function (a) {
   function route() {
     registerBuilderUser();
     const id = linkDest() || storedDest();
+    if (/[?&](name|type)=/.test(location.search)) { readStart(); history.replaceState(null, '', location.pathname + location.hash); }
     if (location.search.match(/[?&]edit=/)) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]edit=[\w-]+/, '').replace(/^&/, '?') + location.hash);
     if (id) openEditor(id); else showDashboard();
   }
