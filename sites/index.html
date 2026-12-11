@@ -1775,11 +1775,12 @@ body{min-height:100vh}
         let r;
         try { r = await o.api('order', { order_id: o.order.id, token: o.order.token }); } catch (e) { ov.firstChild.innerHTML = '<h2>We couldn’t find that order</h2><p>' + esc(e.message || '') + '</p><button type="button" class="wb-x-pay">Close</button>'; ov.querySelector('button').onclick = () => ov.remove(); return; }
         if (r.status === 'pending' && tries++ < 8) { setTimeout(load, 2500); return; }
-        const paid = r.status === 'paid' || r.status === 'fulfilled';
+        const paid = ['paid', 'preparing', 'ready', 'fulfilled'].indexOf(r.status) >= 0;
         if (paid) { cart = []; save(); }
         let h = paid ? '<div class="wb-x-tick">✓</div><h2>Thank you' + (r.customer && r.customer.name ? ', ' + esc(String(r.customer.name).split(' ')[0]) : '') + '!</h2><p>Your order is confirmed. Bookmark this page to come back to your order any time.</p>'
           : r.status === 'cancelled' ? '<h2>Order not completed</h2><p>The payment was not finished, so you have not been charged.</p>'
           : '<h2>Payment still processing</h2><p>This can take a minute. Refresh this page shortly — keep this link to come back to your order.</p>';
+        if (r.pickup_url) h += '<a class="wb-x-track" href="' + esc(r.pickup_url) + '" target="_blank" rel="noopener">📲 Track my pick-up</a><p class="wb-x-tracknote">We’ll show you when it’s ready to collect. Keep that page open for live updates.</p>';
         if (r.ready_date) h += '<div class="wb-x-owhen">' + (r.fulfilment === 'local' ? '🚚 Delivery' : '🛍️ Pick up') + ': <b>' + esc(WB.dayLabel(r.ready_date)) + (r.ready_time ? ', ' + esc(WB.hm12(r.ready_time)) : '') + '</b></div>';
         h += '<div class="wb-x-osum">' + r.items.map((i) => '<div><span>' + esc(i.name) + (i.option ? ' — ' + esc(i.option) : '') + ' × ' + i.qty + (i.message ? '<small style="display:block;opacity:.75">“' + esc(i.message) + '”</small>' : '') + '</span><b>' + WB.money(i.price_cents * i.qty) + '</b></div>').join('') +
           (r.fulfilment ? '<div><span>' + esc({ post: 'Postage', local: 'Local delivery', pickup: 'Pick up' }[r.fulfilment] || r.fulfilment) + '</span><b>' + (r.shipping_cents ? WB.money(r.shipping_cents) : 'Free') + '</b></div>' : '') +
@@ -2085,6 +2086,8 @@ body{min-height:100vh}
 .wb-x-when{margin:0 0 14px}.wb-x-when>b{display:block;margin-bottom:8px}.wb-x-when-r{display:flex;gap:8px}.wb-x-when select{flex:1;min-width:0;padding:11px 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:15px var(--f-body)}.wb-x-when small{display:block;margin-top:6px;color:var(--c-muted);font-size:12.5px}
 .wb-x-note2{display:block;margin:0 0 12px}.wb-x-note2 b{display:block;margin-bottom:6px;font-size:14px}.wb-x-note2 small{font-weight:400;color:var(--c-muted)}.wb-x-note2 textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body);resize:vertical}
 .wb-x-allergen{text-align:left!important}
+.wb-x-track{display:block;text-align:center;margin:0 0 6px;padding:13px 16px;border-radius:999px;background:var(--c-accent);color:var(--c-onaccent,#fff);font-weight:700;text-decoration:none}
+.wb-x-tracknote{margin:0 0 14px;font-size:13px;text-align:center;opacity:.75}
 .wb-x-owhen{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--c-accent) 12%,transparent);font-size:15px}
 .wb-prod-opt{width:100%;padding:9px 11px;border-radius:calc(var(--radius) * .6);border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body)}
 .wb-prod-add{height:44px;border-radius:calc(var(--radius) * .7);font-weight:600;font-size:14.5px;margin-top:4px;width:100%}

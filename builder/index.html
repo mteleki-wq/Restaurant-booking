@@ -2323,11 +2323,12 @@ a{color:var(--ui-a2)}
         let r;
         try { r = await o.api('order', { order_id: o.order.id, token: o.order.token }); } catch (e) { ov.firstChild.innerHTML = '<h2>We couldn’t find that order</h2><p>' + esc(e.message || '') + '</p><button type="button" class="wb-x-pay">Close</button>'; ov.querySelector('button').onclick = () => ov.remove(); return; }
         if (r.status === 'pending' && tries++ < 8) { setTimeout(load, 2500); return; }
-        const paid = r.status === 'paid' || r.status === 'fulfilled';
+        const paid = ['paid', 'preparing', 'ready', 'fulfilled'].indexOf(r.status) >= 0;
         if (paid) { cart = []; save(); }
         let h = paid ? '<div class="wb-x-tick">✓</div><h2>Thank you' + (r.customer && r.customer.name ? ', ' + esc(String(r.customer.name).split(' ')[0]) : '') + '!</h2><p>Your order is confirmed. Bookmark this page to come back to your order any time.</p>'
           : r.status === 'cancelled' ? '<h2>Order not completed</h2><p>The payment was not finished, so you have not been charged.</p>'
           : '<h2>Payment still processing</h2><p>This can take a minute. Refresh this page shortly — keep this link to come back to your order.</p>';
+        if (r.pickup_url) h += '<a class="wb-x-track" href="' + esc(r.pickup_url) + '" target="_blank" rel="noopener">📲 Track my pick-up</a><p class="wb-x-tracknote">We’ll show you when it’s ready to collect. Keep that page open for live updates.</p>';
         if (r.ready_date) h += '<div class="wb-x-owhen">' + (r.fulfilment === 'local' ? '🚚 Delivery' : '🛍️ Pick up') + ': <b>' + esc(WB.dayLabel(r.ready_date)) + (r.ready_time ? ', ' + esc(WB.hm12(r.ready_time)) : '') + '</b></div>';
         h += '<div class="wb-x-osum">' + r.items.map((i) => '<div><span>' + esc(i.name) + (i.option ? ' — ' + esc(i.option) : '') + ' × ' + i.qty + (i.message ? '<small style="display:block;opacity:.75">“' + esc(i.message) + '”</small>' : '') + '</span><b>' + WB.money(i.price_cents * i.qty) + '</b></div>').join('') +
           (r.fulfilment ? '<div><span>' + esc({ post: 'Postage', local: 'Local delivery', pickup: 'Pick up' }[r.fulfilment] || r.fulfilment) + '</span><b>' + (r.shipping_cents ? WB.money(r.shipping_cents) : 'Free') + '</b></div>' : '') +
@@ -2633,6 +2634,8 @@ a{color:var(--ui-a2)}
 .wb-x-when{margin:0 0 14px}.wb-x-when>b{display:block;margin-bottom:8px}.wb-x-when-r{display:flex;gap:8px}.wb-x-when select{flex:1;min-width:0;padding:11px 10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:15px var(--f-body)}.wb-x-when small{display:block;margin-top:6px;color:var(--c-muted);font-size:12.5px}
 .wb-x-note2{display:block;margin:0 0 12px}.wb-x-note2 b{display:block;margin-bottom:6px;font-size:14px}.wb-x-note2 small{font-weight:400;color:var(--c-muted)}.wb-x-note2 textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body);resize:vertical}
 .wb-x-allergen{text-align:left!important}
+.wb-x-track{display:block;text-align:center;margin:0 0 6px;padding:13px 16px;border-radius:999px;background:var(--c-accent);color:var(--c-onaccent,#fff);font-weight:700;text-decoration:none}
+.wb-x-tracknote{margin:0 0 14px;font-size:13px;text-align:center;opacity:.75}
 .wb-x-owhen{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--c-accent) 12%,transparent);font-size:15px}
 .wb-prod-opt{width:100%;padding:9px 11px;border-radius:calc(var(--radius) * .6);border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body)}
 .wb-prod-add{height:44px;border-radius:calc(var(--radius) * .7);font-weight:600;font-size:14.5px;margin-top:4px;width:100%}
@@ -9212,7 +9215,7 @@ WB.AI_DEMO_PLAN = function (a) {
           '<label class="i-chk">Local delivery<input type="checkbox" data-site="shop.local.on"' + (sh.local && sh.local.on ? ' checked' : '') + '></label>' +
           (sh.local && sh.local.on ? '<div class="i-2"><label class="field"><span>Delivery $</span><input class="inp" inputmode="decimal" data-site="shop.local.fee" value="' + esc(sh.local.fee || '') + '" placeholder="8"></label><label class="field"><span>Area</span><input class="inp" data-site="shop.local.note" value="' + esc(sh.local.note || '') + '" placeholder="Within 10 km"></label></div>' : '') +
           '<label class="i-chk">Pick up<input type="checkbox" data-site="shop.pickup.on"' + (sh.pickup && sh.pickup.on ? ' checked' : '') + '></label>' +
-          (sh.pickup && sh.pickup.on ? '<label class="field"><span>Pick-up details</span><input class="inp" data-site="shop.pickup.note" value="' + esc(sh.pickup.note || '') + '" placeholder="12 Example St, Tue–Sun 10am–4pm"></label>' : '') +
+          (sh.pickup && sh.pickup.on ? '<label class="field"><span>Pick-up details</span><input class="inp" data-site="shop.pickup.note" value="' + esc(sh.pickup.note || '') + '" placeholder="12 Example St, Tue–Sun 10am–4pm"></label>' + '<label class="i-chk">Scan &amp; Collect: customers follow their order on their phone<input type="checkbox" data-site="shop.pickup.track"' + (sh.pickup.track ? ' checked' : '') + '></label><p class="muted" style="font-size:12px;margin:2px 0 8px">Their order email gets a “Track my pick-up” link. Set orders to <b>Preparing</b> and <b>Ready to collect</b> in Orders and their page updates by itself. Your pick-up details above show on that page.</p>' : '') +
           '</div>' +
           '<h4>' + I('cal') + ' Order ahead</h4><div class="i-body" style="padding:0">' +
           '<label class="i-chk">Customers choose a day and time<input type="checkbox" data-site="shop.when.on"' + (sh.when && sh.when.on ? ' checked' : '') + '></label>' +
@@ -9520,13 +9523,13 @@ WB.AI_DEMO_PLAN = function (a) {
         orders.forEach((o) => {
           const c = o.customer || {}, a = c.address || null;
           const codes = data.vouchers.filter((v) => v.order_id === o.id);
-          const n = frag('<div class="msg"><div class="h"><span><b style="color:#fff">' + WB.money(o.total_cents) + '</b> · ' + esc(c.name || 'Customer') + (c.email ? ' · <a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + (c.phone ? ' · ' + esc(c.phone) : '') + '</span><span>' + new Date(o.paid_at || o.created_at).toLocaleString() + '</span></div>' +
+          const n = frag('<div class="msg"><div class="h"><span>' + (o.fulfilment === 'pickup' ? '<b style="color:#c4b5fd">#' + esc(String(o.id).replace(/-/g, '').slice(0, 6).toUpperCase()) + '</b> · ' : '') + '<b style="color:#fff">' + WB.money(o.total_cents) + '</b> · ' + esc(c.name || 'Customer') + (c.email ? ' · <a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + (c.phone ? ' · ' + esc(c.phone) : '') + '</span><span>' + new Date(o.paid_at || o.created_at).toLocaleString() + '</span></div>' +
             (o.ready_date ? '<p style="margin:6px 0;color:#fde68a;font-weight:600">' + (o.fulfilment === 'local' ? '🚚 Deliver ' : '🛍️ Pick up ') + esc(WB.dayLabel(o.ready_date)) + (o.ready_time ? ', ' + esc(WB.hm12(o.ready_time)) : '') + '</p>' : '') +
             '<p>' + (o.items || []).map((i) => esc(i.qty + ' × ' + i.name + (i.option ? ' (' + i.option + ')' : '')) + (i.message ? ' <i style="color:#c4b5fd">“' + esc(i.message) + '”</i>' : '')).join('<br>') + '</p>' +
             (o.note ? '<p class="muted" style="font-size:13px">📝 ' + esc(o.note) + '</p>' : '') +
             (o.fulfilment ? '<p class="muted" style="font-size:13px">' + esc(ful[o.fulfilment] || o.fulfilment) + (a ? ': ' + esc([a.line1, a.line2, a.city, a.state, a.postal_code].filter(Boolean).join(', ')) : '') + '</p>' : '') +
             (codes.length ? '<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' + codes.map((v) => '<label class="i-chk" style="justify-content:flex-start;gap:10px"><code style="font-size:14px;color:#c4b5fd">' + esc(v.code) + '</code> ' + WB.money(v.amount_cents) + ' — used<input type="checkbox" data-v="' + esc(v.code) + '"' + (v.redeemed_at ? ' checked' : '') + '></label>').join('') + '</div>' : '') +
-            '<div style="margin-top:10px;display:flex;gap:8px;align-items:center"><select class="sel-sm" data-o="' + esc(o.id) + '">' + [['pending', 'Awaiting payment'], ['paid', 'Paid — to do'], ['fulfilled', 'Sent / collected'], ['refunded', 'Refunded'], ['cancelled', 'Cancelled']].map((x) => '<option value="' + x[0] + '"' + (o.status === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select>' +
+            '<div style="margin-top:10px;display:flex;gap:8px;align-items:center"><select class="sel-sm" data-o="' + esc(o.id) + '">' + [['pending', 'Awaiting payment'], ['paid', 'Paid — to do']].concat(o.fulfilment === 'pickup' ? [['preparing', 'Preparing'], ['ready', 'Ready to collect']] : []).concat([['fulfilled', o.fulfilment === 'pickup' ? 'Collected' : 'Sent / collected'], ['refunded', 'Refunded'], ['cancelled', 'Cancelled']]).map((x) => '<option value="' + x[0] + '"' + (o.status === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select>' +
             (o.fee_cents ? '<span class="muted" style="font-size:12px">Includes ' + WB.money(o.fee_cents) + ' platform fee</span>' : '') + '</div></div>');
           list.appendChild(n);
         });

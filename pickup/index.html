@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#16131f">
+<title>Your order</title>
+<style>
+:root{--bg:#16131f;--card:#211d2e;--line:#332d45;--ink:#f6f3fb;--mut:#a7a0b8;--acc:#8b7cf6;--ok:#34d399;--warn:#fbbf24}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:460px;margin:0 auto;padding:22px 18px calc(28px + env(safe-area-inset-bottom))}
+.biz{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin-bottom:18px}
+.biz img{width:38px;height:38px;border-radius:10px;object-fit:cover;background:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;margin-bottom:14px}
+.lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.num{font-size:58px;font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:14px;margin:0}
+.when{display:flex;gap:12px;align-items:flex-start}
+.when .ic{font-size:24px;line-height:1}
+.when b{display:block;font-size:17px}
+.when p{margin:2px 0 0;color:var(--mut);font-size:13.5px}
+.head{font-size:26px;font-weight:800;margin:0 0 4px;line-height:1.2}
+.headp{margin:0 0 18px;color:var(--mut)}
+.steps{list-style:none;margin:0;padding:0;position:relative}
+.steps li{display:flex;align-items:center;gap:14px;padding:9px 0;color:var(--mut);position:relative}
+.steps li::before{content:"";position:absolute;left:15px;top:-9px;height:18px;width:2px;background:var(--line)}
+.steps li:first-child::before{display:none}
+.dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;flex:none;background:var(--bg);position:relative;z-index:1}
+.steps li.done{color:var(--ink)}
+.steps li.done .dot{background:var(--acc);border-color:var(--acc);color:#fff}
+.steps li.done::before{background:var(--acc)}
+.steps li.now{color:var(--ink);font-weight:700}
+.steps li.now .dot{border-color:var(--acc);box-shadow:0 0 0 5px color-mix(in srgb,var(--acc) 25%,transparent)}
+.steps li.now .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--acc);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(.55);opacity:.5}}
+.ready{background:linear-gradient(160deg,#065f46,#047857);border-color:#10b981}
+.ready .lab,.ready .sub{color:#d1fae5}
+.ready .head{font-size:30px}
+.bell{font-size:44px;display:inline-block;animation:ring 1.2s ease-in-out infinite}
+@keyframes ring{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(8deg)}60%{transform:rotate(0)}}
+.note{white-space:pre-line;font-size:15px}
+.keep{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--mut);padding:2px 4px}
+.live{width:9px;height:9px;border-radius:50%;background:var(--ok);margin-top:6px;flex:none;animation:pulse 2s infinite}
+.btn{display:block;width:100%;margin-top:12px;padding:13px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.msg{text-align:center;padding:40px 10px}
+.msg .big{font-size:44px}
+.foot{text-align:center;color:#6f6884;font-size:12px;margin-top:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"><div class="msg"><p class="sub">Loading your order…</p></div></main>
+<script>
+(function(){
+'use strict';
+var SB = 'https://tehxobdokbvqtwtgqzrh.supabase.co', KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+var token = (new URLSearchParams(location.search).get('t') || '').toLowerCase().replace(/[^0-9a-f]/g, '').slice(0, 64);
+var app = document.getElementById('app'), last = null, timer = null, fails = 0, ac = null, soundOn = false, flash = null, title0 = document.title;
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function dayLabel(d){ var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); if(!m) return '';
+  return new Date(Date.UTC(+m[1], +m[2]-1, +m[3])).toLocaleDateString('en-AU', { timeZone:'UTC', weekday:'long', day:'numeric', month:'long' }); }
+function hm12(t){ var m = /^(\d\d):(\d\d)/.exec(t || ''); if(!m) return t || ''; var h = +m[1], ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (m[2] === '00' ? '' : ':' + m[2]) + ' ' + ap; }
+
+var STEPS = [['received','Received','We have your order'],['preparing','Preparing','It’s being made now'],['ready','Ready to collect','Come and pick it up'],['collected','Collected','Enjoy!']];
+var HEAD = {
+  unpaid:   ['Waiting for payment', 'Your order starts as soon as the payment goes through.'],
+  received: ['Order received', 'We’ll update this page as it’s made.'],
+  preparing:['Being prepared', 'We’re making your order now.'],
+  ready:    ['Ready to collect!', 'Your order is waiting for you.'],
+  collected:['Collected — enjoy!', 'Thank you. See you next time.'],
+  cancelled:['Order cancelled', 'Please speak to us if this doesn’t look right.']
+};
+
+function render(d){
+  var st = d.status, idx = { unpaid:0, received:0, preparing:1, ready:2, collected:3 }[st];
+  if(d.accent && /^#[0-9a-f]{3,8}$/i.test(d.accent)) document.documentElement.style.setProperty('--acc', d.accent);
+  document.title = (st === 'ready' ? 'Ready — ' : '') + 'Order ' + d.number + ' · ' + d.business;
+  title0 = document.title;
+  var when = '';
+  if(d.ready_date){
+    when = '<div class="card when"><span class="ic">🗓️</span><div><span class="lab">Pick-up time</span><b>' + esc(dayLabel(d.ready_date)) + (d.ready_time ? ', from ' + esc(hm12(d.ready_time)) : '') + '</b>' +
+      '<p>' + (st === 'ready' ? 'Your order is ready — come any time from your pick-up time.' : st === 'collected' ? '' : 'This is when you can collect it. The status below shows when it’s actually ready.') + '</p></div></div>';
+  }
+  var ready = st === 'ready', h = HEAD[st] || HEAD.received;
+  var steps = st === 'cancelled' ? '' : '<ol class="steps">' + STEPS.map(function(s, i){
+    var cls = i < idx || (i === idx && i === 3) ? 'done' : i === idx ? 'now' : '';
+    if(i === idx && st === 'unpaid') cls = 'now';
+    return '<li class="' + cls + '"><span class="dot">' + (cls === 'done' ? '✓' : '') + '</span><span>' + s[1] + '</span></li>';
+  }).join('') + '</ol>';
+  app.innerHTML =
+    '<div class="biz">' + (d.logo ? '<img src="' + esc(d.logo) + '" alt="">' : '') + '<span>' + esc(d.business) + '</span></div>' +
+    '<div class="card' + (ready ? ' ready' : '') + '">' +
+      '<span class="lab">Order number</span><div class="num">' + esc(d.number) + '</div>' +
+      '<p class="sub">' + (ready ? 'Show this screen or say your number at the counter.' : 'Staff may also call this number out.') + '</p>' +
+    '</div>' + when +
+    '<div class="card' + (ready ? ' ready' : '') + '">' + (ready ? '<span class="bell" aria-hidden="true">🔔</span>' : '') +
+      '<h1 class="head">' + h[0] + '</h1><p class="headp">' + h[1] + '</p>' + steps + '</div>' +
+    (d.note && st !== 'collected' && st !== 'cancelled' ? '<div class="card"><span class="lab">How to collect</span><p class="note">' + esc(d.note) + '</p></div>' : '') +
+    (st === 'collected' || st === 'cancelled' ? '' :
+      '<div class="keep"><span class="live"></span><span>Keep this page open — it updates by itself. ' + (soundOn ? 'We’ll beep when it’s ready.' : '') + '</span></div>' +
+      (soundOn || ready ? '' : '<button class="btn" id="snd" type="button">🔔 Beep when it’s ready</button>')) +
+    '<p class="foot">Only shows this order’s pick-up status.</p>';
+  var b = document.getElementById('snd'); if(b) b.onclick = unlock;
+}
+
+function unlock(){
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if(ac.state === 'suspended') ac.resume(); soundOn = true; beep(1); } catch(e){ soundOn = false; }
+  if(last) render(last);
+}
+function beep(n){
+  if(!ac) return;
+  for(var i = 0; i < n; i++){
+    var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .45;
+    o.type = 'sine'; o.frequency.value = i % 2 ? 1046 : 880; o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .35);
+    o.start(t); o.stop(t + .4);
+  }
+}
+function readyAlert(){
+  if(navigator.vibrate) try { navigator.vibrate([300,150,300,150,500]); } catch(e){}
+  if(soundOn) beep(4);
+  var n = 0; clearInterval(flash);
+  flash = setInterval(function(){ document.title = (n++ % 2) ? '🔔 Ready to collect!' : title0; if(n > 40 || !document.hidden && n > 6){ clearInterval(flash); document.title = title0; } }, 1000);
+}
+
+function show(msgHtml){ app.innerHTML = '<div class="msg">' + msgHtml + '</div>'; }
+
+function poll(){
+  clearTimeout(timer);
+  fetch(SB + '/rest/v1/rpc/pickup_status', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:KEY, Authorization:'Bearer ' + KEY }, body: JSON.stringify({ p_token: token }) })
+    .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+    .then(function(d){
+      fails = 0;
+      if(!d || !d.ok){
+        if(d && d.error === 'expired') return show('<div class="big">⏱️</div><h1 class="head">This link has expired</h1><p class="sub">Pick-up links only work for a short time' + (d.business ? ' after your order with ' + esc(d.business) : '') + '. If you’re still waiting, please ask at the counter.</p>');
+        return show('<div class="big">🔎</div><h1 class="head">Order not found</h1><p class="sub">Please check the link, or ask at the counter.</p>');
+      }
+      var was = last && last.status;
+      last = d; render(d);
+      if(d.status === 'ready' && was && was !== 'ready') readyAlert();
+      if(d.status === 'collected' || d.status === 'cancelled') return;
+      timer = setTimeout(poll, document.hidden ? 20000 : (d.status === 'ready' ? 15000 : 8000));
+    })
+    .catch(function(){
+      fails++;
+      if(!last) show('<div class="big">📶</div><h1 class="head">Can’t reach us right now</h1><p class="sub">Check your connection. This page will keep trying.</p>');
+      timer = setTimeout(poll, Math.min(30000, 5000 * fails));
+    });
+}
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && last && last.status !== 'collected' && last.status !== 'cancelled') poll(); });
+if(token.length !== 36) show('<div class="big">🔎</div><h1 class="head">Order not found</h1><p class="sub">This link looks incomplete. Please scan the code again, or ask at the counter.</p>');
+else poll();
+})();
+</script>
+</body>
+</html>

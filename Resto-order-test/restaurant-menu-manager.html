@@ -3316,6 +3316,7 @@ function renderSettings(){
         ? '<p class="hint" style="color:var(--warn)">Stripe must be connected for this to '+
           'work. Until it is, guests will see an error when they try to pay.</p>' : '')+
     '</div>'+
+    collectSectionHtml(v)+
     kitchenModeSectionHtml(v)+
     printingSectionHtml(v)+
     terminalSectionHtml()+
@@ -3344,6 +3345,23 @@ function renderSettings(){
     '</div>'+
     '<div class="sec"><div class="sec-h"><h2>Signed in</h2></div>'+
       '<p class="hint">'+esc((SESSION&&SESSION.user&&SESSION.user.email)||'')+' \u2014 '+esc(ROLE)+'</p></div>';
+}
+/* Scan & Collect: takeaway customers follow their order on their phone */
+function collectSectionHtml(v){
+  var on = !!v.collect_enabled;
+  return '<div class="sec"><div class="sec-h"><h2>Scan &amp; Collect</h2>'+
+      '<span class="pill'+(on?' st':' out')+'">'+(on?'On':'Off')+'</span></div>'+
+    '<p class="hint">When staff send a <b>Take away</b> order from the counter on the Staff ordering tablet, a QR code appears on the screen. '+
+      'The customer scans it and their phone shows Received \u2192 Preparing \u2192 Ready to collect, from your kitchen screen\u2019s buttons. '+
+      'No app, sign-in or phone number. It never shows their name or what they ordered, and the link stops working a day later. '+
+      'Your order number still works for anyone who doesn\u2019t scan.</p>'+
+    (isManager()?'<div class="acts"><button data-tog="collect_enabled">'+(on?'Turn off Scan & Collect':'Turn on Scan & Collect')+'</button></div>':'')+
+    (on?'<label for="sCollect">Pick-up instructions (shown on their phone)</label>'+
+      '<textarea id="sCollect" maxlength="300" placeholder="e.g. Collect from the pick-up shelf by the door. Show your number at the counter."'+(isManager()?'':' disabled')+'>'+esc(v.collect_note||'')+'</textarea>'+
+      (isManager()?'<button class="btn" id="saveCollect" style="margin-top:12px">Save instructions</button>':''):'')+
+    (on && typeof TABLES!=='undefined' && TABLES.length && !TABLES.some(function(t){ return t.is_counter; })
+      ?'<p class="hint" style="color:var(--warn)">Add a counter QR in Tables &amp; QR first \u2014 takeaway orders are sent to the counter.</p>':'')+
+  '</div>';
 }
 $('pSettings').addEventListener('click', function(e){
   var b=e.target.closest('button'); if(!b) return;
@@ -3374,11 +3392,20 @@ $('pSettings').addEventListener('click', function(e){
         ? (patch[f] ? 'A tip will be offered' : 'No tip will be offered')
       : f==='accepting_orders'
         ? (patch[f] ? 'Orders resumed' : 'Orders paused')
+      : f==='collect_enabled'
+        ? (patch[f] ? 'Scan & Collect is on' : 'Scan & Collect is off')
         : (patch[f] ? 'Ordering is open' : 'Ordering is closed');
     return api('/rest/v1/rd_venues?id=eq.'+VENUE.id,{method:'PATCH',
       headers:{Prefer:'return=minimal'},body:JSON.stringify(patch)})
       .then(function(){ VENUE[f]=patch[f]; renderSettings(); toast(say); })
       .catch(function(err){ toast(apiErr(err)); });
+  }
+  if(b.id==='saveCollect'){
+    var cn={collect_note:$('sCollect').value.trim()||null};
+    b.disabled=true;
+    return api('/rest/v1/rd_venues?id=eq.'+VENUE.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(cn)})
+      .then(function(){ VENUE.collect_note=cn.collect_note; toast('Pick-up instructions saved'); b.disabled=false; })
+      .catch(function(err){ toast(apiErr(err)); b.disabled=false; });
   }
   if(b.id==='saveVenue'){
     var body={name:$('sName').value.trim(),service_note:$('sNote').value.trim(),
