@@ -171,6 +171,23 @@ details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight
 .step input{width:64px !important;min-height:40px !important;text-align:center;padding:6px !important}
 .rin{display:flex;gap:8px}.rin label{margin:0;font-size:11px;color:var(--muted);font-weight:600}
 .rin input{width:84px !important;min-height:40px !important;padding:6px 8px !important;margin-top:3px;text-align:right}
+.area{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);padding:14px 16px 6px;background:rgba(240,207,133,.04);border-bottom:1px solid var(--line)}
+.crow{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line)}
+.crow:last-child{border-bottom:0}
+.crow.done .on-n b{color:var(--good)}
+.crow input{width:92px !important;min-height:46px !important;text-align:right;font-size:17px;font-variant-numeric:tabular-nums}
+.crow input.bad{border-color:var(--bad)}
+.crow em{font-style:normal;font-size:12px;color:var(--muted);width:44px}
+.crow .ok{font-style:normal;width:16px;color:var(--good);font-weight:700}
+.prog{height:8px;border-radius:8px;background:var(--panel-2);overflow:hidden;margin:10px 0 6px}
+.prog i{display:block;height:100%;background:var(--grad);border-radius:8px;transition:width .4s}
+.stHead{position:sticky;top:calc(var(--safe-t) + 112px);z-index:5}
+.fcs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+@media (max-width:620px){ .fcs{grid-template-columns:1fr} }
+.fc{background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.fc small{display:block;font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.fc strong{display:block;font-family:'Unbounded',sans-serif;font-size:32px;margin:6px 0 2px}
+.fc>span{font-size:12.5px;color:var(--muted)}
 @media (max-width:520px){ .rrow{flex-wrap:wrap}.rin{width:100%}.rin label{flex:1}.rin input{width:100% !important} }
 </style>
 </head>
@@ -207,6 +224,7 @@ details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight
       <button class="tab" data-p="sal">Sales</button>
       <button class="tab" data-p="ord">Orders</button>
       <button class="tab" data-p="itm">Items</button>
+      <button class="tab" data-p="stk">Stocktake</button>
       <button class="tab" data-p="sup">Suppliers</button>
       <button class="tab" data-p="cat">Categories</button>
     </div>
@@ -217,6 +235,7 @@ details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight
     <div class="pane" id="pSal"></div>
     <div class="pane" id="pOrd"></div>
     <div class="pane" id="pItm"></div>
+    <div class="pane" id="pStk"></div>
     <div class="pane" id="pSup"></div>
     <div class="pane" id="pCat"></div>
   </main>
@@ -340,7 +359,7 @@ function boot(){
     return api('/rest/v1/rpc/rd_bo_seed', { method:'POST', body: JSON.stringify({ p_venue_id: VENUE.id }) }).catch(function(){}).then(loadRef).then(function(){
       var ps = periods(); var saved = null; try { saved = localStorage.getItem('rd_bo_period'); } catch(e){}
       PERIOD = ps.filter(function(p){ return p.key === saved; })[0] || ps[0];
-      loadItems().then(loadOrders).catch(function(){ $('pOrd').innerHTML = '<div class="empty">Orders couldn’t load. Refresh to try again.</div>'; });
+      loadItems().then(function(){ return Promise.all([loadOrders(), loadStock()]); }).catch(function(){ $('pOrd').innerHTML = '<div class="empty">Orders couldn’t load. Refresh to try again.</div>'; });
       return loadExp();
     });
   });
@@ -365,7 +384,7 @@ $('tabs').addEventListener('click', function(e){
   var b = e.target.closest('[data-p]'); if(!b) return;
   document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('on', t === b); });
   document.querySelectorAll('.pane').forEach(function(p){ p.classList.remove('on'); });
-  $({ exp:'pExp', bas:'pBas', sal:'pSal', ord:'pOrd', itm:'pItm', sup:'pSup', cat:'pCat' }[b.dataset.p]).classList.add('on');
+  $({ exp:'pExp', bas:'pBas', sal:'pSal', ord:'pOrd', itm:'pItm', stk:'pStk', sup:'pSup', cat:'pCat' }[b.dataset.p]).classList.add('on');
 });
 function supName(id){ var s = SUP.filter(function(x){ return x.id === id; })[0]; return s ? s.name : ''; }
 function catOf(id){ return CAT.filter(function(x){ return x.id === id; })[0] || null; }
@@ -764,13 +783,14 @@ function itemForm(i, supId){
     '<label>GST</label><div class="seg" id="iG"><button type="button" data-g="10"' + (+i.gst_rate !== 0 ? ' class="on"' : '') + '>Has GST</button><button type="button" data-g="0"' + (+i.gst_rate === 0 ? ' class="on"' : '') + '>GST-free (fresh food, etc.)</button></div>' +
     '<div class="row2"><div><label for="iS">Usual supplier</label><select id="iS"><option value="">—</option>' + SUP.filter(function(s){ return s.active || s.id === i.default_supplier_id; }).map(function(s){ return '<option value="' + s.id + '"' + (s.id === i.default_supplier_id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>' +
     '<div><label for="iC">Expense category</label><select id="iC">' + CAT.filter(function(c){ return c.active || c.id === catId; }).map(function(c){ return '<option value="' + c.id + '"' + (c.id === catId ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
+    '<label for="iA">Where it’s kept</label><select id="iA">' + AREAS.concat(i.storage_area && AREAS.indexOf(i.storage_area) < 0 ? [i.storage_area] : []).map(function(a){ return '<option' + (a === (i.storage_area || 'Dry store') ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select>' +
     '<div class="row2"><div><label for="iK">Supplier’s code (optional)</label><input type="text" id="iK" maxlength="40" value="' + esc(i.sku || '') + '"></div><div><label for="iPar">Usual amount to keep (optional)</label><input type="number" id="iPar" min="0" step="any" value="' + (+i.par_level || '') + '"></div></div>';
 }
 function bindItemForm(){ $('iG').onclick = function(e){ var b = e.target.closest('[data-g]'); if(!b) return; $('iG').querySelectorAll('button').forEach(function(o){ o.classList.toggle('on', o === b); }); }; }
 function readItemForm(){
   var nm = $('iN').value.trim(); if(!nm){ toast('Type the item’s name.'); return null; }
   var p = $('iP').value.trim() === '' ? 0 : cents($('iP').value); if(isNaN(p) || p < 0){ toast('Check the price.'); return null; }
-  var g = $('iG').querySelector('.on'); return { name: nm, base_unit: $('iU').value, last_cost_cents: p, gst_rate: g ? +g.dataset.g : 10, default_supplier_id: $('iS').value || null, expense_category_id: $('iC').value || null, sku: $('iK').value.trim() || null, par_level: Math.max(0, parseFloat($('iPar').value) || 0) };
+  var g = $('iG').querySelector('.on'); return { name: nm, base_unit: $('iU').value, last_cost_cents: p, gst_rate: g ? +g.dataset.g : 10, default_supplier_id: $('iS').value || null, expense_category_id: $('iC').value || null, sku: $('iK').value.trim() || null, par_level: Math.max(0, parseFloat($('iPar').value) || 0), storage_area: $('iA').value };
 }
 function saveItem(i, body){
   if(!i) return api('/rest/v1/rd_inventory_items', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify(Object.assign({ venue_id: VENUE.id }, body)) }).then(function(r){ ITEMS.push(r[0]); ITEMS.sort(function(a, b){ return a.name.localeCompare(b.name); }); return r[0]; });
@@ -948,6 +968,123 @@ function loadOrders(){
     api('/rest/v1/rd_purchase_orders?select=*,rd_purchase_order_items(*)&venue_id=eq.' + V() + '&status=neq.cancelled&order=created_at.desc&limit=200'),
     api('/rest/v1/rd_expenses?select=id,po_id,amount,status&venue_id=eq.' + V() + '&po_id=not.is.null&limit=2000')
   ]).then(function(r){ POS = r[0] || []; var by = {}; (r[1] || []).forEach(function(b){ (by[b.po_id] = by[b.po_id] || []).push(b); }); POS.forEach(function(p){ p._bills = by[p.id] || []; }); renderOrders(); });
+}
+
+/* ---------- Stocktake & food cost ---------- */
+var AREAS = ['Coolroom','Freezer','Dry store','Bar','Cellar','Kitchen','Cleaning','Other'];
+var STK = [], STROWS = [], STF = { q:'', area:'', left:false }, FC = { open:'', close:'' };
+function stValue(s){ return (s.rd_stocktake_items || []).reduce(function(t, r){ return t + Math.round((+r.counted_qty || 0) * (r.unit_cost_cents || 0)); }, 0); }
+function loadStock(){
+  return api('/rest/v1/rd_stocktakes?select=id,status,started_at,completed_at,notes,rd_stocktake_items(counted_qty,unit_cost_cents)&venue_id=eq.' + V() + '&status=neq.cancelled&order=started_at.desc&limit=60').then(function(r){
+    STK = r || []; var d = STK.filter(function(s){ return s.status === 'draft'; })[0];
+    if(!d){ STROWS = []; renderStock(); return; }
+    return api('/rest/v1/rd_stocktake_items?select=*&stocktake_id=eq.' + encodeURIComponent(d.id) + '&limit=5000').then(function(rows){ STROWS = rows || []; renderStock(); });
+  });
+}
+function qtyTxt(n){ n = +n; return (Math.round(n * 1000) / 1000).toLocaleString('en-AU'); }
+function renderStock(){
+  var d = STK.filter(function(s){ return s.status === 'draft'; })[0];
+  if(d) return renderCount(d);
+  var done = STK.filter(function(s){ return s.status === 'completed'; });
+  if(done.length >= 2){ if(!FC.close || !done.some(function(s){ return s.id === FC.close; })) FC.close = done[0].id; if(!FC.open || !done.some(function(s){ return s.id === FC.open; })) FC.open = done[1].id; }
+  var when = function(s){ return new Date(s.completed_at).toLocaleDateString('en-AU', { weekday:'short', day:'numeric', month:'short', year:'numeric' }); };
+  $('pStk').innerHTML =
+    '<div class="sec"><div class="sec-h"><h2>Stocktake</h2></div><p class="hint">Count what’s on your shelves, in the coolroom and behind the bar. Do it at the same time each week or month, before deliveries arrive. Two counts in a row give you your real food and drinks cost.</p>' +
+      '<div class="acts" style="margin:12px 0 0"><button class="btn" id="stStart">Start a stocktake</button><button class="btn quiet sm" id="stAreas">Set where items are kept</button></div></div>' +
+    (done.length >= 2 ? '<div class="sec"><div class="sec-h"><h2>Food &amp; drinks cost</h2></div><div class="bar" style="margin:8px 0 0">' +
+        '<label style="margin:0;flex:1 1 200px">From<select id="fcOpen" style="margin-top:6px">' + done.slice(1).map(function(s){ return '<option value="' + s.id + '"' + (s.id === FC.open ? ' selected' : '') + '>' + esc(when(s)) + '</option>'; }).join('') + '</select></label>' +
+        '<label style="margin:0;flex:1 1 200px">To<select id="fcClose" style="margin-top:6px">' + done.slice(0, -1).map(function(s){ return '<option value="' + s.id + '"' + (s.id === FC.close ? ' selected' : '') + '>' + esc(when(s)) + '</option>'; }).join('') + '</select></label></div>' +
+        '<div id="fcBody"><div class="spin">Working it out…</div></div></div>'
+      : done.length === 1 ? '<div class="sec"><div class="sec-h"><h2>Food &amp; drinks cost</h2></div><p class="hint">You’ve done your first count. Do another one next week or next month and your food cost % and drinks cost % will appear here.</p></div>' : '') +
+    (done.length ? '<div class="sec-h" style="margin:18px 2px 8px"><h2>Past stocktakes</h2></div><div class="list">' + done.map(function(s){
+      return '<div class="item"><div class="item-b"><div class="item-n">' + esc(when(s)) + '</div><div class="item-d">' + (s.rd_stocktake_items || []).length + ' items' + (s.notes ? ' · ' + esc(s.notes) : '') + '</div></div><b>' + money(stValue(s)) + '</b></div>';
+    }).join('') + '</div>' : '');
+  $('stStart').onclick = function(){
+    if(!ITEMS.filter(function(i){ return i.active; }).length){ toast('Add the things you buy in Items first.'); goTab('itm'); return; }
+    $('stStart').disabled = true;
+    api('/rest/v1/rpc/rd_stocktake_start', { method:'POST', body: JSON.stringify({ p_venue_id: VENUE.id, p_notes: null }) }).then(loadStock).catch(function(e){ toast(apiErr(e)); $('stStart').disabled = false; });
+  };
+  $('stAreas').onclick = openAreas;
+  if(done.length >= 2){ $('fcOpen').onchange = function(){ FC.open = this.value; loadCost(); }; $('fcClose').onchange = function(){ FC.close = this.value; loadCost(); }; loadCost(); }
+}
+function loadCost(){
+  var a = STK.filter(function(s){ return s.id === FC.open; })[0], b = STK.filter(function(s){ return s.id === FC.close; })[0];
+  if(!a || !b || new Date(a.completed_at) >= new Date(b.completed_at)){ $('fcBody').innerHTML = '<p class="hint" style="margin-top:12px">Choose an earlier count for “From” than for “To”.</p>'; return; }
+  api('/rest/v1/rpc/rd_food_cost', { method:'POST', body: JSON.stringify({ p_venue_id: VENUE.id, p_open: FC.open, p_close: FC.close }) }).then(function(r){
+    var g = r.groups || {}, card = function(k, label){
+      var x = g[k] || {}, cost = (x.opening || 0) + (x.purchases || 0) - (x.closing || 0), pct = x.sales > 0 ? cost / x.sales * 100 : null;
+      return '<div class="fc"><small>' + label + ' cost</small><strong>' + (pct == null ? '—' : (Math.round(pct * 10) / 10).toFixed(1) + '%') + '</strong><span>' + (pct == null ? 'No ' + label.toLowerCase() + ' sales in this time' : 'of ' + label.toLowerCase() + ' sales') + '</span>' +
+        '<div class="how"><div><span>Stock at the start</span><b>' + money(x.opening) + '</b></div><div><span>+ Bought (without GST)</span><b>' + money(x.purchases) + '</b></div><div><span>− Stock at the end</span><b>' + money(x.closing) + '</b></div>' +
+        '<div class="tot"><span>= What you used</span><b>' + money(cost) + '</b></div><div class="sub"><span>' + label + ' sales (without GST)</span><b>' + money(x.sales) + '</b></div></div></div>';
+    };
+    var used = (r.usage || []).filter(function(u){ return u.value > 0; }).slice(0, 12), mx = used.length ? used[0].value : 1;
+    $('fcBody').innerHTML = '<p class="hint">' + r.days + ' days, ' + esc(niceDate(r.from)) + ' to ' + esc(niceDate(r.to)) + '.</p><div class="fcs">' + card('food', 'Food') + card('drinks', 'Drinks') + '</div>' +
+      (used.length ? '<div class="cats" style="margin-top:16px"><h2 style="font-size:14px">What you used most</h2>' + used.map(function(u){ return '<div class="cr"><span>' + esc(u.name) + ' · ' + qtyTxt(u.used) + ' ' + esc(u.unit) + '</span><b>' + money(u.value) + '</b><em><i style="width:' + Math.max(3, u.value / mx * 100) + '%"></i></em></div>'; }).join('') + '</div>' : '') +
+      '<p class="hint" style="margin-top:12px">“Bought” counts bills in your food and drinks categories, including deliveries you received through Orders. If a number looks odd, check for a missed bill or an item that wasn’t counted.</p>';
+  }).catch(function(e){ $('fcBody').innerHTML = '<p class="hint" style="margin-top:12px">' + esc(apiErr(e)) + '</p>'; });
+}
+function renderCount(d){
+  var its = {}; ITEMS.forEach(function(i){ its[i.id] = i; });
+  var rows = STROWS.map(function(r){ var i = its[r.inventory_item_id] || { name:'Item', base_unit:'each', storage_area:'Other' }; return { r:r, i:i, area: i.storage_area || 'Other' }; });
+  rows.sort(function(a, b){ var ai = AREAS.indexOf(a.area), bi = AREAS.indexOf(b.area); ai = ai < 0 ? 98 : ai; bi = bi < 0 ? 98 : bi; return ai - bi || a.area.localeCompare(b.area) || a.i.name.localeCompare(b.i.name); });
+  var n = rows.length, c = rows.filter(function(x){ return x.r.counted_qty != null; }).length;
+  var areas = []; rows.forEach(function(x){ if(areas.indexOf(x.area) < 0) areas.push(x.area); });
+  var vis = rows.filter(function(x){ return (!STF.area || x.area === STF.area) && (!STF.left || x.r.counted_qty == null) && (!STF.q || x.i.name.toLowerCase().indexOf(STF.q.toLowerCase()) >= 0); });
+  var html = '', last = null;
+  vis.forEach(function(x){
+    if(x.area !== last){ html += '<div class="area">' + esc(x.area) + '</div>'; last = x.area; }
+    html += '<div class="crow' + (x.r.counted_qty != null ? ' done' : '') + '"><div class="on-n"><b>' + esc(x.i.name) + '</b><span>System says ' + qtyTxt(x.r.expected_qty) + ' ' + esc(x.i.base_unit) + '</span></div>' +
+      '<input type="number" min="0" step="any" inputmode="decimal" data-cnt="' + x.r.id + '" value="' + (x.r.counted_qty != null ? +x.r.counted_qty : '') + '" placeholder="Count" aria-label="Count of ' + esc(x.i.name) + ' in ' + esc(x.i.base_unit) + '"><em>' + esc(x.i.base_unit) + '</em><i class="ok" data-ok="' + x.r.id + '">' + (x.r.counted_qty != null ? '✓' : '') + '</i></div>';
+  });
+  $('pStk').innerHTML =
+    '<div class="sec stHead"><div class="sec-h"><h2>Counting</h2><span class="pill gold">Started ' + esc(new Date(d.started_at).toLocaleDateString('en-AU', { day:'numeric', month:'short' })) + '</span></div>' +
+      '<div class="prog"><i style="width:' + (n ? c / n * 100 : 0) + '%"></i></div><p class="hint"><b id="stCnt">' + c + '</b> of ' + n + ' counted. Each count saves as you type, so you can stop and come back on any device.</p>' +
+      '<div class="bar" style="margin:10px 0 0"><input type="search" id="stQ" placeholder="Find an item" value="' + esc(STF.q) + '" aria-label="Find an item"><select id="stArea" aria-label="Area"><option value="">All areas</option>' + areas.map(function(a){ return '<option' + (a === STF.area ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select>' +
+      '<label style="margin:0;display:flex;gap:6px;align-items:center;font-weight:400;font-size:13px;white-space:nowrap"><input type="checkbox" id="stLeft"' + (STF.left ? ' checked' : '') + ' style="width:18px;height:18px"> Not counted yet</label></div></div>' +
+    '<div class="list cl">' + (html || '<div class="empty"><b>Nothing to show</b>Change the filter above.</div>') + '</div>' +
+    '<div class="acts" style="margin-top:14px"><button class="btn danger sm" id="stCancel">Cancel stocktake</button><span class="spacer" style="flex:1"></span><button class="btn" id="stFinish">Finish stocktake</button></div>';
+  var q = function(id){ return $(id); };
+  q('stQ').oninput = function(){ STF.q = this.value; var p = this.selectionStart; clearTimeout(renderCount._t); renderCount._t = setTimeout(function(){ renderCount(d); var f = $('stQ'); f.focus(); try { f.setSelectionRange(p, p); } catch(e){} }, 200); };
+  q('stArea').onchange = function(){ STF.area = this.value; renderCount(d); };
+  q('stLeft').onchange = function(){ STF.left = this.checked; renderCount(d); };
+  $('pStk').querySelectorAll('[data-cnt]').forEach(function(inp){
+    var save = function(){
+      var id = inp.dataset.cnt, raw = inp.value.trim(), v = raw === '' ? null : parseFloat(raw), row = STROWS.filter(function(r){ return r.id === id; })[0];
+      if(v != null && (isNaN(v) || v < 0)){ inp.classList.add('bad'); return; }
+      inp.classList.remove('bad'); if(row && (row.counted_qty == null ? null : +row.counted_qty) === v) return;
+      var ok = $('pStk').querySelector('[data-ok="' + id + '"]'); ok.textContent = '…';
+      api('/rest/v1/rpc/rd_stocktake_count', { method:'POST', body: JSON.stringify({ p_row_id: id, p_qty: v }) }).then(function(){
+        if(row) row.counted_qty = v; ok.textContent = v == null ? '' : '✓'; inp.closest('.crow').classList.toggle('done', v != null);
+        var cc = STROWS.filter(function(r){ return r.counted_qty != null; }).length; $('stCnt').textContent = cc; $('pStk').querySelector('.prog i').style.width = (STROWS.length ? cc / STROWS.length * 100 : 0) + '%';
+      }).catch(function(e){ ok.textContent = '!'; toast(apiErr(e)); });
+    };
+    inp.addEventListener('change', save);
+    inp.addEventListener('input', function(){ clearTimeout(inp._t); inp._t = setTimeout(save, 900); });
+    inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); save(); var all = Array.prototype.slice.call($('pStk').querySelectorAll('[data-cnt]')), k = all.indexOf(inp); if(all[k + 1]) all[k + 1].focus(); } });
+  });
+  q('stCancel').onclick = function(){ if(!confirm('Cancel this stocktake? The counts you’ve entered will be thrown away and stock levels stay as they are.')) return; api('/rest/v1/rpc/rd_stocktake_cancel', { method:'POST', body: JSON.stringify({ p_id: d.id }) }).then(function(){ toast('Stocktake cancelled'); return loadStock(); }).catch(function(e){ toast(apiErr(e)); }); };
+  q('stFinish').onclick = function(){
+    var left = STROWS.filter(function(r){ return r.counted_qty == null; }).length, val = STROWS.reduce(function(t, r){ return t + Math.round((r.counted_qty != null ? +r.counted_qty : Math.max(0, +r.expected_qty)) * (r.unit_cost_cents || 0)); }, 0);
+    modal('Finish stocktake',
+      '<p class="hint">Your counts become your stock levels, and this count becomes the starting point for your next food cost.</p>' +
+      '<div class="how" style="margin-top:12px"><div><span>Items counted</span><b>' + (STROWS.length - left) + ' of ' + STROWS.length + '</b></div><div class="tot"><span>Stock value (about)</span><b>' + money(val) + '</b></div></div>' +
+      (left ? '<label>' + left + ' item' + (left === 1 ? ' wasn’t' : 's weren’t') + ' counted. What should happen to ' + (left === 1 ? 'it' : 'them') + '?</label><div class="seg" id="fnSeg"><button type="button" data-z="0" class="on">Keep the current amount</button><button type="button" data-z="1">Count as zero (none left)</button></div>' : ''),
+      '<span class="spacer"></span><button class="btn quiet sm" id="fnBack">Keep counting</button><button class="btn sm" id="fnGo">Finish</button>');
+    var z = false;
+    if($('fnSeg')) $('fnSeg').onclick = function(e){ var b = e.target.closest('[data-z]'); if(!b) return; z = b.dataset.z === '1'; $('fnSeg').querySelectorAll('button').forEach(function(o){ o.classList.toggle('on', o === b); }); };
+    $('fnBack').onclick = close;
+    $('fnGo').onclick = function(){ $('fnGo').disabled = true; api('/rest/v1/rpc/rd_stocktake_finish', { method:'POST', body: JSON.stringify({ p_id: d.id, p_uncounted_zero: z }) }).then(function(r){ close(); toast('Stocktake finished · stock worth ' + money(r.value_cents)); STF = { q:'', area:'', left:false }; return Promise.all([loadStock(), loadItems()]); }).catch(function(e){ toast(apiErr(e)); $('fnGo').disabled = false; }); };
+  };
+}
+function openAreas(){
+  var its = ITEMS.filter(function(i){ return i.active; });
+  modal('Where items are kept',
+    '<p class="hint">Sort your items by where they live, so counting is one walk around the venue.</p><div class="olist" style="margin-top:12px">' + (its.length ? its.map(function(i){
+      return '<div class="orow"><div class="on-n"><b>' + esc(i.name) + '</b><span>' + esc(i.base_unit) + '</span></div><select data-area="' + i.id + '" style="width:150px;min-height:42px">' + AREAS.concat(AREAS.indexOf(i.storage_area) < 0 ? [i.storage_area] : []).map(function(a){ return '<option' + (a === i.storage_area ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div>';
+    }).join('') : '<p class="hint">No items yet.</p>') + '</div>',
+    '<span class="spacer"></span><button class="btn sm" id="arDone">Done</button>');
+  $('mBody').querySelectorAll('[data-area]').forEach(function(s){ s.onchange = function(){ var i = ITEMS.filter(function(x){ return x.id === s.dataset.area; })[0]; saveItem(i, { storage_area: s.value }).then(function(){ toast('Saved'); }).catch(function(e){ toast(apiErr(e)); }); }; });
+  $('arDone').onclick = function(){ close(); renderItems(); };
 }
 
 /* ---------- Suppliers ---------- */
