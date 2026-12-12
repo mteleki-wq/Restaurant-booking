@@ -138,6 +138,30 @@ main{padding:18px 16px calc(40px + var(--safe-b));max-width:960px;margin:0 auto}
 .toast{position:fixed;left:50%;bottom:calc(22px + var(--safe-b));transform:translate(-50%,30px);opacity:0;z-index:90;background:#f6efe2;color:#1b140a;border-radius:100px;padding:11px 18px;font-weight:600;font-size:13.5px;transition:all .3s;pointer-events:none;max-width:92vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .spin{padding:40px;text-align:center;color:var(--muted)}
+.basLink{display:flex;align-items:center;gap:14px;width:100%;text-align:left;color:inherit;cursor:pointer}
+.basLink>span:first-child{flex:1}.basLink b{font-family:'Unbounded',sans-serif;font-size:14px}
+.net{border-radius:18px;padding:20px 20px 18px;margin-bottom:14px;border:1px solid rgba(240,207,133,.45);background:radial-gradient(circle at 85% 0%,rgba(240,207,133,.22),transparent 55%),linear-gradient(135deg,#2a1f10,#151009)}
+.net.back{border-color:rgba(127,214,163,.45);background:radial-gradient(circle at 85% 0%,rgba(127,214,163,.2),transparent 55%),linear-gradient(135deg,#132219,#151009)}
+.net small{display:block;font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.net.back small{color:var(--good)}
+.net b{display:block;font-size:14px;margin-top:10px}
+.net strong{display:block;font-family:'Unbounded',sans-serif;font-size:36px;line-height:1.1;margin:4px 0 6px;font-variant-numeric:tabular-nums}
+.net span{font-size:12.5px;color:var(--muted)}
+.bls{display:grid;gap:8px;margin-top:12px}
+.bl{display:flex;align-items:center;gap:12px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:11px 14px}
+.bl>span{flex:1;font-size:13.5px}.bl>span b{display:inline-block;min-width:42px;font-family:'Space Mono',monospace;color:var(--gold);font-size:13px}
+.bl>span small{display:block;color:var(--muted);font-size:11.5px;margin:2px 0 0 42px}
+.bl em{font-style:normal;text-align:right;font-family:'Unbounded',sans-serif;font-size:18px;font-variant-numeric:tabular-nums}
+.bl em small{display:block;font-family:'Sora',sans-serif;font-size:11px;color:var(--muted);font-weight:400}
+details.full{margin-top:12px}
+details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight:600;min-height:36px;display:flex;align-items:center}
+.how{display:grid;gap:2px;margin-top:8px}
+.how>div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.how>div b{font-variant-numeric:tabular-nums}
+.how .sub{padding-left:14px;color:var(--muted);font-size:12.5px}
+.how .tot{border-bottom:0;font-weight:700;font-size:14.5px;color:var(--gold)}
+.warnbox{border-color:rgba(255,212,121,.5)}
+.copyMsg{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -169,12 +193,16 @@ main{padding:18px 16px calc(40px + var(--safe-b));max-width:960px;margin:0 auto}
     </div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-p="exp">Expenses</button>
+      <button class="tab" data-p="bas">BAS</button>
+      <button class="tab" data-p="sal">Sales</button>
       <button class="tab" data-p="sup">Suppliers</button>
       <button class="tab" data-p="cat">Categories</button>
     </div>
   </div>
   <main>
     <div class="pane on" id="pExp"><div class="spin">Loading…</div></div>
+    <div class="pane" id="pBas"></div>
+    <div class="pane" id="pSal"></div>
     <div class="pane" id="pSup"></div>
     <div class="pane" id="pCat"></div>
   </main>
@@ -192,7 +220,7 @@ main{padding:18px 16px calc(40px + var(--safe-b));max-width:960px;margin:0 auto}
 (function(){
 'use strict';
 var $ = function(id){ return document.getElementById(id); };
-var SESSION = null, VENUE = null, ROLE = '', SUP = [], CAT = [], EXP = [], UNPAID = [];
+var SESSION = null, VENUE = null, ROLE = '', SUP = [], CAT = [], EXP = [], UNPAID = [], OTHER = [], SALES = null, SALES_ERR = false;
 var PERIOD = null, FILTER = { q:'', cat:'', st:'' };
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(t){ var e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(function(){ e.classList.remove('on'); }, 2600); }
@@ -311,8 +339,10 @@ function loadRef(){
 function loadExp(){
   return Promise.all([
     api('/rest/v1/rd_expenses?select=*&venue_id=eq.' + V() + '&spent_on=gte.' + PERIOD.from + '&spent_on=lte.' + PERIOD.to + '&order=spent_on.desc,created_at.desc&limit=2000'),
-    api('/rest/v1/rd_expenses?select=id,amount,due_on,spent_on,supplier_id&venue_id=eq.' + V() + '&status=eq.unpaid&limit=2000')
-  ]).then(function(r){ EXP = r[0] || []; UNPAID = r[1] || []; renderExp(); renderSup(); });
+    api('/rest/v1/rd_expenses?select=id,amount,due_on,spent_on,supplier_id&venue_id=eq.' + V() + '&status=eq.unpaid&limit=2000'),
+    api('/rest/v1/rd_other_sales?select=*&venue_id=eq.' + V() + '&sold_on=gte.' + PERIOD.from + '&sold_on=lte.' + PERIOD.to + '&order=sold_on.desc&limit=2000').catch(function(){ return []; }),
+    api('/rest/v1/rpc/rd_bas_sales', { method:'POST', body: JSON.stringify({ p_venue_id: VENUE.id, p_from: PERIOD.from, p_to: PERIOD.to }) }).catch(function(){ SALES_ERR = true; return null; })
+  ]).then(function(r){ EXP = r[0] || []; UNPAID = r[1] || []; OTHER = r[2] || []; SALES = r[3]; renderExp(); renderSup(); renderBas(); renderSal(); });
 }
 
 /* ---------- tabs ---------- */
@@ -320,7 +350,7 @@ $('tabs').addEventListener('click', function(e){
   var b = e.target.closest('[data-p]'); if(!b) return;
   document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('on', t === b); });
   document.querySelectorAll('.pane').forEach(function(p){ p.classList.remove('on'); });
-  $({ exp:'pExp', sup:'pSup', cat:'pCat' }[b.dataset.p]).classList.add('on');
+  $({ exp:'pExp', bas:'pBas', sal:'pSal', sup:'pSup', cat:'pCat' }[b.dataset.p]).classList.add('on');
 });
 function supName(id){ var s = SUP.filter(function(x){ return x.id === id; })[0]; return s ? s.name : ''; }
 function catOf(id){ return CAT.filter(function(x){ return x.id === id; })[0] || null; }
@@ -343,9 +373,9 @@ function renderExp(){
   });
   var un = 0, od = 0, odn = 0; UNPAID.forEach(function(x){ var a = toC(x, 'amount'); un += a; if(x.due_on && x.due_on < td){ od += a; odn++; } });
   var cs = Object.keys(byCat).map(function(k){ return [k, byCat[k]]; }).sort(function(a, b){ return b[1] - a[1]; }), mx = cs.length ? cs[0][1] : 1;
-  var dueTxt = PERIOD.bas ? 'BAS for ' + PERIOD.label + ' is due ' + PERIOD.due.toLocaleDateString('en-AU', { day:'numeric', month:'long', year:'numeric' }) + ' (later if you lodge online or through a BAS agent).' : '';
+  var dueTxt = PERIOD.bas ? 'Sales, purchases and GST in one place. Due ' + PERIOD.due.toLocaleDateString('en-AU', { day:'numeric', month:'long', year:'numeric' }) + '.' : '';
   $('pExp').innerHTML =
-    '<div class="bar"><select id="perSel" aria-label="Period">' + ps.map(function(p){ return '<option value="' + p.key + '"' + (p.key === PERIOD.key ? ' selected' : '') + '>' + esc(p.label) + (p.sub ? ' · ' + p.sub : '') + '</option>'; }).join('') + '</select>' +
+    '<div class="bar">' + perSelect('perSel') +
     '<input type="search" id="fq" placeholder="Search supplier, item or invoice" value="' + esc(FILTER.q) + '" aria-label="Search">' +
     '<select id="fcat" aria-label="Category"><option value="">All categories</option>' + CAT.map(function(c){ return '<option value="' + c.id + '"' + (FILTER.cat === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' +
     '<select id="fst" aria-label="Status"><option value="">Paid &amp; unpaid</option><option value="unpaid"' + (FILTER.st === 'unpaid' ? ' selected' : '') + '>Unpaid only</option></select></div>' +
@@ -356,10 +386,7 @@ function renderExp(){
       '<div class="kpi' + (od ? ' bad' : '') + '"><small>Unpaid bills</small><b>' + money(un) + '</b><i>' + UNPAID.length + ' bill' + (UNPAID.length === 1 ? '' : 's') + (odn ? ' · ' + odn + ' overdue' : '') + '</i></div>' +
       '<div class="kpi"><small>Ex GST</small><b>' + money(tot - gst) + '</b><i>what it really cost you</i></div>' +
     '</div>' +
-    (PERIOD.bas ? '<div class="sec"><div class="sec-h"><h2>Purchases for your BAS</h2><span class="pill gold">' + esc(PERIOD.label) + '</span></div>' +
-      '<p class="hint">' + esc(dueTxt) + ' Copy these into ATO Online Services or give them to your BAS agent. Sales (G1 and 1A) will come from Restaurant Deluxe in the next step.</p>' +
-      '<div class="bas"><div><small>G10 · CAPITAL PURCHASES</small><b>' + money(g10) + '</b><span>Equipment &amp; furniture</span></div><div><small>G11 · NON-CAPITAL PURCHASES</small><b>' + money(g11) + '</b><span>Everything else</span></div><div><small>1B · GST ON PURCHASES</small><b>' + money(gst) + '</b><span>What you can claim back</span></div></div>' +
-      '<p class="hint" style="margin-top:10px">' + (nob ? money(nob) + ' (wages and anything else marked “leave out of BAS”) is not included. ' : '') + 'Full BAS only asks for G10 and G11. Simpler BAS (most businesses under $10 million) only needs 1B from this page.</p></div>' : '') +
+    (PERIOD.bas ? '<button class="sec basLink" id="toBas"><span><b>Your BAS for ' + esc(PERIOD.label) + '</b><span class="hint">' + esc(dueTxt) + '</span></span><span class="btn sm">See BAS →</span></button>' : '') +
     (cs.length ? '<div class="sec cats"><div class="sec-h"><h2>Where the money went</h2></div>' + cs.slice(0, 8).map(function(c){ return '<div class="cr"><span>' + esc(c[0]) + '</span><b>' + money(c[1]) + '</b><em><i style="width:' + Math.max(3, c[1] / mx * 100) + '%"></i></em></div>'; }).join('') + '</div>' : '') +
     '<div class="list">' + (rows.length ? rows.map(function(x){
       var c = catOf(x.category_id), st = x.status === 'unpaid' ? (x.due_on && x.due_on < td ? '<span class="pill bad">Overdue</span>' : '<span class="pill warn">Unpaid' + (x.due_on ? ' · due ' + niceDate(x.due_on) : '') + '</span>') : '';
@@ -367,7 +394,7 @@ function renderExp(){
         '<span class="a">' + money(toC(x, 'amount')) + '<small>' + (x.gst_mode === 'free' ? 'GST-free' : 'GST ' + money(toC(x, 'gst'))) + '</small></span>' +
         '<span class="s">' + (c ? '<span class="pill">' + esc(c.name) + '</span>' : '') + st + (x.receipt_path ? '<span title="Receipt attached">🧾</span>' : '') + (supName(x.supplier_id) && x.description ? esc(x.description) : '') + (x.invoice_no ? ' · #' + esc(x.invoice_no) : '') + '</span></button>';
     }).join('') : '<div class="empty"><b>' + (EXP.length ? 'Nothing matches that search' : 'No expenses in ' + esc(PERIOD.label) + ' yet') + '</b>' + (EXP.length ? '' : 'Snap a receipt or add a bill and it shows up here, with the GST worked out for your BAS.') + '</div>') + '</div>';
-  $('perSel').onchange = function(){ PERIOD = periods().filter(function(p){ return p.key === $('perSel').value; })[0]; try { localStorage.setItem('rd_bo_period', PERIOD.key); } catch(e){} $('pExp').querySelector('.list').innerHTML = '<div class="spin">Loading…</div>'; loadExp().catch(function(e){ toast(apiErr(e)); }); };
+  bindPer('perSel'); if($('toBas')) $('toBas').onclick = function(){ goTab('bas'); };
   $('fq').oninput = function(){ FILTER.q = this.value; clearTimeout(renderExp._t); var pos = this.selectionStart; renderExp._t = setTimeout(function(){ renderExp(); var f = $('fq'); f.focus(); try { f.setSelectionRange(pos, pos); } catch(e){} }, 250); };
   $('fcat').onchange = function(){ FILTER.cat = this.value; renderExp(); };
   $('fst').onchange = function(){ FILTER.st = this.value; renderExp(); };
@@ -558,6 +585,138 @@ function openExp(x, scan){
       if(date < PERIOD.from || date > PERIOD.to) toast('Saved — it’s dated outside ' + PERIOD.label + ', so it shows in that period.');
       return loadExp();
     }).catch(function(e){ toast(apiErr(e)); }).then(function(){ var b = $('saveBtn'); if(b) b.disabled = false; });
+  };
+}
+
+/* ---------- period picker shared by Expenses, BAS and Sales ---------- */
+function perSelect(id){
+  return '<select id="' + id + '" class="perSel" aria-label="Period">' + periods().map(function(p){ return '<option value="' + p.key + '"' + (p.key === PERIOD.key ? ' selected' : '') + '>' + esc(p.label) + (p.sub ? ' · ' + p.sub : '') + '</option>'; }).join('') + '</select>';
+}
+function bindPer(id){
+  var el = $(id); if(!el) return;
+  el.onchange = function(){
+    PERIOD = periods().filter(function(p){ return p.key === el.value; })[0];
+    try { localStorage.setItem('rd_bo_period', PERIOD.key); } catch(e){}
+    ['pExp','pBas','pSal'].forEach(function(p){ var l = $(p).querySelector('.list,.basBody'); if(l) l.innerHTML = '<div class="spin">Loading…</div>'; });
+    loadExp().catch(function(e){ toast(apiErr(e)); });
+  };
+}
+function goTab(k){ var b = document.querySelector('.tab[data-p="' + k + '"]'); if(b) b.click(); window.scrollTo(0, 0); }
+
+/* ---------- the BAS sums ---------- */
+function bas(){
+  var S = SALES || { taxable_cents:0, gst_free_cents:0, refund_cents:0, orders:0, gst_registered:true, gst_rate_pct:10, prices_include_gst:true, by_month:[], payments:{} };
+  var reg = S.gst_registered !== false, r = +S.gst_rate_pct || 10, incl = S.prices_include_gst !== false;
+  var T = +S.taxable_cents || 0, F = +S.gst_free_cents || 0, R = +S.refund_cents || 0;
+  var rdGst = !reg ? 0 : incl ? Math.round(T * r / (100 + r)) : Math.round(T * r / 100);
+  var rdTotal = incl ? T + F : T + F + rdGst;
+  var share = T + F > 0 ? T / (T + F) : 1, refGst = reg ? Math.round(R * share * r / (100 + r)) : 0, refFree = Math.round(R * (1 - share));
+  var oTot = 0, oGst = 0, oFree = 0;
+  OTHER.forEach(function(x){ var a = toC(x, 'amount'), g = reg ? toC(x, 'gst') : 0; oTot += a; oGst += g; if(x.gst_mode === 'free') oFree += a; });
+  var pTot = 0, g10 = 0, g11 = 0, b1 = 0, nob = 0;
+  EXP.forEach(function(x){ var a = toC(x, 'amount'), c = catOf(x.category_id); pTot += a; b1 += reg ? toC(x, 'gst') : 0; if(c && c.in_bas === false) nob += a; else if(c && c.kind === 'capital') g10 += a; else g11 += a; });
+  var pay = S.payments || {}, taken = 0; Object.keys(pay).forEach(function(k){ if(k !== 'tip' && k !== 'refund') taken += +pay[k] || 0; });
+  var G1 = rdTotal - R + oTot, A1 = rdGst - refGst + oGst, G3 = F - refFree + oFree;
+  return { reg:reg, rate:r, incl:incl, rdT:T, rdF:F, rdGst:rdGst, rdTotal:rdTotal, orders:+S.orders || 0, R:R, refGst:refGst,
+    oTot:oTot, oGst:oGst, oFree:oFree, G1:G1, G3:G3, A1:A1, G10:g10, G11:g11, B1:b1, nob:nob, net:A1 - b1, pay:pay, taken:taken, tips:+pay.tip || 0, months:S.by_month || [] };
+}
+function dollars(c){ return '$' + Math.floor(Math.max(0, c) / 100).toLocaleString('en-AU'); }
+
+function renderBas(){
+  var B = bas(), q = PERIOD.bas;
+  var dueTxt = q ? 'Due ' + PERIOD.due.toLocaleDateString('en-AU', { day:'numeric', month:'long', year:'numeric' }) + ' — usually later if you lodge online or through a BAS agent.' : 'Pick a quarter above to match your BAS.';
+  var diff = B.taken - (B.rdTotal - B.R), off = B.orders && Math.abs(diff) > Math.max(5000, B.taken * .02);
+  var line = function(k, label, v, note){ return '<div class="bl"><span><b>' + k + '</b>' + label + (note ? '<small>' + note + '</small>' : '') + '</span><em>' + dollars(v) + '<small>' + money(v) + '</small></em></div>'; };
+  $('pBas').innerHTML =
+    '<div class="bar">' + perSelect('perB') + '<button class="btn quiet sm" id="basCopy">📋 Copy figures</button></div>' +
+    '<div class="basBody">' +
+    (!B.reg ? '<div class="sec"><div class="sec-h"><h2>Not registered for GST</h2></div><p class="hint">This venue is set up as not registered for GST in Restaurant Deluxe, so there’s no GST to report. If that’s wrong, change it in the menu manager’s settings.</p></div>' : '') +
+    '<div class="net ' + (B.net >= 0 ? 'pay' : 'back') + '"><small>' + esc(PERIOD.label) + (PERIOD.sub ? ' · ' + PERIOD.sub : '') + '</small><b>' + (B.net >= 0 ? 'GST to pay' : 'GST refund due') + '</b><strong>' + money(Math.abs(B.net)) + '</strong><span>' + esc(dueTxt) + '</span></div>' +
+    '<div class="sec"><div class="sec-h"><h2>Your BAS figures</h2><span class="pill gold">GST</span></div>' +
+      '<p class="hint">Type the big numbers into ATO Online Services (whole dollars, no cents), or send this page to your BAS agent.</p>' +
+      '<div class="bls">' +
+        line('G1', 'Total sales', B.G1, 'Including GST · Restaurant Deluxe' + (B.oTot ? ' + other sales' : '')) +
+        line('1A', 'GST on sales', B.A1, 'What you collected for the ATO') +
+        line('1B', 'GST on purchases', B.B1, 'What you can claim back') +
+      '</div>' +
+      '<details class="full"><summary>Full BAS also asks for these</summary><div class="bls">' +
+        line('G2', 'Export sales', 0, 'Usually $0 for a restaurant') +
+        line('G3', 'Other GST-free sales', B.G3, 'Items marked GST-free') +
+        line('G10', 'Capital purchases', B.G10, 'Equipment & furniture') +
+        line('G11', 'Non-capital purchases', B.G11, 'Everything else' + (B.nob ? ' · ' + money(B.nob) + ' of wages etc. left out' : '')) +
+      '</div><p class="hint">Simpler BAS (most businesses under $10 million) only needs G1, 1A and 1B. Wages go in the PAYG section (W1), not here.</p></details>' +
+    '</div>' +
+    '<div class="sec"><div class="sec-h"><h2>How we worked it out</h2></div><div class="how">' +
+      '<div><span>Restaurant Deluxe sales · ' + B.orders + ' paid order' + (B.orders === 1 ? '' : 's') + '</span><b>' + money(B.rdTotal) + '</b></div>' +
+      '<div class="sub"><span>includes GST of</span><b>' + money(B.rdGst) + '</b></div>' +
+      (B.rdF ? '<div class="sub"><span>GST-free items</span><b>' + money(B.rdF) + '</b></div>' : '') +
+      (B.R ? '<div><span>Refunds</span><b>−' + money(B.R) + '</b></div>' : '') +
+      '<div><span>Other sales you added' + (OTHER.length ? ' · ' + OTHER.length : '') + '</span><b>' + money(B.oTot) + '</b></div>' +
+      '<div><span>Expenses · ' + EXP.length + '</span><b>' + money(EXP.reduce(function(s, x){ return s + toC(x, 'amount'); }, 0)) + '</b></div>' +
+      '<div class="sub"><span>GST you can claim</span><b>' + money(B.B1) + '</b></div>' +
+      '<div class="tot"><span>' + (B.net >= 0 ? 'GST to pay (1A − 1B)' : 'GST refund (1B − 1A)') + '</span><b>' + money(Math.abs(B.net)) + '</b></div>' +
+    '</div><p class="hint">Sales are dated by service day and only count once the table or order was paid. Tips aren’t sales, so they’re left out' + (B.tips ? ' (' + money(B.tips) + ' this period)' : '') + '.</p></div>' +
+    (B.orders ? '<div class="sec' + (off ? ' warnbox' : '') + '"><div class="sec-h"><h2>Check against money taken</h2>' + (off ? '<span class="pill warn">Doesn’t match</span>' : '<span class="pill good">Looks right</span>') + '</div>' +
+      '<div class="how">' + ['card','cash','online','other'].filter(function(k){ return B.pay[k]; }).map(function(k){ return '<div><span>' + { card:'Card', cash:'Cash', online:'Paid online', other:'Other' }[k] + '</span><b>' + money(B.pay[k]) + '</b></div>'; }).join('') +
+      '<div class="tot"><span>Money taken (not counting tips)</span><b>' + money(B.taken) + '</b></div></div>' +
+      '<p class="hint">' + (off ? 'Money taken is ' + money(Math.abs(diff)) + (diff > 0 ? ' more' : ' less') + ' than sales. This can happen with test orders, a bill paid on a different day to when it was ordered, or tips entered as a payment. Check it before you lodge.' : 'Money taken matches your sales, give or take small differences.') + '</p></div>' : '') +
+    '<p class="hint" style="text-align:center;margin:18px 0 0">This is a working summary to help you fill in your BAS. It isn’t lodged anywhere from here. If you’re not sure about a figure, ask your BAS agent or accountant.</p>' +
+    '</div>';
+  bindPer('perB');
+  $('basCopy').onclick = function(){
+    var t = [VENUE.name + ' — BAS ' + PERIOD.label + (PERIOD.sub ? ' (' + PERIOD.sub + ')' : ''), '',
+      'G1 Total sales: ' + dollars(B.G1), '1A GST on sales: ' + dollars(B.A1), '1B GST on purchases: ' + dollars(B.B1), '',
+      'G2 Export sales: $0', 'G3 Other GST-free sales: ' + dollars(B.G3), 'G10 Capital purchases: ' + dollars(B.G10), 'G11 Non-capital purchases: ' + dollars(B.G11), '',
+      (B.net >= 0 ? 'GST to pay: ' : 'GST refund due: ') + money(Math.abs(B.net)), '', 'From Restaurant Deluxe Back office — please check before lodging.'].join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ toast('BAS figures copied'); }).catch(function(){ prompt('Copy these figures:', t); });
+  };
+}
+
+/* ---------- Sales tab ---------- */
+var SRC = { catering:'Catering invoice', delivery_app:'Delivery app (Uber Eats, DoorDash…)', cash:'Cash not rung through', events:'Event or function', other:'Other' };
+function renderSal(){
+  var B = bas(), mx = B.months.reduce(function(m, x){ return Math.max(m, (+x.taxable_cents || 0) + (+x.gst_free_cents || 0)); }, 1);
+  $('pSal').innerHTML =
+    '<div class="bar">' + perSelect('perS') + '</div><div class="basBody">' +
+    '<div class="kpis"><div class="kpi gold"><small>Total sales</small><b>' + money(B.G1) + '</b><i>including GST</i></div><div class="kpi"><small>GST collected</small><b>' + money(B.A1) + '</b><i>goes to the ATO</i></div>' +
+      '<div class="kpi"><small>Paid orders</small><b>' + B.orders.toLocaleString('en-AU') + '</b><i>in Restaurant Deluxe</i></div><div class="kpi"><small>Average order</small><b>' + (B.orders ? money(Math.round(B.rdTotal / B.orders)) : '—') + '</b><i>including GST</i></div></div>' +
+    '<div class="sec cats"><div class="sec-h"><h2>Restaurant Deluxe sales</h2><span class="pill">Automatic</span></div>' +
+      '<p class="hint">Every paid order from your tables, counter and online ordering, added up for you.</p>' +
+      (B.months.length ? B.months.map(function(m){ var p = m.month.split('-'), v = (+m.taxable_cents || 0) + (+m.gst_free_cents || 0); return '<div class="cr"><span>' + MON[+p[1] - 1] + ' ' + p[0] + ' · ' + m.orders + ' orders</span><b>' + money(B.incl ? v : v + Math.round((+m.taxable_cents || 0) * B.rate / 100)) + '</b><em><i style="width:' + Math.max(3, v / mx * 100) + '%"></i></em></div>'; }).join('') : '<p class="hint" style="margin-top:12px">No paid orders in ' + esc(PERIOD.label) + '.</p>') +
+    '</div>' +
+    '<div class="sec"><div class="sec-h"><h2>Other sales</h2></div><p class="hint">Money you made outside Restaurant Deluxe, so your BAS is complete: catering invoices, delivery-app payouts, functions, or cash sales that weren’t rung through. Add the full amount the customer paid; put the delivery app’s commission in Expenses.</p>' +
+      '<div class="acts" style="margin:12px 0 0"><button class="btn sm" id="osAdd">+ Add other sale</button></div></div>' +
+    '<div class="list">' + (OTHER.length ? OTHER.map(function(x){
+      return '<button class="ex" data-os="' + x.id + '"><span class="d">' + esc(niceDate(x.sold_on)) + '</span><span class="n">' + esc(x.description || SRC[x.source]) + '</span><span class="a">' + money(toC(x, 'amount')) + '<small>' + (x.gst_mode === 'free' ? 'GST-free' : 'GST ' + money(toC(x, 'gst'))) + '</small></span><span class="s"><span class="pill">' + esc(SRC[x.source] || 'Other') + '</span></span></button>';
+    }).join('') : '<div class="empty"><b>No other sales in ' + esc(PERIOD.label) + '</b>If everything goes through Restaurant Deluxe, you don’t need to add anything here.</div>') + '</div></div>';
+  bindPer('perS');
+  $('osAdd').onclick = function(){ openOther(null); };
+  $('pSal').querySelectorAll('[data-os]').forEach(function(b){ b.onclick = function(){ openOther(OTHER.filter(function(x){ return x.id === b.dataset.os; })[0]); }; });
+}
+function openOther(x){
+  var isNew = !x; x = x || { sold_on: today(), source:'catering', gst_mode:'gst' };
+  var st = { mode: x.gst_mode };
+  modal(isNew ? 'Add other sale' : 'Edit other sale',
+    '<div class="row2"><div><label for="oD">Date</label><input type="date" id="oD" value="' + esc(x.sold_on) + '"></div><div><label for="oS">Where from</label><select id="oS">' + Object.keys(SRC).map(function(k){ return '<option value="' + k + '"' + (x.source === k ? ' selected' : '') + '>' + SRC[k] + '</option>'; }).join('') + '</select></div></div>' +
+    '<label for="oDe">Description</label><input type="text" id="oDe" maxlength="300" placeholder="e.g. Smith wedding catering, Uber Eats week 48" value="' + esc(x.description || '') + '">' +
+    '<label for="oA">Amount the customer paid (including GST)</label><input type="text" id="oA" inputmode="decimal" placeholder="0.00" value="' + (x.amount != null ? esc((+x.amount).toFixed(2)) : '') + '">' +
+    '<label>GST</label><div class="seg" id="oSeg"><button type="button" data-m="gst">Includes GST</button><button type="button" data-m="free">GST-free</button><button type="button" data-m="custom">Enter GST amount</button></div>' +
+    '<div id="oGc" style="display:none"><label for="oG">GST amount</label><input type="text" id="oG" inputmode="decimal" value="' + (x.gst != null ? esc((+x.gst).toFixed(2)) : '') + '"></div><p class="calc" id="oCalc"></p>' +
+    '<label for="oN">Notes</label><textarea id="oN" maxlength="1000">' + esc(x.notes || '') + '</textarea>',
+    (isNew ? '' : '<button class="btn danger sm" id="oDel">Delete</button>') + '<span class="spacer"></span><button class="btn quiet sm" id="oCan">Cancel</button><button class="btn sm" id="oSave">Save</button>');
+  function g(){ var a = cents($('oA').value); if(isNaN(a)) return NaN; return st.mode === 'free' ? 0 : st.mode === 'gst' ? Math.round(a / 11) : cents($('oG').value); }
+  function upd(){ $('oSeg').querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.m === st.mode); }); $('oGc').style.display = st.mode === 'custom' ? '' : 'none'; var a = cents($('oA').value), gg = g(); $('oCalc').textContent = isNaN(a) || a <= 0 || isNaN(gg) ? '' : 'GST ' + money(gg) + ' · ex GST ' + money(a - gg); }
+  $('oSeg').onclick = function(e){ var b = e.target.closest('[data-m]'); if(b){ st.mode = b.dataset.m; upd(); } };
+  $('oA').oninput = upd; $('oG').oninput = upd; $('oCan').onclick = close; upd();
+  if($('oDel')) $('oDel').onclick = function(){ if(!confirm('Delete this sale? This can’t be undone.')) return; api('/rest/v1/rd_other_sales?id=eq.' + encodeURIComponent(x.id), { method:'DELETE' }).then(function(){ close(); toast('Sale deleted'); return loadExp(); }).catch(function(e){ toast(apiErr(e)); }); };
+  $('oSave').onclick = function(){
+    var a = cents($('oA').value), gg = g();
+    if(!$('oD').value){ toast('Choose the date.'); return; }
+    if(isNaN(a) || a <= 0){ toast('Enter the amount.'); return; }
+    if(isNaN(gg) || gg < 0 || gg > a){ toast('Check the GST amount.'); return; }
+    var body = { sold_on: $('oD').value, source: $('oS').value, description: $('oDe').value.trim() || null, amount: (a / 100).toFixed(2), gst: (gg / 100).toFixed(2), gst_mode: st.mode, notes: $('oN').value.trim() || null };
+    var p = isNew ? api('/rest/v1/rd_other_sales', { method:'POST', body: JSON.stringify(Object.assign({ venue_id: VENUE.id }, body)) }) : api('/rest/v1/rd_other_sales?id=eq.' + encodeURIComponent(x.id), { method:'PATCH', body: JSON.stringify(body) });
+    p.then(function(){ close(); toast('Sale saved'); return loadExp(); }).catch(function(e){ toast(apiErr(e)); });
   };
 }
 
