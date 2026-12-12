@@ -162,6 +162,16 @@ details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight
 .how .tot{border-bottom:0;font-weight:700;font-size:14.5px;color:var(--gold)}
 .warnbox{border-color:rgba(255,212,121,.5)}
 .copyMsg{font-size:12px;color:var(--muted)}
+.olist{display:grid;gap:6px}
+.orow{display:flex;align-items:center;gap:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px}
+.orow.on{border-color:rgba(240,207,133,.5)}
+.on-n{flex:1;min-width:0}.on-n b{display:block;font-weight:600;font-size:14px}.on-n span{font-size:12px;color:var(--muted)}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);font-size:20px;color:var(--gold)}
+.step input{width:64px !important;min-height:40px !important;text-align:center;padding:6px !important}
+.rin{display:flex;gap:8px}.rin label{margin:0;font-size:11px;color:var(--muted);font-weight:600}
+.rin input{width:84px !important;min-height:40px !important;padding:6px 8px !important;margin-top:3px;text-align:right}
+@media (max-width:520px){ .rrow{flex-wrap:wrap}.rin{width:100%}.rin label{flex:1}.rin input{width:100% !important} }
 </style>
 </head>
 <body>
@@ -195,6 +205,8 @@ details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight
       <button class="tab on" data-p="exp">Expenses</button>
       <button class="tab" data-p="bas">BAS</button>
       <button class="tab" data-p="sal">Sales</button>
+      <button class="tab" data-p="ord">Orders</button>
+      <button class="tab" data-p="itm">Items</button>
       <button class="tab" data-p="sup">Suppliers</button>
       <button class="tab" data-p="cat">Categories</button>
     </div>
@@ -203,6 +215,8 @@ details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight
     <div class="pane on" id="pExp"><div class="spin">Loading…</div></div>
     <div class="pane" id="pBas"></div>
     <div class="pane" id="pSal"></div>
+    <div class="pane" id="pOrd"></div>
+    <div class="pane" id="pItm"></div>
     <div class="pane" id="pSup"></div>
     <div class="pane" id="pCat"></div>
   </main>
@@ -220,7 +234,7 @@ details.full summary{cursor:pointer;color:var(--gold);font-size:13px;font-weight
 (function(){
 'use strict';
 var $ = function(id){ return document.getElementById(id); };
-var SESSION = null, VENUE = null, ROLE = '', SUP = [], CAT = [], EXP = [], UNPAID = [], OTHER = [], SALES = null, SALES_ERR = false;
+var SESSION = null, VENUE = null, ROLE = '', SUP = [], CAT = [], EXP = [], UNPAID = [], OTHER = [], SALES = null, SALES_ERR = false, ITEMS = [], POS = [], ITEMQ = '';
 var PERIOD = null, FILTER = { q:'', cat:'', st:'' };
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function toast(t){ var e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(function(){ e.classList.remove('on'); }, 2600); }
@@ -326,6 +340,7 @@ function boot(){
     return api('/rest/v1/rpc/rd_bo_seed', { method:'POST', body: JSON.stringify({ p_venue_id: VENUE.id }) }).catch(function(){}).then(loadRef).then(function(){
       var ps = periods(); var saved = null; try { saved = localStorage.getItem('rd_bo_period'); } catch(e){}
       PERIOD = ps.filter(function(p){ return p.key === saved; })[0] || ps[0];
+      loadItems().then(loadOrders).catch(function(){ $('pOrd').innerHTML = '<div class="empty">Orders couldn’t load. Refresh to try again.</div>'; });
       return loadExp();
     });
   });
@@ -350,7 +365,7 @@ $('tabs').addEventListener('click', function(e){
   var b = e.target.closest('[data-p]'); if(!b) return;
   document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('on', t === b); });
   document.querySelectorAll('.pane').forEach(function(p){ p.classList.remove('on'); });
-  $({ exp:'pExp', bas:'pBas', sal:'pSal', sup:'pSup', cat:'pCat' }[b.dataset.p]).classList.add('on');
+  $({ exp:'pExp', bas:'pBas', sal:'pSal', ord:'pOrd', itm:'pItm', sup:'pSup', cat:'pCat' }[b.dataset.p]).classList.add('on');
 });
 function supName(id){ var s = SUP.filter(function(x){ return x.id === id; })[0]; return s ? s.name : ''; }
 function catOf(id){ return CAT.filter(function(x){ return x.id === id; })[0] || null; }
@@ -718,6 +733,221 @@ function openOther(x){
     var p = isNew ? api('/rest/v1/rd_other_sales', { method:'POST', body: JSON.stringify(Object.assign({ venue_id: VENUE.id }, body)) }) : api('/rest/v1/rd_other_sales?id=eq.' + encodeURIComponent(x.id), { method:'PATCH', body: JSON.stringify(body) });
     p.then(function(){ close(); toast('Sale saved'); return loadExp(); }).catch(function(e){ toast(apiErr(e)); });
   };
+}
+
+/* ---------- Items (things you buy) ---------- */
+var UNITS = ['each','kg','g','L','mL','bag','box','case','carton','bottle','can','tray','bunch','dozen','packet','tub','roll'];
+function itemSup(i){ return supName(i.default_supplier_id); }
+function c2(v){ return money(v); }
+function renderItems(){
+  var q = (ITEMQ || '').toLowerCase();
+  var list = ITEMS.filter(function(i){ return !q || (i.name + ' ' + (i.sku || '') + ' ' + itemSup(i)).toLowerCase().indexOf(q) >= 0; });
+  $('pItm').innerHTML = '<div class="sec"><div class="sec-h"><h2>Things you buy</h2></div><p class="hint">Your product list for ordering, and later for stocktakes. Prices are per unit, without GST, and update by themselves each time a delivery comes in.</p></div>' +
+    '<div class="bar"><input type="search" id="iq" placeholder="Search items or suppliers" value="' + esc(ITEMQ || '') + '" aria-label="Search items"><button class="btn sm" id="itAdd">+ Add item</button></div>' +
+    '<div class="list">' + (list.length ? list.map(function(i){
+      var c = catOf(i.expense_category_id);
+      return '<div class="item"><div class="item-b"><div class="item-n">' + esc(i.name) + (i.active ? '' : ' <span class="pill">Hidden</span>') + '</div>' +
+        '<div class="item-d">' + [c2(i.last_cost_cents) + ' / ' + esc(i.base_unit) + (+i.gst_rate === 0 ? ' · GST-free' : ' + GST'), itemSup(i) ? esc(itemSup(i)) : '', c ? esc(c.name) : '', +i.on_hand ? 'In stock: ' + (+i.on_hand) + ' ' + esc(i.base_unit) : ''].filter(Boolean).join(' · ') + '</div></div>' +
+        '<button class="btn quiet sm" data-itm="' + i.id + '">Edit</button></div>';
+    }).join('') : '<div class="empty"><b>' + (ITEMS.length ? 'Nothing matches' : 'No items yet') + '</b>' + (ITEMS.length ? '' : 'Add the things you order regularly, or add them as you go while making an order.') + '</div>') + '</div>';
+  $('iq').oninput = function(){ ITEMQ = this.value; var pos = this.selectionStart; clearTimeout(renderItems._t); renderItems._t = setTimeout(function(){ renderItems(); var f = $('iq'); f.focus(); try { f.setSelectionRange(pos, pos); } catch(e){} }, 200); };
+  $('itAdd').onclick = function(){ openItem(null, null); };
+  $('pItm').querySelectorAll('[data-itm]').forEach(function(b){ b.onclick = function(){ openItem(ITEMS.filter(function(i){ return i.id === b.dataset.itm; })[0], null); }; });
+}
+function itemForm(i, supId){
+  i = i || { base_unit:'each', gst_rate:10, active:true, default_supplier_id: supId || null };
+  var food = CAT.filter(function(c){ return c.name === 'Food & ingredients'; })[0];
+  var catId = i.expense_category_id || (food ? food.id : '');
+  return '<label for="iN">Name</label><input type="text" id="iN" maxlength="120" placeholder="e.g. Plain flour 10kg" value="' + esc(i.name || '') + '">' +
+    '<div class="row2"><div><label for="iU">Unit you order in</label><select id="iU">' + UNITS.concat(UNITS.indexOf(i.base_unit) < 0 ? [i.base_unit] : []).map(function(u){ return '<option' + (u === i.base_unit ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label for="iP">Price per unit (without GST)</label><input type="text" id="iP" inputmode="decimal" placeholder="0.00" value="' + (i.last_cost_cents ? (i.last_cost_cents / 100).toFixed(2) : '') + '"></div></div>' +
+    '<label>GST</label><div class="seg" id="iG"><button type="button" data-g="10"' + (+i.gst_rate !== 0 ? ' class="on"' : '') + '>Has GST</button><button type="button" data-g="0"' + (+i.gst_rate === 0 ? ' class="on"' : '') + '>GST-free (fresh food, etc.)</button></div>' +
+    '<div class="row2"><div><label for="iS">Usual supplier</label><select id="iS"><option value="">—</option>' + SUP.filter(function(s){ return s.active || s.id === i.default_supplier_id; }).map(function(s){ return '<option value="' + s.id + '"' + (s.id === i.default_supplier_id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label for="iC">Expense category</label><select id="iC">' + CAT.filter(function(c){ return c.active || c.id === catId; }).map(function(c){ return '<option value="' + c.id + '"' + (c.id === catId ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div></div>' +
+    '<div class="row2"><div><label for="iK">Supplier’s code (optional)</label><input type="text" id="iK" maxlength="40" value="' + esc(i.sku || '') + '"></div><div><label for="iPar">Usual amount to keep (optional)</label><input type="number" id="iPar" min="0" step="any" value="' + (+i.par_level || '') + '"></div></div>';
+}
+function bindItemForm(){ $('iG').onclick = function(e){ var b = e.target.closest('[data-g]'); if(!b) return; $('iG').querySelectorAll('button').forEach(function(o){ o.classList.toggle('on', o === b); }); }; }
+function readItemForm(){
+  var nm = $('iN').value.trim(); if(!nm){ toast('Type the item’s name.'); return null; }
+  var p = $('iP').value.trim() === '' ? 0 : cents($('iP').value); if(isNaN(p) || p < 0){ toast('Check the price.'); return null; }
+  var g = $('iG').querySelector('.on'); return { name: nm, base_unit: $('iU').value, last_cost_cents: p, gst_rate: g ? +g.dataset.g : 10, default_supplier_id: $('iS').value || null, expense_category_id: $('iC').value || null, sku: $('iK').value.trim() || null, par_level: Math.max(0, parseFloat($('iPar').value) || 0) };
+}
+function saveItem(i, body){
+  if(!i) return api('/rest/v1/rd_inventory_items', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify(Object.assign({ venue_id: VENUE.id }, body)) }).then(function(r){ ITEMS.push(r[0]); ITEMS.sort(function(a, b){ return a.name.localeCompare(b.name); }); return r[0]; });
+  return api('/rest/v1/rd_inventory_items?id=eq.' + encodeURIComponent(i.id), { method:'PATCH', headers:{ Prefer:'return=representation' }, body: JSON.stringify(body) }).then(function(r){ Object.assign(i, r[0]); return i; });
+}
+function openItem(i, done){
+  var isNew = !i;
+  modal(isNew ? 'Add item' : 'Edit item', itemForm(i) + (isNew ? '' : '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="iAct"' + (i.active ? ' checked' : '') + ' style="width:20px;height:20px"> Show in lists</label>'),
+    '<span class="spacer"></span><button class="btn quiet sm" id="iCan">Cancel</button><button class="btn sm" id="iSave">Save</button>');
+  bindItemForm(); $('iCan').onclick = close;
+  $('iSave').onclick = function(){
+    var b = readItemForm(); if(!b) return; if(!isNew) b.active = $('iAct').checked;
+    saveItem(i, b).then(function(){ close(); toast('Item saved'); renderItems(); if(done) done(); }).catch(function(e){ toast(apiErr(e)); });
+  };
+}
+
+/* ---------- Orders ---------- */
+var POST = { draft:'To send', sent:'Sent', part_received:'Part delivered', received:'Received', cancelled:'Cancelled' };
+function poLines(po){ return (po.rd_purchase_order_items || []).slice().sort(function(a, b){ return (a.sort || 0) - (b.sort || 0); }); }
+function itemOf(id){ return ITEMS.filter(function(i){ return i.id === id; })[0] || { name:'Item', base_unit:'each' }; }
+function renderOrders(){
+  var td = today();
+  var groups = [['To send', POS.filter(function(p){ return p.status === 'draft'; })], ['Waiting for delivery', POS.filter(function(p){ return p.status === 'sent' || p.status === 'part_received'; })], ['Received', POS.filter(function(p){ return p.status === 'received'; }).slice(0, 25)]];
+  $('pOrd').innerHTML = '<div class="acts"><button class="btn" id="poNew">+ New order</button></div>' +
+    (POS.length ? groups.map(function(g){
+      if(!g[1].length) return '';
+      return '<div class="sec-h" style="margin:18px 2px 8px"><h2>' + g[0] + '</h2><span class="pill">' + g[1].length + '</span></div><div class="list">' + g[1].map(function(p){
+        var late = (p.status === 'sent' || p.status === 'part_received') && p.expected_date && p.expected_date < td;
+        var pill = p.status === 'part_received' ? '<span class="pill warn">Part delivered</span>' : late ? '<span class="pill bad">Late</span>' : p.status === 'draft' ? '<span class="pill">Draft</span>' : p.status === 'received' ? '<span class="pill good">Received</span>' : '<span class="pill gold">Sent</span>';
+        return '<button class="ex" data-po="' + p.id + '"><span class="d">' + esc(p.po_number) + '</span><span class="n">' + esc(supName(p.supplier_id) || 'Supplier') + '</span><span class="a">' + money(p.total_cents) + '<small>' + poLines(p).length + ' item' + (poLines(p).length === 1 ? '' : 's') + '</small></span>' +
+          '<span class="s">' + pill + (p.expected_date && p.status !== 'received' ? '<span>Delivery ' + esc(niceDate(p.expected_date)) + '</span>' : '') + (p.status === 'received' && p.received_at ? '<span>Received ' + esc(niceDate(p.received_at.slice(0, 10))) + '</span>' : '') + '</span></button>';
+      }).join('') + '</div>';
+    }).join('') : '<div class="list"><div class="empty"><b>No orders yet</b>Make an order for a supplier, send it from your email, then tick off the delivery when it arrives. The bill goes into Expenses by itself.</div></div>');
+  $('poNew').onclick = function(){ if(!SUP.filter(function(s){ return s.active; }).length){ toast('Add a supplier first.'); goTab('sup'); return; } openOrder(null); };
+  $('pOrd').querySelectorAll('[data-po]').forEach(function(b){ b.onclick = function(){ viewOrder(POS.filter(function(p){ return p.id === b.dataset.po; })[0]); }; });
+}
+function openOrder(po){
+  var isNew = !po, qty = {}, price = {}, extra = {};
+  po = po || { supplier_id: '', expected_date: '', notes: '' };
+  poLines(po).forEach(function(l){ qty[l.inventory_item_id] = +l.qty_ordered; price[l.inventory_item_id] = l.unit_cost_cents; extra[l.inventory_item_id] = true; });
+  var st = { sup: po.supplier_id || '', all: false };
+  modal(isNew ? 'New order' : 'Edit order ' + po.po_number,
+    '<div class="row2"><div><label for="oSup">Supplier</label><select id="oSup"><option value="">— Choose supplier —</option>' + SUP.filter(function(s){ return s.active || s.id === po.supplier_id; }).map(function(s){ return '<option value="' + s.id + '"' + (s.id === po.supplier_id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label for="oDel">Delivery date</label><input type="date" id="oDel" value="' + esc(po.expected_date || '') + '"></div></div>' +
+    '<div id="oItems"></div>' +
+    '<label for="oNotes">Notes for the supplier</label><textarea id="oNotes" maxlength="1000" placeholder="e.g. Deliver to the back door before 10am">' + esc(po.notes || '') + '</textarea>' +
+    '<p class="calc" id="oTot"></p>',
+    '<span class="spacer"></span><button class="btn quiet sm" id="oDraft">Save draft</button><button class="btn sm" id="oSend">Save &amp; send</button>');
+  function rows(){
+    var box = $('oItems');
+    if(!st.sup){ box.innerHTML = '<p class="hint" style="margin-top:14px">Choose a supplier to see the things you buy from them.</p>'; tot(); return; }
+    var list = ITEMS.filter(function(i){ return i.active && (st.all || i.default_supplier_id === st.sup || extra[i.id]); });
+    box.innerHTML = '<div class="sec-h" style="margin:16px 0 6px"><h2 style="font-size:14px">What do you need?</h2><span class="spacer" style="flex:1"></span><label style="margin:0;display:flex;gap:6px;align-items:center;font-weight:400;font-size:12.5px"><input type="checkbox" id="oAll"' + (st.all ? ' checked' : '') + ' style="width:18px;height:18px"> Show all items</label></div>' +
+      '<div class="olist">' + (list.length ? list.map(function(i){
+        var p = price[i.id] != null ? price[i.id] : i.last_cost_cents;
+        return '<div class="orow' + (qty[i.id] ? ' on' : '') + '"><div class="on-n"><b>' + esc(i.name) + '</b><span>' + money(p) + ' / ' + esc(i.base_unit) + (+i.gst_rate === 0 ? ' · GST-free' : '') + '</span></div>' +
+          '<div class="step"><button type="button" data-dec="' + i.id + '" aria-label="Less">−</button><input type="number" min="0" step="any" inputmode="decimal" data-q="' + i.id + '" value="' + (qty[i.id] || '') + '" placeholder="0" aria-label="Quantity of ' + esc(i.name) + '"><button type="button" data-inc="' + i.id + '" aria-label="More">+</button></div></div>';
+      }).join('') : '<p class="hint">No items for this supplier yet. Add one below, or tick “Show all items”.</p>') + '</div>' +
+      '<button type="button" class="btn quiet sm" id="oNewItem" style="margin-top:10px">+ New item</button>';
+    $('oAll').onchange = function(){ st.all = this.checked; rows(); };
+    box.querySelectorAll('[data-q]').forEach(function(inp){ inp.oninput = function(){ var v = parseFloat(inp.value); if(v > 0) qty[inp.dataset.q] = v; else delete qty[inp.dataset.q]; inp.closest('.orow').classList.toggle('on', v > 0); tot(); }; });
+    box.querySelectorAll('[data-inc],[data-dec]').forEach(function(b){ b.onclick = function(){ var id = b.dataset.inc || b.dataset.dec, v = (qty[id] || 0) + (b.dataset.inc ? 1 : -1); if(v > 0) qty[id] = v; else delete qty[id]; var inp = box.querySelector('[data-q="' + id + '"]'); inp.value = v > 0 ? v : ''; inp.closest('.orow').classList.toggle('on', v > 0); tot(); }; });
+    $('oNewItem').onclick = function(){
+      var keep = { sup: $('oSup').value, del: $('oDel').value, notes: $('oNotes').value };
+      modal('New item', itemForm(null, st.sup), '<span class="spacer"></span><button class="btn quiet sm" id="iBack">Back to order</button><button class="btn sm" id="iSave">Add to order</button>');
+      bindItemForm();
+      var back = function(){ var p = { supplier_id: keep.sup, expected_date: keep.del, notes: keep.notes, po_number: po.po_number, id: po.id, rd_purchase_order_items: Object.keys(qty).map(function(k, n){ return { inventory_item_id:k, qty_ordered:qty[k], unit_cost_cents: price[k] != null ? price[k] : itemOf(k).last_cost_cents, sort:n }; }) }; openOrder(isNew ? Object.assign(p, { id: undefined }) : Object.assign({}, po, p)); };
+      $('iBack').onclick = back;
+      $('iSave').onclick = function(){ var b = readItemForm(); if(!b) return; saveItem(null, b).then(function(it){ qty[it.id] = 1; renderItems(); back(); }).catch(function(e){ toast(apiErr(e)); }); };
+    };
+    tot();
+  }
+  function tot(){
+    var ex = 0, g = 0, n = 0;
+    Object.keys(qty).forEach(function(id){ var i = itemOf(id), p = price[id] != null ? price[id] : i.last_cost_cents, l = Math.round(qty[id] * p); ex += l; g += Math.round(l * (+i.gst_rate || 0) / 100); n++; });
+    $('oTot').textContent = n ? n + ' item' + (n === 1 ? '' : 's') + ' · ' + money(ex) + ' + GST ' + money(g) + ' = ' + money(ex + g) + ' (estimate, from your last prices)' : '';
+  }
+  $('oSup').onchange = function(){ st.sup = this.value; rows(); };
+  rows();
+  function save(status){
+    if(!st.sup){ toast('Choose a supplier.'); return; }
+    var lines = Object.keys(qty).map(function(id){ var i = itemOf(id); return { inventory_item_id:id, qty:qty[id], unit_cost_cents: price[id] != null ? price[id] : (i.last_cost_cents || 0), gst_rate: +i.gst_rate === 0 ? 0 : 10 }; });
+    if(!lines.length){ toast('Add at least one item.'); return; }
+    $('oDraft').disabled = $('oSend').disabled = true;
+    api('/rest/v1/rpc/rd_po_save', { method:'POST', body: JSON.stringify({ p_venue_id: VENUE.id, p_po_id: po.id || null, p_supplier_id: st.sup, p_deliver_on: $('oDel').value || null, p_notes: $('oNotes').value, p_lines: lines, p_status: 'draft' }) })
+      .then(function(r){ return loadOrders().then(function(){ var p = POS.filter(function(x){ return x.id === r.id; })[0]; if(status === 'send') sendOrder(p); else { close(); toast('Order ' + r.po_number + ' saved as a draft'); } }); })
+      .catch(function(e){ toast(apiErr(e)); }).then(function(){ var a = $('oDraft'), b = $('oSend'); if(a) a.disabled = false; if(b) b.disabled = false; });
+  }
+  $('oDraft').onclick = function(){ save('draft'); };
+  $('oSend').onclick = function(){ save('send'); };
+}
+function orderText(p){
+  var s = SUP.filter(function(x){ return x.id === p.supplier_id; })[0] || {};
+  var lines = poLines(p).map(function(l){ var i = itemOf(l.inventory_item_id); return '• ' + (+l.qty_ordered) + ' × ' + i.base_unit + ' — ' + i.name + (i.sku ? ' (code ' + i.sku + ')' : ''); });
+  return 'Hi' + (s.contact ? ' ' + s.contact.split(' ')[0] : '') + ',\n\nPlease supply the following for ' + VENUE.name + ':\n\n' + lines.join('\n') + '\n\n' +
+    (p.expected_date ? 'Delivery: ' + new Date(p.expected_date + 'T00:00:00').toLocaleDateString('en-AU', { weekday:'long', day:'numeric', month:'long' }) + '\n' : '') +
+    (p.notes ? 'Notes: ' + p.notes + '\n' : '') + 'Order number: ' + p.po_number + '\n\nPlease reply to confirm, and let us know if anything is unavailable.\n\nThanks,\n' + VENUE.name;
+}
+function sendOrder(p){
+  var s = SUP.filter(function(x){ return x.id === p.supplier_id; })[0] || {}, txt = orderText(p), subj = 'Order ' + p.po_number + ' from ' + VENUE.name;
+  modal('Send order ' + p.po_number,
+    '<p class="hint">Send it from your own email so the supplier can reply to you. Or copy it into a text message or the supplier’s ordering portal.</p>' +
+    '<textarea id="sTxt" style="min-height:240px;margin-top:12px;font-size:13.5px">' + esc(txt) + '</textarea>' +
+    (s.email ? '' : '<p class="hint" style="color:var(--warn)">This supplier has no email saved. Add one in Suppliers to send in one tap.</p>'),
+    '<button class="btn quiet sm" id="sCopy">Copy</button><button class="btn quiet sm" id="sPrint">Print</button><span class="spacer"></span>' + (s.email ? '<a class="btn quiet sm" id="sMail">✉ Open in email</a>' : '') + (p.status === 'draft' ? '<button class="btn sm" id="sDone">Mark as sent</button>' : '<button class="btn sm" id="sClose">Done</button>'));
+  var body = function(){ return $('sTxt').value; };
+  if($('sMail')) $('sMail').onclick = function(){ location.href = 'mailto:' + encodeURIComponent(s.email) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body()); if(p.status === 'draft') setTimeout(function(){ toast('When it’s sent, tap “Mark as sent”.'); }, 800); };
+  $('sCopy').onclick = function(){ (navigator.clipboard ? navigator.clipboard.writeText(body()) : Promise.reject()).then(function(){ toast('Order copied'); }).catch(function(){ $('sTxt').select(); }); };
+  $('sPrint').onclick = function(){ var w = window.open('', '_blank'); if(!w){ toast('Allow pop-ups to print.'); return; } w.document.write('<title>' + esc(subj) + '</title><pre style="font:15px/1.5 -apple-system,Segoe UI,sans-serif;white-space:pre-wrap;padding:24px">' + esc(body()) + '</pre>'); w.document.close(); w.focus(); w.print(); };
+  if($('sDone')) $('sDone').onclick = function(){ api('/rest/v1/rpc/rd_po_set_status', { method:'POST', body: JSON.stringify({ p_po_id: p.id, p_status:'sent' }) }).then(function(){ close(); toast('Order ' + p.po_number + ' marked as sent'); return loadOrders(); }).catch(function(e){ toast(apiErr(e)); }); };
+  if($('sClose')) $('sClose').onclick = close;
+}
+function viewOrder(p){
+  var open = p.status === 'draft' || p.status === 'sent' || p.status === 'part_received';
+  var bills = (p._bills || []);
+  modal('Order ' + p.po_number,
+    '<p class="hint">' + esc(supName(p.supplier_id) || '') + ' · ' + POST[p.status] + (p.expected_date ? ' · delivery ' + esc(niceDate(p.expected_date)) : '') + (p.invoice_no ? ' · invoice ' + esc(p.invoice_no) : '') + '</p>' +
+    '<div class="how" style="margin-top:10px">' + poLines(p).map(function(l){ var i = itemOf(l.inventory_item_id), got = +l.qty_received, want = +l.qty_ordered;
+      return '<div><span>' + (+want) + ' × ' + esc(i.base_unit) + ' ' + esc(i.name) + (got ? '<small style="display:block;color:' + (got < want ? 'var(--warn)' : 'var(--good)') + '">Received ' + got + (got < want ? ' — ' + (Math.round((want - got) * 1000) / 1000) + ' short' : '') + '</small>' : '') + '</span><b>' + money(Math.round(want * l.unit_cost_cents)) + '</b></div>'; }).join('') +
+      '<div class="sub"><span>GST</span><b>' + money(p.gst_cents) + '</b></div><div class="tot"><span>Order total</span><b>' + money(p.total_cents) + '</b></div></div>' +
+    (p.notes ? '<p class="hint">Notes: ' + esc(p.notes) + '</p>' : '') + (p.receive_note ? '<p class="hint">Delivery note: ' + esc(p.receive_note) + '</p>' : '') +
+    (bills.length ? '<p class="hint">Bills in Expenses: ' + bills.map(function(b){ return money(toC(b, 'amount')) + (b.status === 'unpaid' ? ' (unpaid)' : ''); }).join(', ') + '</p>' : ''),
+    (open && p.status !== 'part_received' ? '<button class="btn danger sm" id="vCancel">Cancel order</button>' : '') + (p.status === 'part_received' ? '<button class="btn quiet sm" id="vCloseOff">Nothing more coming</button>' : '') +
+    '<span class="spacer"></span>' + (p.status === 'draft' || p.status === 'sent' ? '<button class="btn quiet sm" id="vEdit">Edit</button><button class="btn quiet sm" id="vSend">' + (p.status === 'draft' ? 'Send' : 'Send again') + '</button>' : '') +
+    (open && p.status !== 'draft' ? '<button class="btn sm" id="vRecv">Receive delivery</button>' : '') + (p.status === 'draft' ? '<button class="btn sm" id="vRecv">Receive delivery</button>' : '') + (!open ? '<button class="btn sm" id="vOk">Close</button>' : ''));
+  if($('vOk')) $('vOk').onclick = close;
+  if($('vEdit')) $('vEdit').onclick = function(){ openOrder(p); };
+  if($('vSend')) $('vSend').onclick = function(){ sendOrder(p); };
+  if($('vRecv')) $('vRecv').onclick = function(){ receiveOrder(p); };
+  if($('vCancel')) $('vCancel').onclick = function(){ if(!confirm('Cancel order ' + p.po_number + '? If you already sent it, tell the supplier too.')) return; api('/rest/v1/rpc/rd_po_set_status', { method:'POST', body: JSON.stringify({ p_po_id: p.id, p_status:'cancelled' }) }).then(function(){ close(); toast('Order cancelled'); return loadOrders(); }).catch(function(e){ toast(apiErr(e)); }); };
+  if($('vCloseOff')) $('vCloseOff').onclick = function(){ api('/rest/v1/rpc/rd_po_set_status', { method:'POST', body: JSON.stringify({ p_po_id: p.id, p_status:'received' }) }).then(function(){ close(); toast('Order closed'); return loadOrders(); }).catch(function(e){ toast(apiErr(e)); }); };
+}
+function receiveOrder(p){
+  var st = { path:null, paid:false };
+  var lines = poLines(p).map(function(l){ var i = itemOf(l.inventory_item_id), left = Math.max(0, Math.round((+l.qty_ordered - +l.qty_received) * 1000) / 1000); return { l:l, i:i, left:left, cost: l.received_cost_cents != null ? l.received_cost_cents : l.unit_cost_cents }; });
+  modal('Receive ' + p.po_number,
+    '<p class="hint">Check what arrived against the invoice. Change the amount if something was short, and the price if it’s different on the invoice.</p>' +
+    '<div class="olist" style="margin-top:10px">' + lines.map(function(x, k){
+      return '<div class="orow on rrow"><div class="on-n"><b>' + esc(x.i.name) + '</b><span>Ordered ' + (+x.l.qty_ordered) + ' ' + esc(x.i.base_unit) + (+x.l.qty_received ? ' · already got ' + (+x.l.qty_received) : '') + (+x.l.gst_rate === 0 ? ' · GST-free' : '') + '</span></div>' +
+        '<div class="rin"><label>Arrived<input type="number" min="0" step="any" inputmode="decimal" data-rq="' + k + '" value="' + x.left + '"></label><label>$ each<input type="text" inputmode="decimal" data-rc="' + k + '" value="' + (x.cost / 100).toFixed(2) + '"></label></div></div>';
+    }).join('') + '</div>' +
+    '<div class="row2"><div><label for="rInv">Invoice number</label><input type="text" id="rInv" maxlength="60" value="' + esc(p.invoice_no || '') + '"></div><div><label for="rDate">Invoice date</label><input type="date" id="rDate" value="' + today() + '"></div></div>' +
+    '<div class="rc" id="rcBox"><div class="ph" id="rcPh">🧾</div><div class="t" id="rcT"><b>Photo of the invoice</b><span class="hint">Optional, kept privately with the bill.</span></div><button class="btn quiet sm" id="rcAdd">📷 Add photo</button></div>' +
+    '<label>Paid?</label><div class="seg" id="rPaid"><button type="button" data-p="0" class="on">Not paid yet</button><button type="button" data-p="1">Paid now</button></div>' +
+    '<div id="rMethBox" style="display:none"><label for="rMeth">Paid by</label><select id="rMeth"><option value="card">Card</option><option value="bank">Bank transfer</option><option value="direct_debit">Direct debit</option><option value="cash">Cash</option><option value="other">Other</option></select></div>' +
+    '<label for="rNote">Delivery note (optional)</label><input type="text" id="rNote" maxlength="1000" placeholder="e.g. Tomatoes short 2kg, credit requested">' +
+    '<label style="display:flex;gap:10px;align-items:center" id="rFinalBox"><input type="checkbox" id="rFinal" checked style="width:20px;height:20px"> Nothing more is coming for this order</label>' +
+    '<p class="calc" id="rTot"></p>',
+    '<span class="spacer"></span><button class="btn quiet sm" id="rCan">Cancel</button><button class="btn sm" id="rGo">Receive &amp; add bill</button>');
+  function vals(){ return lines.map(function(x, k){ var q = parseFloat(document.querySelector('[data-rq="' + k + '"]').value) || 0, c = cents(document.querySelector('[data-rc="' + k + '"]').value); return { x:x, q:Math.max(0, q), c: isNaN(c) ? -1 : c }; }); }
+  function tot(){
+    var v = vals(), ex = 0, g = 0, short = false;
+    v.forEach(function(y){ if(y.c >= 0){ var l = Math.round(y.q * y.c); ex += l; g += Math.round(l * (+y.x.l.gst_rate) / 100); } if(y.q < y.x.left) short = true; });
+    $('rTot').textContent = 'Bill: ' + money(ex) + ' + GST ' + money(g) + ' = ' + money(ex + g) + (short ? ' · some items are short' : '');
+    if(short && !tot.touched) $('rFinal').checked = false; if(!short && !tot.touched) $('rFinal').checked = true;
+  }
+  $('rFinal').onchange = function(){ tot.touched = true; };
+  $('mBody').querySelectorAll('[data-rq],[data-rc]').forEach(function(i){ i.oninput = tot; });
+  $('rPaid').onclick = function(e){ var b = e.target.closest('[data-p]'); if(!b) return; st.paid = b.dataset.p === '1'; $('rPaid').querySelectorAll('button').forEach(function(o){ o.classList.toggle('on', o === b); }); $('rMethBox').style.display = st.paid ? '' : 'none'; };
+  $('rCan').onclick = function(){ viewOrder(p); };
+  $('rcAdd').onclick = function(){ var f = $('fileIn'); f.value = ''; f.onchange = function(){ var file = f.files[0]; if(!file) return; $('rcT').innerHTML = '<b>Uploading…</b>'; upload(file).then(function(u){ st.path = u.path; $('rcPh').outerHTML = u.preview ? '<img id="rcPh" src="' + u.preview + '" alt="Invoice">' : '<div class="ph" id="rcPh">📄</div>'; $('rcT').innerHTML = '<b>Invoice attached</b><span class="hint">Saved privately with the bill.</span>'; $('rcAdd').textContent = 'Replace'; }).catch(function(){ $('rcT').innerHTML = '<b>That didn’t upload</b><span class="hint">Check your connection and try again.</span>'; }); }; f.click(); };
+  tot();
+  $('rGo').onclick = function(){
+    var v = vals(); if(v.some(function(y){ return y.c < 0; })){ toast('Check the prices.'); return; }
+    if(!v.some(function(y){ return y.q > 0; }) && !confirm('Nothing arrived? This records no stock and no bill.')) return;
+    $('rGo').disabled = true;
+    api('/rest/v1/rpc/rd_po_receive', { method:'POST', body: JSON.stringify({ p_po_id: p.id, p_lines: v.map(function(y){ return { po_item_id: y.x.l.id, qty: y.q, unit_cost_cents: y.c }; }), p_invoice_no: $('rInv').value.trim() || null, p_date: $('rDate').value || null, p_receipt_path: st.path, p_paid: st.paid, p_method: st.paid ? $('rMeth').value : null, p_note: $('rNote').value.trim() || null, p_final: $('rFinal').checked }) })
+      .then(function(r){ close(); toast(r.bills ? 'Stock updated · ' + money(r.total_cents) + ' bill added to Expenses' : 'Delivery recorded'); return Promise.all([loadOrders(), loadExp(), loadItems()]); })
+      .catch(function(e){ toast(apiErr(e)); }).then(function(){ var b = $('rGo'); if(b) b.disabled = false; });
+  };
+}
+function loadItems(){ return api('/rest/v1/rd_inventory_items?select=*&venue_id=eq.' + V() + '&order=name&limit=3000').then(function(r){ ITEMS = r || []; renderItems(); }); }
+function loadOrders(){
+  return Promise.all([
+    api('/rest/v1/rd_purchase_orders?select=*,rd_purchase_order_items(*)&venue_id=eq.' + V() + '&status=neq.cancelled&order=created_at.desc&limit=200'),
+    api('/rest/v1/rd_expenses?select=id,po_id,amount,status&venue_id=eq.' + V() + '&po_id=not.is.null&limit=2000')
+  ]).then(function(r){ POS = r[0] || []; var by = {}; (r[1] || []).forEach(function(b){ (by[b.po_id] = by[b.po_id] || []).push(b); }); POS.forEach(function(p){ p._bills = by[p.id] || []; }); renderOrders(); });
 }
 
 /* ---------- Suppliers ---------- */
