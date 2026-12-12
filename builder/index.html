@@ -4999,47 +4999,96 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     };
   } };
   T.modern_spa = { label: 'Modern & dynamic — spa, beauty & wellness', desc: 'Zoom hero, spotlight, rituals story, treatments, count-up', palette: 'sage', fonts: 'warm', dynamic: true, build: () => {
-    const hero = withImg(L.show_zoom.make({ eyebrow: 'Day spa & beauty · Sydney', title: 'Slow down. You’re here now.', text: 'Massage, facials and rituals for the moments you need to come back to yourself.' }), ['spa-water.jpg']);
-    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
-    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
-    hero.els.push(E('button', 385, 0, 210, 54, { style: 'solid', href: 'booking:', hover: 'lift', size: 15, weight: 600 }, 'Book a treatment', A('none')), E('button', 607, 0, 210, 54, { style: 'outline', href: '#treatments', hover: 'fill', size: 15, weight: 600, bg: '@text' }, 'See treatments', A('none')));
-    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
-    const spot = withImg(L.show_spot.make({ title: 'The hot stone ritual.', text: 'Warm basalt stones, slow hands and ninety quiet minutes. Swap in your own signature treatment.' }), ['cut-stones.webp'], { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' });
+    const hero = mkHero('photo', { eyebrow: 'Day spa & beauty · Sydney', title: 'Slow down.<br>You’re here now.', text: 'Massage, facials and rituals for the moments you need to come back to yourself.' }, 'spa-water.jpg', ['Book a treatment', 'booking:', 'See treatments', '#treatments']);
+    const spot = withImg(L.show_spot.make({ title: 'The hot stone ritual.', text: 'Warm basalt stones, slow hands and ninety quiet minutes. Swap in your own signature treatment.' }), ['cut-stones.webp'], { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' }); tone(spot, '#eef2ec');
     const story = L.show_story.make({});
     items(story.els.find((e) => e.t === 'story'), [['Arrive', 'Warm tea, soft light and a short chat about how you’re feeling today.', 'spa-glow.jpg'], ['Unwind', 'Fresh linen, gentle music and a therapist who listens.', 'spa-linen.jpg'], ['Leave glowing', 'Take a moment in the lounge before you step back into your day.', 'spa-leaves.jpg']]);
     const gal = L.show_gallery.make({ title: 'Made for you.' }); gal.anchor = 'spaces';
     items(gal.els.find((e) => e.t === 'slides'), [['Massage', 'Relaxation, deep tissue and hot stones.', 'spa-stones.jpg'], ['Facials', 'Gentle, skin-loving treatments for every skin type.', 'spa-leaves.jpg'], ['Hair & beauty', 'Cuts, colour, styling and brows.', 'spa-salon-1.jpg'], ['A calm space', 'Quiet rooms, soft linen and time just for you.', 'spa-salon-3.jpg']]);
-    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: 'Take it home', title: 'The glow doesn’t have to end.', text: 'The products we use in the treatment room, ready for your bathroom shelf.' }), ['cut-products.webp'], { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' }));
+    const tilt = tone(withImg(L.show_tilt.make({ eyebrow: 'Take it home', title: 'The glow doesn’t have to end.', text: 'The products we use in the treatment room, ready for your bathroom shelf.' }), ['cut-products.webp'], { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' }), 'light');
     return {
       header: L.header_solid.make({ logo: 'Still Water', cta: 'Book now', href: 'booking:' }),
       footer: L.footer.make({ logo: 'Still Water', text: 'Day spa & beauty · Open 7 days<br>12 Example Street, Sydney' }),
-      pages: [{ name: 'Home', slug: '', sections: [hero, L.show_words.make({ title: 'We believe rest isn’t a luxury. It’s how you come back to yourself, one quiet hour at a time.' }), spot, story, gal, L.pricing.make({ href: 'booking:', b: 'Book' }), tilt, L.show_stats.make({ title: 'Loved by our guests.', items: [['10', 'Years of care'], ['25,000', 'Treatments given'], ['4.9★', 'Average rating']] }), Object.assign(L.testimonial.make({ quote: 'I walked out feeling like a new person. The kindest team and the calmest space in Sydney.', name: 'Mia R. — Google review' }), { bg: { type: 'gradient', c1: '@accent', c2: '#243127', angle: 125, anim: 'gradient' } }), L.contact.make({ title: 'Visit us', formTitle: 'Ask us anything' })] }]
+      pages: [{ name: 'Home', slug: '', sections: [hero, L.ticker_big.make({ words: ['Breathe out', 'Slow hands', 'Warm stones', 'Quiet hours'] }), tone(L.show_words.make({ title: 'We believe rest isn’t a luxury. It’s how you come back to yourself, one quiet hour at a time.' }), 'brand'), spot, story, gal, L.pricing.make({ href: 'booking:', b: 'Book' }), tilt, tone(L.show_stats.make({ title: 'Loved by our guests.', items: [['10', 'Years of care'], ['25,000', 'Treatments given'], ['4.9★', 'Average rating']] }), 'light'), Object.assign(L.testimonial.make({ quote: 'I walked out feeling like a new person. The kindest team and the calmest space in Sydney.', name: 'Mia R. — Google review' }), { bg: { type: 'gradient', c1: '@accent', c2: '#243127', angle: 125, anim: 'gradient' } }), L.contact.make({ title: 'Visit us', formTitle: 'Ask us anything' })] }]
     };
   } };
+
+  // ---- Variety for the Modern & dynamic templates: section tones and hero styles ----
+  // tone: 'dark' (as made), 'light', 'brand' (accent gradient) or a colour like '#eef3ec'
+  const tone = (sc, t) => {
+    if (!t || t === 'dark') return sc;
+    const brand = t === 'brand';
+    let hd = '@text', bd = '@muted';
+    if (/^#[0-9a-f]{6}$/i.test(t)) {
+      const n = parseInt(t.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      if (lum > 0.6) { hd = '#1d1d1f'; bd = '#5a5a60'; } else { hd = '#f5f5f7'; bd = '#b9b9c0'; }
+    }
+    sc.bg = brand ? { type: 'gradient', c1: '@accent', c2: '@accent2', angle: 125, anim: 'gradient', speed: 'slow' } : { type: 'color', color: t === 'light' ? '@surface' : t };
+    sc.els.forEach((e) => {
+      if (e.t === 'heading') { e.s.color = brand ? '#ffffff' : hd; if (brand && e.s.gradText) { e.s.gradText = false; if (e.s.grad) e.s.grad.on = false; } }
+      else if (e.t === 'text' && !e.s.upper) e.s.color = brand ? 'rgba(255,255,255,.88)' : bd;
+      else if (e.t === 'text' && e.s.upper && brand) e.s.color = 'rgba(255,255,255,.8)';
+    });
+    return sc;
+  };
+  // hero styles: 'zoom' (light), 'zoomDark', 'photo' (full-bleed photo), 'split' (text + picture)
+  const mkHero = (kind, o, src, b) => {
+    let h;
+    if (kind === 'photo') {
+      h = L.hero_photo.make({ eyebrow: o.eyebrow, title: o.title, text: o.text, b1: b[0], h1: b[1], b2: b[2], h2: b[3], anim: 'kenburns' });
+      h.bg.images = [SMP + src]; h.bg.overlay = 0.58;
+    } else if (kind === 'split') {
+      h = L.hero_split.make({ eyebrow: o.eyebrow, title: o.title, text: o.text, b1: b[0], h1: b[1] });
+      h.h = 760; withImg(h, [src], { radius: 28, shadow: 'strong', hover: 'none' });
+      h.els.push(btn(b[2], 286, 584, 200, 'outline', b[3], { bg: '@text' }, A('fadeUp', 0.9)));
+    } else {
+      h = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [src]);
+      if (kind !== 'zoomDark') { h.bg = { type: 'color', color: '@bg' }; h.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; }); }
+      h.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: b[1], hover: 'lift', size: 15, weight: 600 }, b[0], A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: b[3], hover: 'fill', size: 15, weight: 600, bg: kind === 'zoomDark' ? '#f5f5f7' : '@text', color: kind === 'zoomDark' ? '#f5f5f7' : undefined }, b[2], A('none')));
+      h.h = 900; h.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    }
+    h.name = 'Hero';
+    return h;
+  };
+  const bentoFrom = (o, P, imgs, t) => {
+    const bb = L.bento_a.make({ eyebrow: o[0], title: o[1], t1: o[2], d1: o[3], n1: o[4], l1: o[5], t2: o[6], d2: o[7], b1: o[8], h1: o[9] });
+    withImg(bb, imgs.map((x) => P + x));
+    return t ? tone(bb, t) : bb;
+  };
+  // put the named sections in the order the template asks for; unnamed ones are skipped
+  const arrange = (map, order) => order.map((k) => map[k]).filter(Boolean);
   // Trades — shared Modern & dynamic layout; sample illustrations in builder/samples/tr-*.
   function tradeSite(o) {
-    const P = 'tr-';
-    const hero = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [P + o.hero]);
-    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
-    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
-    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: o.b1href || 'booking:', hover: 'lift', size: 15, weight: 600 }, o.b1 || 'Book a job', A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: o.b2href || '#contact', hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2 || 'Free quote', A('none')));
-    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const P = 'tr-', K = o.look || {};
+    const hero = mkHero(K.hero || 'zoom', o, P + (K.heroImg || o.hero), [o.b1 || 'Book a job', o.b1href || 'booking:', o.b2 || 'Free quote', o.b2href || '#contact']);
     const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
-    const spot = withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut);
+    const spot = tone(withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut), K.spot);
     const cmp = L.show_compare.make({ eyebrow: o.cmp[0], title: o.cmp[1] });
     const ce = cmp.els.find((e) => e.t === 'compare'); ce.c.before = SMP + P + o.cmp[2]; ce.c.after = SMP + P + o.cmp[3];
     if (o.cmp[4]) { ce.c.bl = o.cmp[4]; ce.c.al = o.cmp[5]; }
+    if (K.cmpBg) tone(cmp, K.cmpBg);
     const story = L.show_story.make({});
-    const se = story.els.find((e) => e.t === 'story'); se.c.side = 'left';
+    const se = story.els.find((e) => e.t === 'story'); se.c.side = K.storyRight ? 'right' : 'left';
     items(se, o.story.map((s) => [s[0], s[1], P + s[2]]));
+    if (K.storyBg) tone(story, K.storyBg);
     const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'services';
     items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
-    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
-    const secs = [hero, L.ticker_band.make({ words: o.ticker || ['Free quotes', 'Local & reliable', 'Clean, tidy work', 'On time, every time'] }), spot, cmp, story, gal, tilt, L.show_stats.make({ title: o.statsTitle, items: o.stats })];
-    if (o.estimate === 'move') secs.splice(4, 0, L.quote_move.make({}));
-    if (o.bookJob) secs.splice(o.estimate ? 5 : 4, 0, L.booking_job.make(o.bookJob));
-    if (o.cta) secs.push(Object.assign(L.cta.make({ title: o.cta[0], text: o.cta[1], b1: o.cta[2], href: o.cta[3] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 110, anim: 'gradient', speed: 'slow' } }));
-    secs.push(Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }), L.contact.make({ title: o.contact || 'Get a free quote', formTitle: o.formTitle || 'Tell us about the job' }));
+    if (K.galBg) tone(gal, K.galBg);
+    const tiltS = withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], /cut-/.test(o.tilt[3]) ? cut : null);
+    const tilt = !K.tilt || K.tilt === 'dark' ? darken(tiltS) : tone(tiltS, K.tilt);
+    const words = o.ticker || ['Free quotes', 'Local & reliable', 'Clean, tidy work', 'On time, every time'];
+    const map = {
+      hero, spot, cmp, story, gal, tilt,
+      ticker: K.ticker === 'big' ? L.ticker_big.make({ words }) : L.ticker_band.make({ words }),
+      stats: tone(L.show_stats.make({ title: o.statsTitle, items: o.stats }), K.stats),
+      est: o.estimate === 'move' ? L.quote_move.make({}) : null,
+      book: o.bookJob ? L.booking_job.make(o.bookJob) : null,
+      bento: K.bento ? bentoFrom(K.bento.t, P, K.bento.imgs, K.bento.tone) : null,
+      cta: o.cta ? Object.assign(L.cta.make({ title: o.cta[0], text: o.cta[1], b1: o.cta[2], href: o.cta[3] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 110, anim: 'gradient', speed: 'slow' } }) : null,
+      quote: Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }),
+      contact: L.contact.make({ title: o.contact || 'Get a free quote', formTitle: o.formTitle || 'Tell us about the job' })
+    };
+    const secs = arrange(map, K.order || ['hero', 'ticker', 'spot', 'cmp', 'est', 'book', 'story', 'gal', 'bento', 'tilt', 'stats', 'cta', 'quote', 'contact']);
     return {
       header: L.header_solid.make({ logo: o.name, cta: o.b1 || 'Book a job', href: o.b1href || 'booking:' }),
       footer: L.footer.make({ logo: o.name, text: o.footer }),
@@ -5047,6 +5096,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     };
   }
   T.modern_electric = { label: 'Modern & dynamic — electrician', desc: 'Lights on/off slider, glowing bulb, 3D switchboard, services', palette: 'noir', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    look: { hero: 'photo', heroImg: 'el-house-night.jpg', ticker: 'big', stats: 'brand', order: ['hero', 'ticker', 'cmp', 'spot', 'gal', 'story', 'tilt', 'cta', 'stats', 'quote', 'contact'] },
     name: 'Bright Spark Electrical', eyebrow: 'Licensed electricians · Sydney', title: 'Bright ideas. Safe hands.', text: 'Lighting, switchboards, power points and EV chargers. On time, tidy, and fixed right the first time.',
     hero: 'el-kitchen-lit.jpg',
     spot: ['Light it up.', 'LED downlights, pendants and smart lighting that make every room feel new.', 'cut-bulb.webp'],
@@ -5059,6 +5109,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     quote: ['Turned up on time, explained everything and left the place spotless. Our new lights look amazing.', 'James P. — Google review'], dark: '#141210',
     footer: 'Licensed electricians · Sydney<br>Licence no. 000000C · Fully insured' }) };
   T.modern_plumber = { label: 'Modern & dynamic — plumber', desc: 'Bathroom before/after, flowing tap spotlight, 3D hot water, services', palette: 'ocean', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    look: { hero: 'split', heroImg: 'pl-bath-new.jpg', spot: '#e8f1f8', tilt: 'light', stats: 'light', storyBg: '#f3f8fc', order: ['hero', 'cmp', 'ticker', 'gal', 'spot', 'story', 'tilt', 'stats', 'cta', 'quote', 'contact'] },
     name: 'Flowline Plumbing', eyebrow: 'Licensed plumbers · Sydney', title: 'Plumbing done properly.', text: 'Leaks, blocked drains, hot water and bathroom renovations. Upfront pricing and a tidy finish, every time.',
     hero: 'pl-bath-new.jpg',
     spot: ['Every drop counts.', 'Taps, mixers and leaks fixed fast, so you save water and money.', 'cut-tap.webp'],
@@ -5071,6 +5122,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     quote: ['Our bathroom looks brand new. Clear quote, finished on time, and they cleaned up every day.', 'Priya K. — Google review'], dark: '#0f2233',
     footer: 'Licensed plumbers · Sydney<br>Licence no. 000000 · Fully insured' }) };
   T.modern_removals = { label: 'Modern & dynamic — removalist', desc: 'Instant moving estimate, online booking, before/after, 3D truck', palette: 'terracotta', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    look: { hero: 'photo', heroImg: 'rm-house-truck.jpg', ticker: 'big', spot: 'brand', tilt: 'light', stats: '#fbf1ea', order: ['hero', 'est', 'book', 'ticker', 'cmp', 'spot', 'story', 'gal', 'stats', 'tilt', 'quote', 'contact'] },
     name: 'Easy Move Removals', eyebrow: 'Removalists · Sydney & interstate', title: 'Moving made easy.', text: 'Careful crews, clean trucks and a clear price. From one room to the whole house.',
     hero: 'rm-house-truck.jpg', b1: 'Instant estimate', b1href: '#estimate', b2: 'Book your move', b2href: '#book', estimate: 'move', bookJob: { eyebrow: 'Book online', title: 'Book your moving day', text: 'Pick your date and a morning or afternoon start, and tell us what’s moving. We’ll confirm by email, usually the same day.', jobs: 'House move\nApartment or unit move\nPacking service\nInterstate move\nA few items or furniture only', days: [1, 2, 3, 4, 5, 6] },
     spot: ['Packed with care.', 'Quality boxes, wrapping and labels. Every room packed so unpacking is easy.', 'cut-boxes.webp'],
@@ -5082,6 +5134,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     quote: ['The crew were fast, friendly and nothing was damaged. Best move we’ve ever had.', 'Tom & Lee — Google review'], dark: '#2b1d17',
     contact: 'Get a moving quote', formTitle: 'Tell us about your move', footer: 'Removalists · Sydney & interstate<br>Fully insured' }) };
   T.modern_garden = { label: 'Modern & dynamic — landscaping & gardens', desc: 'Overgrown-to-neat slider, plant spotlight, scroll story, services', palette: 'sage', fonts: 'modern', dynamic: true, trade: true, build: () => tradeSite({
+    look: { hero: 'split', heroImg: 'ld-neat.jpg', spot: '#edf3e8', tilt: 'light', stats: 'brand', galBg: '#f4f7f1', bento: { t: ['Why neighbours call us', 'Gardens you’ll want to live in.', 'Lawns, hedges & beds', 'Weekly or one-off visits, always left neat.', '4.9★', 'Average rating from local families', 'Free quote', 'We walk the garden with you and quote on the spot.', 'Get a quote', '#contact'], imgs: ['ld-neat.jpg', 'ld-house.jpg'] }, order: ['hero', 'cmp', 'ticker', 'spot', 'bento', 'story', 'gal', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Green Edge Gardens', eyebrow: 'Landscaping & garden care · Sydney', title: 'Love your outdoors again.', text: 'Garden makeovers, lawns, hedges, paving and regular care. We turn tired yards into places you want to be.',
     hero: 'ld-neat.jpg', b2: 'Free quote',
     spot: ['Planted to thrive.', 'Plants chosen for your soil, sun and how much time you have.', 'cut-tree.webp'],
@@ -5094,26 +5147,35 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     footer: 'Landscaping & garden care · Sydney<br>Fully insured' }) };
   // Food & drink — shared Modern & dynamic layout; sample illustrations in builder/samples/fd-*.
   function foodSite(o) {
-    const P = 'fd-';
-    const hero = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [P + o.hero]);
-    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
-    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
-    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: o.b1href, hover: 'lift', size: 15, weight: 600 }, o.b1, A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: o.b2href, hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2, A('none')));
-    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const P = 'fd-', K = o.look || {};
+    const hero = mkHero(K.hero || 'zoom', o, P + (K.heroImg || o.hero), [o.b1, o.b1href, o.b2, o.b2href]);
     const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
-    const spot = withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut);
+    const spot = tone(withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut), K.spot);
     const story = L.show_story.make({});
     const se = story.els.find((e) => e.t === 'story'); if (o.storyLeft) se.c.side = 'left';
     items(se, o.story.map((s) => [s[0], s[1], P + s[2]]));
+    if (K.storyBg) tone(story, K.storyBg);
     const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'highlights';
     items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
-    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
-    const secs = [hero, L.ticker_band.make({ words: o.ticker || ['Fresh every day', 'Made with care', 'Order ahead', 'See you soon'] }), L.show_words.make({ title: o.words }), spot, gal, story];
-    if (o.shop) secs.push(L.shop.make({ eyebrow: o.shop[0], title: o.shop[1] }));
-    secs.push(L.menu.make({ eyebrow: o.menu[0], title: o.menu[1], items: o.menu[2], count: o.menu[2].length }));
-    if (o.queue) secs.push(L.queue_join.make(o.queue));
-    secs.push(tilt, L.show_stats.make({ title: o.statsTitle, items: o.stats }));
-    secs.push(Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }), L.contact.make({ title: o.contact || 'Visit us', formTitle: o.formTitle || 'Send us a message' }));
+    if (K.galBg) tone(gal, K.galBg);
+    const tiltS = withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut);
+    const tilt = !K.tilt || K.tilt === 'dark' ? darken(tiltS) : tone(tiltS, K.tilt);
+    const words = o.ticker || ['Fresh every day', 'Made with care', 'Order ahead', 'See you soon'];
+    const menu = L.menu.make({ eyebrow: o.menu[0], title: o.menu[1], items: o.menu[2], count: o.menu[2].length });
+    if (K.menuBg) tone(menu, K.menuBg);
+    const map = {
+      hero, spot, story, gal, tilt, menu,
+      ticker: K.ticker === 'big' ? L.ticker_big.make({ words }) : L.ticker_band.make({ words }),
+      words: tone(L.show_words.make({ title: o.words }), K.words),
+      shop: o.shop ? L.shop.make({ eyebrow: o.shop[0], title: o.shop[1] }) : null,
+      queue: o.queue ? L.queue_join.make(o.queue) : null,
+      hours: K.hours ? L.hours_card.make(K.hours) : null,
+      bento: K.bento ? bentoFrom(K.bento.t, P, K.bento.imgs, K.bento.tone) : null,
+      stats: tone(L.show_stats.make({ title: o.statsTitle, items: o.stats }), K.stats),
+      quote: Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }),
+      contact: L.contact.make({ title: o.contact || 'Visit us', formTitle: o.formTitle || 'Send us a message' })
+    };
+    const secs = arrange(map, K.order || ['hero', 'ticker', 'words', 'spot', 'gal', 'story', 'shop', 'menu', 'queue', 'bento', 'hours', 'tilt', 'stats', 'quote', 'contact']);
     const site = {
       header: L.header_solid.make({ logo: o.name, cta: o.headCta || o.b1, href: o.b1href }),
       footer: L.footer.make({ logo: o.name, text: o.footer }),
@@ -5136,6 +5198,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       food(prod('Berry custard tart', 'Buttery pastry, vanilla custard, seasonal berries. Serves 8.', 48, 'ck-tart.jpg'), { no_post: true, tags: ['v', 'egg'] })
     ],
     build: () => foodSite({
+    look: { hero: 'split', heroImg: 'ck-cabinet.jpg', words: 'brand', spot: '#fbeef1', tilt: 'light', stats: 'light', ticker: 'big', order: ['hero', 'shop', 'ticker', 'spot', 'words', 'gal', 'menu', 'story', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Sweet Layers', eyebrow: 'Cake shop & bakery · Sydney', title: 'Baked fresh. Made to share.', text: 'Cakes, cupcakes, chocolates and biscuits, made by hand every morning. Order online, pick your time, and collect it, have it delivered, or send it in the post.',
     hero: 'ck-cabinet.jpg', b1: 'Order online', b1href: '#shop', b2: 'See the cabinet', b2href: '#highlights', headCta: 'Order now',
     words: 'We believe every celebration deserves a cake that’s made by hand, with real butter, real fruit and a lot of love.',
@@ -5152,6 +5215,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   T.modern_cafe = { label: 'Modern & dynamic — coffee shop & café', desc: 'Order ahead and pick up, Scan & Queue for tables, coffee spotlight, menu', palette: 'ivory', fonts: 'warm', dynamic: true, food: true,
     products: [prod('Flat white', 'Our house blend with silky milk.', 5.5, 'cf-latte.jpg', ['Regular', 'Large', 'Oat milk', 'Almond milk']), prod('Cappuccino', 'Rich espresso, velvety foam, a dusting of chocolate.', 5.5, 'cf-latte.jpg', ['Regular', 'Large', 'Oat milk']), prod('Butter croissant', 'Flaky and golden, baked this morning.', 6, 'cf-pastry.jpg'), prod('House blend beans 250 g', 'Chocolate, caramel and a little citrus. Whole bean or ground.', 18, 'cf-beans.jpg', ['Whole bean', 'Ground'])],
     build: () => foodSite({
+    look: { hero: 'photo', heroImg: 'cf-counter.jpg', words: 'light', spot: '#f3ece2', tilt: 'light', stats: 'brand', hours: {}, order: ['hero', 'ticker', 'shop', 'spot', 'words', 'menu', 'queue', 'gal', 'story', 'hours', 'stats', 'quote', 'contact'] },
     name: 'Daily Grind', eyebrow: 'Specialty coffee & kitchen · Sydney', title: 'Good coffee. Good mornings.', text: 'Specialty coffee, fresh pastries and an all-day breakfast. Order ahead and skip the queue.',
     hero: 'cf-counter.jpg', b1: 'Order ahead', b1href: '#shop', b2: 'See the menu', b2href: '#menu', headCta: 'Order ahead',
     words: 'We believe a good coffee can change the whole day. So we roast with care, pour with love, and learn your name.',
@@ -5165,6 +5229,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     quote: ['Best flat white in the area, and they remember my order. Ordering ahead on the way to work is a game changer.', 'Daniel R. — Google review'], dark: '#2f4b3a',
     queue: { eyebrow: 'Busy weekend?', title: 'Join the queue for a table', c: { maxParty: 8, pace: 6 } }, pickup: 'Pick up at the counter: 12 Example Street, Mon–Sun 6:30am–3pm', footer: 'Specialty coffee & kitchen · Sydney<br>Open 7 days 6:30am–3pm' }) };
   T.modern_korean = { label: 'Modern & dynamic — Korean restaurant', desc: 'BBQ spread hero, bibimbap spotlight, menu, table bookings, Scan & Queue', palette: 'terracotta', fonts: 'bold', dynamic: true, food: true, build: () => foodSite({
+    look: { hero: 'zoomDark', ticker: 'big', stats: 'brand', bento: { t: ['Tonight’s table', 'Fire, smoke and good company.', 'Table BBQ', 'Marinated short rib, pork belly and all the banchan.', '4.8★', 'Loved by Sydney diners', 'Bring the crew', 'Big tables for birthdays and groups. Book online.', 'Book a table', 'booking:'], imgs: ['ko-bbq.jpg', 'ko-chicken.jpg'] }, order: ['hero', 'ticker', 'words', 'spot', 'bento', 'menu', 'queue', 'gal', 'story', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Seoul Kitchen', eyebrow: 'Korean BBQ & kitchen · Sydney', title: 'Grill. Share. Repeat.', text: 'Korean BBQ at your table, bibimbap, fried chicken and banchan made fresh every day.',
     hero: 'ko-spread.jpg', b1: 'Book a table', b1href: 'booking:', b2: 'See the menu', b2href: '#menu',
     words: 'We believe the best meals are shared. Pull up a chair, fire up the grill, and stay a little longer.',
@@ -5177,6 +5242,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     quote: ['Amazing BBQ and the friendliest staff. The banchan just keeps coming. We’ll be back next week.', 'Grace C. — Google review'], dark: '#2b1d17',
     queue: { title: 'Walk in? Join the queue', c: { maxParty: 12, pace: 10 } }, contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Korean BBQ & kitchen · Sydney<br>Open 7 days, lunch and dinner' }) };
   T.modern_thai = { label: 'Modern & dynamic — Thai restaurant', desc: 'Table spread hero, green curry spotlight, menu, table bookings, Scan & Queue', palette: 'forest', fonts: 'editorial', dynamic: true, food: true, build: () => foodSite({
+    look: { hero: 'photo', heroImg: 'th-spread.jpg', words: 'brand', spot: '#f1ede2', tilt: 'light', stats: 'brand', order: ['hero', 'ticker', 'menu', 'spot', 'words', 'gal', 'queue', 'story', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Baan Thai', eyebrow: 'Thai kitchen · Sydney', title: 'Fresh, fragrant, made to share.', text: 'Curries, noodles and street-food favourites, cooked fresh with Thai herbs and a little heat.',
     hero: 'th-spread.jpg', b1: 'Book a table', b1href: 'booking:', b2: 'See the menu', b2href: '#menu',
     words: 'We believe Thai food is about balance: sweet, sour, salty and spicy, shared around one table with the people you love.',
@@ -5190,25 +5256,39 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     queue: { title: 'Walk in? Join the queue', c: { maxParty: 10, pace: 8 } }, contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Thai kitchen · Sydney<br>Open 7 days, lunch and dinner' }) };
   // Online shops — shared Modern & dynamic layout; sample illustrations in builder/samples/sh-*.
   function shopSite(o) {
-    const P = 'sh-';
-    const hero = withImg(L.show_zoom.make({ eyebrow: o.eyebrow, title: o.title, text: o.text }), [P + o.hero]);
-    hero.name = 'Hero'; hero.bg = { type: 'color', color: '@bg' };
-    hero.els.forEach((e) => { if (e.t === 'heading') e.s.color = '@text'; else if (e.t === 'text' && !e.s.upper) e.s.color = '@muted'; });
-    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: '#shop', hover: 'lift', size: 15, weight: 600 }, o.b1 || 'Shop now', A('none')), E('button', 607, 0, 200, 54, { style: 'outline', href: '#highlights', hover: 'fill', size: 15, weight: 600, bg: '@text' }, o.b2 || 'Explore', A('none')));
-    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const P = 'sh-', K = o.look || {};
+    const hero = mkHero(K.hero || 'zoom', o, P + (K.heroImg || o.hero), [o.b1 || 'Shop now', '#shop', o.b2 || 'Explore', '#highlights']);
     const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
-    const spot = withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut);
+    const spot = tone(withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut), K.spot);
     const gal = L.show_gallery.make({ title: o.galTitle }); gal.anchor = 'highlights';
     items(gal.els.find((e) => e.t === 'slides'), o.gallery.map((s) => [s[0], s[1], P + s[2]]));
+    if (K.galBg) tone(gal, K.galBg);
     const story = L.show_story.make({});
-    const se = story.els.find((e) => e.t === 'story'); se.c.side = 'left';
+    const se = story.els.find((e) => e.t === 'story'); se.c.side = K.storyRight ? 'right' : 'left';
     items(se, o.story.map((s) => [s[0], s[1], P + s[2]]));
-    const tilt = darken(withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut));
-    const secs = [hero, L.ticker_band.make({ words: o.ticker || ['New arrivals', 'Order online', 'Pick up or delivery', 'Made with care'] }), L.show_words.make({ title: o.words }), spot, L.shop.make({ eyebrow: o.shopTitle[0], title: o.shopTitle[1] }), gal, story, tilt,
-      L.show_stats.make({ title: o.statsTitle, items: o.stats }),
-      Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }),
-      L.contact.make({ title: o.contact || 'Get in touch', formTitle: o.formTitle || 'Send us a message' })];
-    if (o.cols) { const g = secs[3].els.find((e) => e.t === 'shopgrid'); if (g) g.c.cols = o.cols; }
+    if (K.storyBg) tone(story, K.storyBg);
+    const tiltS = withImg(L.show_tilt.make({ eyebrow: o.tilt[0], title: o.tilt[1], text: o.tilt[2] }), [P + o.tilt[3]], cut);
+    const tilt = !K.tilt || K.tilt === 'dark' ? darken(tiltS) : tone(tiltS, K.tilt);
+    const shop = L.shop.make({ eyebrow: o.shopTitle[0], title: o.shopTitle[1] });
+    if (o.cols) { const g = shop.els.find((e) => e.t === 'shopgrid'); if (g) g.c.cols = o.cols; }
+    if (K.shopBg) tone(shop, K.shopBg);
+    let look = null;
+    if (K.look) {
+      look = L.shop_look.make({ eyebrow: K.look[0], title: K.look[1], text: K.look[2], bg: K.look[4] });
+      const le = look.els.find((e) => e.t === 'look'); le.c.src = SMP + P + K.look[3];
+      if (K.look[5]) le.c.spots = K.look[5].map((p) => ({ x: p[0], y: p[1], pid: '', title: p[2], price: p[3], href: '#shop' }));
+    }
+    const words = o.ticker || ['New arrivals', 'Order online', 'Pick up or delivery', 'Made with care'];
+    const map = {
+      hero, spot, gal, story, tilt, shop, look,
+      ticker: K.ticker === 'big' ? L.ticker_big.make({ words }) : L.ticker_band.make({ words }),
+      words: tone(L.show_words.make({ title: o.words }), K.words),
+      bento: K.bento ? bentoFrom(K.bento.t, P, K.bento.imgs, K.bento.tone) : null,
+      stats: tone(L.show_stats.make({ title: o.statsTitle, items: o.stats }), K.stats),
+      quote: Object.assign(L.testimonial.make({ quote: o.quote[0], name: o.quote[1] }), { bg: { type: 'gradient', c1: '@accent', c2: o.dark, angle: 125, anim: 'gradient' } }),
+      contact: L.contact.make({ title: o.contact || 'Get in touch', formTitle: o.formTitle || 'Send us a message' })
+    };
+    const secs = arrange(map, K.order || ['hero', 'ticker', 'words', 'spot', 'shop', 'look', 'gal', 'story', 'bento', 'tilt', 'stats', 'quote', 'contact']);
     return {
       header: L.header_solid.make({ logo: o.name, cta: o.headCta || 'Shop now', href: '#shop' }),
       footer: L.footer.make({ logo: o.name, text: o.footer }),
@@ -5221,6 +5301,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   T.modern_fashion = { label: 'Modern & dynamic — fashion boutique', desc: 'Clothes with sizes, posted Australia-wide; jacket spotlight, 3D sneaker', palette: 'ivory', fonts: 'editorial', dynamic: true, shopT: true,
     products: [item('physical', 'Everyday chore jacket', 'Heavy cotton twill in washed navy. Relaxed fit, four pockets.', 149, 'fs-jacket.jpg', SIZES), item('physical', 'Linen sundress', 'Breezy linen with a tie waist. Made to be lived in.', 119, 'fs-dress.jpg', SIZES), item('physical', 'Organic cotton tee', 'Soft, heavyweight organic cotton. Bone or black.', 45, 'fs-tees.jpg', ['S · Bone', 'M · Bone', 'L · Bone', 'S · Black', 'M · Black', 'L · Black']), item('physical', 'Merino knit', 'Fine Australian merino. Warm, light and itch-free.', 129, 'fs-knit.jpg', SIZES), item('physical', 'Canvas sneakers', 'Everyday low-tops with a cushioned sole.', 160, 'fs-sneakers.jpg', ['US 6', 'US 7', 'US 8', 'US 9', 'US 10', 'US 11']), item('physical', 'Market tote', 'Sturdy cotton canvas tote with a printed leaf.', 35, 'fs-tote.jpg')],
     build: () => shopSite({
+    look: { hero: 'split', heroImg: 'fs-jacket.jpg', ticker: 'big', spot: '#f4f1ec', words: 'light', tilt: 'light', stats: 'light', look: ['Shop the look', 'Tap the rail to shop it.', 'Everything on this rail is in the shop. Tap a dot to see the price and add it to your cart.', 'fs-rail.jpg', '#f4f1ec', [[30, 40, 'Everyday chore jacket', '$189'], [55, 46, 'Linen sundress', '$149'], [76, 52, 'Merino knit', '$129']]], order: ['hero', 'ticker', 'shop', 'look', 'spot', 'gal', 'words', 'story', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Field & Thread', eyebrow: 'Clothing & accessories · Made to last', title: 'Wear it. Love it. Keep it.', text: 'Simple, well-made clothes in natural fabrics. Free postage on orders over $100.',
     hero: 'fs-rail.jpg', b2: 'New arrivals',
     words: 'We believe in buying less and choosing well: clothes made from good fabric, by fair hands, to be worn for years.',
@@ -5235,6 +5316,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   T.modern_digital = { label: 'Modern & dynamic — digital downloads', desc: 'E-books, templates and presets: pay and download instantly', palette: 'midnight', fonts: 'modern', dynamic: true, shopT: true,
     products: [item('digital', 'Start Your Small Business (e-book)', '68-page guide with checklists. PDF, instant download.', 24, 'dg-ebook.jpg'), item('digital', 'Golden Hour preset pack', '12 photo presets for Lightroom mobile and desktop.', 29, 'dg-presets.jpg'), item('digital', 'Weekly planner (printable)', 'A4 and A5 printable planner pages. PDF.', 15, 'dg-planner.jpg'), item('digital', 'Website starter template', 'A ready-made website layout with guide.', 49, 'dg-template.jpg')],
     build: () => shopSite({
+    look: { hero: 'zoomDark', spot: 'brand', stats: 'brand', bento: { t: ['Instant downloads', 'Pay once. Use it forever.', 'Planners & templates', 'Download straight after checkout. Print or use on your tablet.', '2 min', 'From checkout to download', 'Free updates', 'Buy once and get every new version emailed to you.', 'Browse the shop', '#shop'], imgs: ['dg-desk.jpg', 'dg-planner.jpg'] }, order: ['hero', 'ticker', 'words', 'spot', 'shop', 'bento', 'gal', 'story', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Pixel & Page', eyebrow: 'Digital downloads · Instant delivery', title: 'Create more. Start today.', text: 'E-books, templates and presets made by creators, for creators. Pay once, download instantly.',
     hero: 'dg-desk.jpg', b2: 'What’s inside', headCta: 'Shop downloads',
     words: 'We believe good tools shouldn’t cost a fortune. So we make the guides and templates we wish we’d had when we started.',
@@ -5249,6 +5331,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   T.modern_classes = { label: 'Modern & dynamic — classes & gift vouchers', desc: 'Sell class passes and gift vouchers emailed instantly; pottery studio', palette: 'terracotta', fonts: 'warm', dynamic: true, shopT: true,
     products: [item('voucher', 'Beginner wheel class (2 hours)', 'Your first time on the wheel. Clay, glazing and firing included. You’ll get a code to book your date.', 95, 'cl-wheel.jpg'), item('voucher', 'Gift voucher $50', 'Use it for any class or piece in the studio.', 50, 'cl-voucher.jpg'), item('voucher', 'Gift voucher $100', 'Use it for any class or piece in the studio.', 100, 'cl-voucher.jpg'), item('physical', 'Handmade bowl', 'Wheel-thrown stoneware, each one a little different.', 45, 'cl-bowls.jpg', ['Sage', 'Ocean', 'Honey'])],
     build: () => shopSite({
+    look: { hero: 'photo', heroImg: 'cl-studio.jpg', words: 'brand', spot: '#f6ece6', tilt: 'light', stats: 'light', ticker: 'big', storyRight: true, order: ['hero', 'ticker', 'words', 'shop', 'spot', 'story', 'gal', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Clay House Studio', eyebrow: 'Pottery classes & studio · Sydney', title: 'Get your hands in clay.', text: 'Beginner wheel classes, workshops and handmade pieces. Give the gift of a class with a voucher, sent instantly.',
     hero: 'cl-studio.jpg', b1: 'Buy a class', b2: 'See the studio', headCta: 'Gift a class',
     words: 'We believe everyone is creative. Two hours, a lump of clay and a little patience is all it takes to find out.',
@@ -5263,6 +5346,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   T.modern_handmade = { label: 'Modern & dynamic — handmade homewares & candles', desc: 'Candles and gifts posted Australia-wide, local delivery or pick-up', palette: 'sage', fonts: 'elegant', dynamic: true, shopT: true,
     products: [item('physical', 'Soy candle — 300 g', 'Hand-poured soy wax, cotton wick, around 60 hours of burn time.', 39, 'hm-candles.jpg', ['Fig & cedar', 'Sea salt & sage', 'Vanilla & amber']), item('physical', 'Natural soap trio', 'Three cold-process soaps with plant oils.', 24, 'hm-soap.jpg'), item('physical', 'Ceramic bud vase', 'Small-batch stoneware with a sage glaze.', 65, 'hm-vases.jpg', ['Cream', 'Sage']), item('physical', 'The gift box', 'A candle, soap trio and handwritten card, wrapped and ready to give.', 89, 'hm-gift.jpg')],
     build: () => shopSite({
+    look: { hero: 'split', heroImg: 'hm-candles.jpg', spot: '#eef1ea', words: '#f5f1ea', tilt: 'light', stats: 'brand', galBg: '#f7f5f0', order: ['hero', 'shop', 'ticker', 'words', 'spot', 'gal', 'story', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Wild Ember Co.', eyebrow: 'Handmade candles & homewares', title: 'Slow living, made by hand.', text: 'Hand-poured candles, natural soaps and small-batch ceramics. Posted Australia-wide, or pick up locally.',
     hero: 'hm-shelf.jpg', b2: 'Gift ideas',
     words: 'We believe the small things make a home: the scent of a candle, the weight of a handmade cup, a quiet moment just for you.',
