@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0806">
+<meta name="robots" content="noindex,nofollow">
+<title>Back office · Restaurant Deluxe</title>
+<!-- =====================================================================
+     RESTAURANT DELUXE — BACK OFFICE (step 1: expenses & suppliers)
+     Managers and owners only (rd_is_manager). Uses the same sign-in and
+     venue choice as the menu manager on this device.
+     Receipt photos are private (bucket rd-receipts, <venue_id>/<file>).
+     GST figures here are a working summary to copy into ATO Online
+     Services or hand to a BAS agent; nothing is lodged from this page.
+     ================================================================== -->
+<script>
+  var SUPABASE_URL = 'https://tehxobdokbvqtwtgqzrh.supabase.co';
+  var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap');
+:root{
+  --bg:#0b0806; --panel:#151009; --panel-2:#1c150c; --ink:#f6efe2;
+  --muted:#b3a488; --line:rgba(179,164,136,.2); --gold:#f0cf85; --gold2:#b8783c;
+  --grad:linear-gradient(100deg,#f2d187,#df9f52 55%,#b8783c);
+  --good:#7fd6a3; --bad:#ff7a66; --warn:#ffd479;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%}
+body{background:var(--bg);color:var(--ink);font-family:'Sora',-apple-system,sans-serif;font-size:15px;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:'Unbounded',sans-serif;margin:0;font-weight:700}
+.mono{font-family:'Space Mono',monospace;letter-spacing:.16em;text-transform:uppercase;font-size:11px}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+a{color:var(--gold)}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=date],input[type=search],select,textarea{
+  width:100%;min-height:48px;border:1px solid var(--line);border-radius:11px;background:var(--panel-2);padding:11px 14px;outline:none}
+input[type=date]{color-scheme:dark}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+label{display:block;font-size:12.5px;font-weight:600;margin:15px 0 7px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){ .row2{grid-template-columns:1fr} }
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:100px;background:var(--grad);color:#241703;font-family:'Unbounded',sans-serif;font-weight:700;font-size:13.5px;text-decoration:none}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.quiet{background:none;border:1px solid var(--line);color:var(--ink);font-weight:600}
+.btn.danger{background:none;border:1px solid rgba(255,122,102,.5);color:var(--bad)}
+.btn.sm{min-height:42px;padding:9px 16px;font-size:12.5px}
+.btn.full{width:100%}
+#gate{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px 24px calc(24px + var(--safe-b))}
+.msg{margin-top:14px;font-size:13px;color:var(--bad);min-height:18px}
+#app{display:none}
+.top{position:sticky;top:0;z-index:40;background:rgba(11,8,6,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding-top:var(--safe-t)}
+.top-in{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.top h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top h1 small{display:block;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.16em;color:var(--gold);text-transform:uppercase;font-weight:400}
+.spacer{flex:1}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:0 16px 11px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:1px solid var(--line);border-radius:100px;padding:9px 16px;min-height:44px;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.tab.on{color:#241703;background:var(--grad);border-color:transparent;font-weight:700}
+main{padding:18px 16px calc(40px + var(--safe-b));max-width:960px;margin:0 auto}
+.pane{display:none}.pane.on{display:block}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.sec-h{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.sec-h h2{font-size:16px}
+.hint{color:var(--muted);font-size:12.5px;margin:4px 0 0;line-height:1.5}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.bar select,.bar input{width:auto;min-height:44px;flex:1 1 160px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media (max-width:760px){ .kpis{grid-template-columns:1fr 1fr} }
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+.kpi small{display:block;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.kpi b{display:block;font-family:'Unbounded',sans-serif;font-size:19px;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:3px}
+.kpi.gold{border-color:rgba(240,207,133,.45);background:linear-gradient(135deg,#2a1f10,#151009)}
+.kpi.bad b{color:var(--bad)}
+.bas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+@media (max-width:620px){ .bas{grid-template-columns:1fr} }
+.bas div{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.bas small{display:block;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.12em;color:var(--gold)}
+.bas b{display:block;font-family:'Unbounded',sans-serif;font-size:16px;margin-top:4px}
+.bas span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.cats .cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:13px;margin:9px 0 0}
+.cats .cr em{grid-column:1/-1;height:6px;border-radius:6px;background:var(--panel-2);overflow:hidden;font-style:normal}
+.cats .cr em i{display:block;height:100%;border-radius:6px;background:var(--grad)}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.ex{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;width:100%}
+.ex:last-child{border-bottom:0}
+.ex:hover{background:rgba(240,207,133,.04)}
+.ex .d{font-family:'Space Mono',monospace;font-size:11.5px;color:var(--muted)}
+.ex .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex .s{grid-column:2;font-size:12px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ex .a{grid-row:1/3;grid-column:3;text-align:right;font-family:'Unbounded',sans-serif;font-size:14px;font-variant-numeric:tabular-nums}
+.ex .a small{display:block;font-family:'Sora',sans-serif;font-size:11px;color:var(--muted);font-weight:400}
+@media (max-width:520px){ .ex{grid-template-columns:minmax(0,1fr) auto}.ex .d{grid-column:1}.ex .n{grid-column:1}.ex .s{grid-column:1}.ex .a{grid-row:1/4;grid-column:2} }
+.pill{font-family:'Space Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);border-radius:100px;padding:2px 8px;color:var(--muted);white-space:nowrap}
+.pill.bad{color:var(--bad);border-color:rgba(255,122,102,.5)}
+.pill.warn{color:var(--warn);border-color:rgba(255,212,121,.5)}
+.pill.good{color:var(--good);border-color:rgba(127,214,163,.5)}
+.pill.gold{color:var(--gold);border-color:rgba(240,207,133,.45)}
+.empty{padding:34px 18px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+.item{display:flex;gap:12px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item-b{flex:1;min-width:0}
+.item-n{font-weight:600}
+.item-d{color:var(--muted);font-size:12.5px;margin-top:3px}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{width:100%;max-width:620px;max-height:94dvh;background:var(--panel);border:1px solid var(--line);border-radius:20px 20px 0 0;display:flex;flex-direction:column}
+@media (min-width:700px){ .modal{align-items:center}.sheet{border-radius:20px} }
+.sh-h{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+.sh-h h3{font-size:15px}
+.sh-x{font-size:26px;line-height:1;color:var(--muted);min-width:44px;min-height:44px}
+.sh-b{padding:4px 18px 18px;overflow:auto}
+.sh-f{display:flex;gap:10px;padding:14px 18px calc(14px + var(--safe-b));border-top:1px solid var(--line);flex-wrap:wrap}
+.sh-f .spacer{flex:1}
+.seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:42px;border-radius:9px;font-size:12.5px;color:var(--muted);padding:6px 8px}
+.seg button.on{background:var(--grad);color:#241703;font-weight:700}
+.rc{display:flex;gap:12px;align-items:center;background:var(--panel-2);border:1px dashed rgba(240,207,133,.45);border-radius:14px;padding:12px;margin-top:12px}
+.rc img{width:64px;height:64px;object-fit:cover;border-radius:9px;background:#000}
+.rc .ph{width:64px;height:64px;border-radius:9px;display:grid;place-items:center;font-size:26px;background:rgba(240,207,133,.08)}
+.rc .t{flex:1;min-width:0;font-size:13px}
+.rc .t b{display:block}
+.ai{display:none;margin-top:10px;font-size:12.5px;border-radius:12px;padding:10px 12px;background:rgba(127,214,163,.08);border:1px solid rgba(127,214,163,.35);color:#c7f0d8}
+.ai.on{display:block}
+.ai.busy{background:rgba(240,207,133,.08);border-color:rgba(240,207,133,.35);color:var(--gold)}
+.ai.err{background:rgba(255,122,102,.08);border-color:rgba(255,122,102,.4);color:#ffc3b8}
+.filled{box-shadow:0 0 0 2px rgba(127,214,163,.55) inset}
+.calc{font-size:12.5px;color:var(--muted);margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(22px + var(--safe-b));transform:translate(-50%,30px);opacity:0;z-index:90;background:#f6efe2;color:#1b140a;border-radius:100px;padding:11px 18px;font-weight:600;font-size:13.5px;transition:all .3s;pointer-events:none;max-width:92vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.spin{padding:40px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<section id="gate">
+  <div class="card">
+    <p class="mono" style="color:var(--gold);margin:0 0 8px">Restaurant Deluxe</p>
+    <h2 style="font-size:20px">Back office</h2>
+    <p class="hint" id="gSub">Manager sign-in. Expenses, suppliers and GST.</p>
+    <div id="gLogin">
+      <label for="em">Email</label>
+      <input id="em" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <button class="btn full" id="lgo" style="margin-top:18px">Sign in</button>
+    </div>
+    <div id="gPick"></div>
+    <p class="msg" id="gMsg" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="app">
+  <div class="top">
+    <div class="top-in">
+      <h1><small>Back office</small><span id="vName">Restaurant</span></h1>
+      <span class="spacer"></span>
+      <a class="btn quiet sm" href="restaurant-menu-manager.html">Menu manager</a>
+      <button class="btn quiet sm" id="switchVenue" style="display:none">Switch</button>
+      <button class="btn quiet sm" id="signout">Sign out</button>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-p="exp">Expenses</button>
+      <button class="tab" data-p="sup">Suppliers</button>
+      <button class="tab" data-p="cat">Categories</button>
+    </div>
+  </div>
+  <main>
+    <div class="pane on" id="pExp"><div class="spin">Loading…</div></div>
+    <div class="pane" id="pSup"></div>
+    <div class="pane" id="pCat"></div>
+  </main>
+</section>
+
+<div class="modal" id="modal"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sh-h"><h3 id="mTitle">Edit</h3><button class="sh-x" id="mX" aria-label="Close">&times;</button></div>
+  <div class="sh-b" id="mBody"></div>
+  <div class="sh-f" id="mFoot"></div>
+</div></div>
+<input type="file" id="fileIn" accept="image/*,application/pdf" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var SESSION = null, VENUE = null, ROLE = '', SUP = [], CAT = [], EXP = [], UNPAID = [];
+var PERIOD = null, FILTER = { q:'', cat:'', st:'' };
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(t){ var e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(function(){ e.classList.remove('on'); }, 2600); }
+
+/* ---------- money: work in cents ---------- */
+function cents(v){ var n = Math.round(parseFloat(String(v).replace(/[^0-9.\-]/g, '')) * 100); return isFinite(n) ? n : NaN; }
+function money(c){ c = Math.round(c || 0); var neg = c < 0; c = Math.abs(c); return (neg ? '−' : '') + '$' + (Math.floor(c / 100)).toLocaleString('en-AU') + '.' + String(c % 100).padStart(2, '0'); }
+function toC(row, k){ return Math.round(parseFloat(row[k] || 0) * 100); }
+
+/* ---------- dates & Australian BAS quarters ---------- */
+function iso(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function today(){ return iso(new Date()); }
+function niceDate(s){ if(!s) return ''; var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-AU', { day:'numeric', month:'short' }); }
+var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function quarterOf(d){ var m = d.getMonth(), y = d.getFullYear(), qs = Math.floor(m / 3) * 3; return quarter(y, qs); }
+function quarter(y, startMonth){
+  var from = new Date(y, startMonth, 1), to = new Date(y, startMonth + 3, 0);
+  var due = { 6:[y, 9, 28], 9:[y + 1, 1, 28], 0:[y, 3, 28], 3:[y, 6, 28] }[startMonth];
+  var fy = startMonth >= 6 ? y + 1 : y, qn = { 6:1, 9:2, 0:3, 3:4 }[startMonth];
+  return { key: 'q' + y + '-' + startMonth, from: iso(from), to: iso(to), label: MON[startMonth] + '–' + MON[startMonth + 2] + ' ' + y,
+    sub: 'Q' + qn + ' FY' + String(fy).slice(2), due: new Date(due[0], due[1], due[2]), bas: true };
+}
+function periods(){
+  var now = new Date(), out = [], q = quarterOf(now), y = now.getFullYear(), m = Math.floor(now.getMonth() / 3) * 3;
+  for(var i = 0; i < 6; i++){ out.push(quarter(y, m)); m -= 3; if(m < 0){ m += 12; y--; } }
+  var mf = new Date(now.getFullYear(), now.getMonth(), 1);
+  out.push({ key:'month', from: iso(mf), to: iso(new Date(now.getFullYear(), now.getMonth() + 1, 0)), label:'This month', sub:'' });
+  var fyStart = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  out.push({ key:'fy', from: fyStart + '-07-01', to: (fyStart + 1) + '-06-30', label:'This financial year', sub:'FY' + String(fyStart + 1).slice(2) });
+  return out;
+}
+
+/* ---------- Supabase ---------- */
+function readSess(){ try { return JSON.parse(localStorage.getItem('rd_mgr_session') || 'null'); } catch(e){ return null; } }
+function saveSess(s){ try { localStorage.setItem('rd_mgr_session', JSON.stringify(s)); } catch(e){} }
+function refresh(){
+  if(!SESSION || !SESSION.refresh_token) return Promise.reject({ status:401 });
+  return fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', { method:'POST', headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ refresh_token: SESSION.refresh_token }) })
+    .then(function(r){ if(!r.ok) throw { status:401 }; return r.json(); })
+    .then(function(d){ SESSION = { access_token:d.access_token, refresh_token:d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000, user:d.user || null }; saveSess(SESSION); });
+}
+function raw(url, opts, retried){
+  opts = opts || {}; var h = Object.assign({}, opts.headers || {});
+  h.apikey = SUPABASE_KEY; h.Authorization = 'Bearer ' + (SESSION ? SESSION.access_token : SUPABASE_KEY);
+  var o = Object.assign({}, opts, { headers: h });
+  return fetch(url, o).then(function(r){
+    if(r.status === 401 && !retried && SESSION) return refresh().then(function(){ return raw(url, opts, true); });
+    return r;
+  });
+}
+function api(path, opts){
+  opts = opts || {}; opts.headers = Object.assign({ 'Content-Type':'application/json' }, opts.headers || {});
+  return raw(SUPABASE_URL + path, opts).then(function(r){
+    return r.text().then(function(t){ var d = null; try { d = t ? JSON.parse(t) : null; } catch(e){} if(!r.ok) throw { status:r.status, data:d }; return d; });
+  });
+}
+function apiErr(e){
+  if(e && e.status === 401) return 'Your session expired. Please sign in again.';
+  if(e && e.status === 403) return 'Only a manager or owner can do that.';
+  var m = e && e.data && (e.data.message || e.data.hint || e.data.error);
+  if(m && /duplicate key/i.test(m)) return 'Something with that name already exists.';
+  if(m && /gst_le/.test(m)) return 'GST can’t be more than the total.';
+  return m || 'That did not save. Please try again.';
+}
+function V(){ return encodeURIComponent(VENUE.id); }
+
+/* ---------- sign-in ---------- */
+$('lgo').addEventListener('click', function(){
+  var e = $('em').value.trim(), p = $('pw').value;
+  if(!e || !p){ $('gMsg').textContent = 'Enter your email and password.'; return; }
+  $('lgo').disabled = true; $('gMsg').textContent = '';
+  fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', { method:'POST', headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ email:e, password:p }) })
+    .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw { status:r.status }; return d; }); })
+    .then(function(d){ SESSION = { access_token:d.access_token, refresh_token:d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000, user:d.user || null }; saveSess(SESSION); $('pw').value = ''; return boot(); })
+    .catch(function(err){ $('gMsg').textContent = err && err.status === 400 ? 'That email and password did not match.' : (err && err.msg) || 'Could not sign in. Check your connection and try again.'; })
+    .then(function(){ $('lgo').disabled = false; });
+});
+$('pw').addEventListener('keydown', function(e){ if(e.key === 'Enter') $('lgo').click(); });
+$('signout').addEventListener('click', function(){
+  if(!confirm('Sign out on this device? This also signs you out of the menu manager.')) return;
+  try { localStorage.removeItem('rd_mgr_session'); } catch(e){}
+  location.reload();
+});
+$('switchVenue').addEventListener('click', function(){ try { localStorage.removeItem('rd_venue_mgr'); } catch(e){} location.reload(); });
+$('gPick').addEventListener('click', function(e){ var b = e.target.closest('[data-venue]'); if(!b) return; try { localStorage.setItem('rd_venue_mgr', b.dataset.venue); } catch(x){} location.reload(); });
+
+function boot(){
+  return api('/rest/v1/rpc/rd_my_venues', { method:'POST', body:'{}' }).then(function(list){
+    list = (list || []).filter(function(v){ return ['manager','owner','platform'].indexOf(v.role) >= 0; });
+    if(!list.length){ $('gLogin').style.display = 'none'; throw { msg:'The back office is for managers and owners. Ask the owner to make you a manager.' }; }
+    var want = null; try { want = localStorage.getItem('rd_venue_mgr'); } catch(e){}
+    var pick = list.filter(function(v){ return v.id === want; })[0] || (list.length === 1 ? list[0] : null);
+    if(!pick){
+      $('gLogin').style.display = 'none'; $('gSub').textContent = 'Which restaurant?';
+      $('gPick').innerHTML = list.map(function(v){ return '<button class="btn quiet full" style="margin-top:8px;justify-content:space-between" data-venue="' + esc(v.id) + '"><span>' + esc(v.name || v.slug) + '</span><span class="mono">' + esc(v.role) + '</span></button>'; }).join('');
+      throw { msg:'' };
+    }
+    try { localStorage.setItem('rd_venue_mgr', pick.id); } catch(e){}
+    VENUE = { id: pick.id, name: pick.name || pick.slug }; ROLE = pick.role;
+    if(list.length > 1) $('switchVenue').style.display = '';
+    $('vName').textContent = VENUE.name; document.title = 'Back office · ' + VENUE.name;
+    $('gate').style.display = 'none'; $('app').style.display = 'block';
+    return api('/rest/v1/rpc/rd_bo_seed', { method:'POST', body: JSON.stringify({ p_venue_id: VENUE.id }) }).catch(function(){}).then(loadRef).then(function(){
+      var ps = periods(); var saved = null; try { saved = localStorage.getItem('rd_bo_period'); } catch(e){}
+      PERIOD = ps.filter(function(p){ return p.key === saved; })[0] || ps[0];
+      return loadExp();
+    });
+  });
+}
+function loadRef(){
+  return Promise.all([
+    api('/rest/v1/rd_suppliers?select=*&venue_id=eq.' + V() + '&order=name'),
+    api('/rest/v1/rd_expense_categories?select=*&venue_id=eq.' + V() + '&order=sort,name')
+  ]).then(function(r){ SUP = r[0] || []; CAT = r[1] || []; renderSup(); renderCat(); });
+}
+function loadExp(){
+  return Promise.all([
+    api('/rest/v1/rd_expenses?select=*&venue_id=eq.' + V() + '&spent_on=gte.' + PERIOD.from + '&spent_on=lte.' + PERIOD.to + '&order=spent_on.desc,created_at.desc&limit=2000'),
+    api('/rest/v1/rd_expenses?select=id,amount,due_on,spent_on,supplier_id&venue_id=eq.' + V() + '&status=eq.unpaid&limit=2000')
+  ]).then(function(r){ EXP = r[0] || []; UNPAID = r[1] || []; renderExp(); renderSup(); });
+}
+
+/* ---------- tabs ---------- */
+$('tabs').addEventListener('click', function(e){
+  var b = e.target.closest('[data-p]'); if(!b) return;
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('on', t === b); });
+  document.querySelectorAll('.pane').forEach(function(p){ p.classList.remove('on'); });
+  $({ exp:'pExp', sup:'pSup', cat:'pCat' }[b.dataset.p]).classList.add('on');
+});
+function supName(id){ var s = SUP.filter(function(x){ return x.id === id; })[0]; return s ? s.name : ''; }
+function catOf(id){ return CAT.filter(function(x){ return x.id === id; })[0] || null; }
+var KIND = { cost_of_sales:'Cost of sales', expense:'Running cost', capital:'Equipment (capital)' };
+
+/* ---------- Expenses ---------- */
+function renderExp(){
+  var ps = periods(), td = today();
+  var rows = EXP.filter(function(x){
+    if(FILTER.cat && x.category_id !== FILTER.cat) return false;
+    if(FILTER.st === 'unpaid' && x.status !== 'unpaid') return false;
+    if(FILTER.q){ var q = FILTER.q.toLowerCase(); if((supName(x.supplier_id) + ' ' + (x.description || '') + ' ' + (x.invoice_no || '')).toLowerCase().indexOf(q) < 0) return false; }
+    return true;
+  });
+  var tot = 0, gst = 0, g10 = 0, g11 = 0, nob = 0, byCat = {};
+  EXP.forEach(function(x){
+    var a = toC(x, 'amount'), g = toC(x, 'gst'), c = catOf(x.category_id);
+    tot += a; gst += g; if(c && c.in_bas === false){ nob += a; } else if(c && c.kind === 'capital') g10 += a; else g11 += a;
+    var k = c ? c.name : 'No category'; byCat[k] = (byCat[k] || 0) + a;
+  });
+  var un = 0, od = 0, odn = 0; UNPAID.forEach(function(x){ var a = toC(x, 'amount'); un += a; if(x.due_on && x.due_on < td){ od += a; odn++; } });
+  var cs = Object.keys(byCat).map(function(k){ return [k, byCat[k]]; }).sort(function(a, b){ return b[1] - a[1]; }), mx = cs.length ? cs[0][1] : 1;
+  var dueTxt = PERIOD.bas ? 'BAS for ' + PERIOD.label + ' is due ' + PERIOD.due.toLocaleDateString('en-AU', { day:'numeric', month:'long', year:'numeric' }) + ' (later if you lodge online or through a BAS agent).' : '';
+  $('pExp').innerHTML =
+    '<div class="bar"><select id="perSel" aria-label="Period">' + ps.map(function(p){ return '<option value="' + p.key + '"' + (p.key === PERIOD.key ? ' selected' : '') + '>' + esc(p.label) + (p.sub ? ' · ' + p.sub : '') + '</option>'; }).join('') + '</select>' +
+    '<input type="search" id="fq" placeholder="Search supplier, item or invoice" value="' + esc(FILTER.q) + '" aria-label="Search">' +
+    '<select id="fcat" aria-label="Category"><option value="">All categories</option>' + CAT.map(function(c){ return '<option value="' + c.id + '"' + (FILTER.cat === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' +
+    '<select id="fst" aria-label="Status"><option value="">Paid &amp; unpaid</option><option value="unpaid"' + (FILTER.st === 'unpaid' ? ' selected' : '') + '>Unpaid only</option></select></div>' +
+    '<div class="acts"><button class="btn" id="scanBtn">📷 Scan a receipt</button><button class="btn quiet" id="addBtn">+ Add expense</button><span class="spacer" style="flex:1"></span><button class="btn quiet sm" id="csvBtn">⬇ Export CSV</button></div>' +
+    '<div class="kpis">' +
+      '<div class="kpi"><small>Spent</small><b>' + money(tot) + '</b><i>' + EXP.length + ' expense' + (EXP.length === 1 ? '' : 's') + ', incl. GST</i></div>' +
+      '<div class="kpi gold"><small>GST to claim</small><b>' + money(gst) + '</b><i>GST on purchases</i></div>' +
+      '<div class="kpi' + (od ? ' bad' : '') + '"><small>Unpaid bills</small><b>' + money(un) + '</b><i>' + UNPAID.length + ' bill' + (UNPAID.length === 1 ? '' : 's') + (odn ? ' · ' + odn + ' overdue' : '') + '</i></div>' +
+      '<div class="kpi"><small>Ex GST</small><b>' + money(tot - gst) + '</b><i>what it really cost you</i></div>' +
+    '</div>' +
+    (PERIOD.bas ? '<div class="sec"><div class="sec-h"><h2>Purchases for your BAS</h2><span class="pill gold">' + esc(PERIOD.label) + '</span></div>' +
+      '<p class="hint">' + esc(dueTxt) + ' Copy these into ATO Online Services or give them to your BAS agent. Sales (G1 and 1A) will come from Restaurant Deluxe in the next step.</p>' +
+      '<div class="bas"><div><small>G10 · CAPITAL PURCHASES</small><b>' + money(g10) + '</b><span>Equipment &amp; furniture</span></div><div><small>G11 · NON-CAPITAL PURCHASES</small><b>' + money(g11) + '</b><span>Everything else</span></div><div><small>1B · GST ON PURCHASES</small><b>' + money(gst) + '</b><span>What you can claim back</span></div></div>' +
+      '<p class="hint" style="margin-top:10px">' + (nob ? money(nob) + ' (wages and anything else marked “leave out of BAS”) is not included. ' : '') + 'Full BAS only asks for G10 and G11. Simpler BAS (most businesses under $10 million) only needs 1B from this page.</p></div>' : '') +
+    (cs.length ? '<div class="sec cats"><div class="sec-h"><h2>Where the money went</h2></div>' + cs.slice(0, 8).map(function(c){ return '<div class="cr"><span>' + esc(c[0]) + '</span><b>' + money(c[1]) + '</b><em><i style="width:' + Math.max(3, c[1] / mx * 100) + '%"></i></em></div>'; }).join('') + '</div>' : '') +
+    '<div class="list">' + (rows.length ? rows.map(function(x){
+      var c = catOf(x.category_id), st = x.status === 'unpaid' ? (x.due_on && x.due_on < td ? '<span class="pill bad">Overdue</span>' : '<span class="pill warn">Unpaid' + (x.due_on ? ' · due ' + niceDate(x.due_on) : '') + '</span>') : '';
+      return '<button class="ex" data-id="' + x.id + '"><span class="d">' + esc(niceDate(x.spent_on)) + '</span><span class="n">' + esc(supName(x.supplier_id) || x.description || 'Expense') + '</span>' +
+        '<span class="a">' + money(toC(x, 'amount')) + '<small>' + (x.gst_mode === 'free' ? 'GST-free' : 'GST ' + money(toC(x, 'gst'))) + '</small></span>' +
+        '<span class="s">' + (c ? '<span class="pill">' + esc(c.name) + '</span>' : '') + st + (x.receipt_path ? '<span title="Receipt attached">🧾</span>' : '') + (supName(x.supplier_id) && x.description ? esc(x.description) : '') + (x.invoice_no ? ' · #' + esc(x.invoice_no) : '') + '</span></button>';
+    }).join('') : '<div class="empty"><b>' + (EXP.length ? 'Nothing matches that search' : 'No expenses in ' + esc(PERIOD.label) + ' yet') + '</b>' + (EXP.length ? '' : 'Snap a receipt or add a bill and it shows up here, with the GST worked out for your BAS.') + '</div>') + '</div>';
+  $('perSel').onchange = function(){ PERIOD = periods().filter(function(p){ return p.key === $('perSel').value; })[0]; try { localStorage.setItem('rd_bo_period', PERIOD.key); } catch(e){} $('pExp').querySelector('.list').innerHTML = '<div class="spin">Loading…</div>'; loadExp().catch(function(e){ toast(apiErr(e)); }); };
+  $('fq').oninput = function(){ FILTER.q = this.value; clearTimeout(renderExp._t); var pos = this.selectionStart; renderExp._t = setTimeout(function(){ renderExp(); var f = $('fq'); f.focus(); try { f.setSelectionRange(pos, pos); } catch(e){} }, 250); };
+  $('fcat').onchange = function(){ FILTER.cat = this.value; renderExp(); };
+  $('fst').onchange = function(){ FILTER.st = this.value; renderExp(); };
+  $('addBtn').onclick = function(){ openExp(null, false); };
+  $('scanBtn').onclick = function(){ openExp(null, true); };
+  $('csvBtn').onclick = exportCsv;
+  $('pExp').querySelectorAll('.ex').forEach(function(b){ b.onclick = function(){ openExp(EXP.filter(function(x){ return x.id === b.dataset.id; })[0], false); }; });
+}
+
+/* ---------- CSV for the accountant ---------- */
+function exportCsv(){
+  var head = ['Date','Supplier','Supplier ABN','Invoice no','Category','Type','BAS label','Description','Total (incl GST)','GST','Ex GST','GST treatment','Status','Due','Paid on','Payment method','Receipt attached'];
+  var q = function(v){ v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var lines = [head.join(',')].concat(EXP.slice().reverse().map(function(x){
+    var s = SUP.filter(function(y){ return y.id === x.supplier_id; })[0] || {}, c = catOf(x.category_id) || {}, a = toC(x, 'amount'), g = toC(x, 'gst');
+    return [x.spent_on, s.name || '', s.abn || '', x.invoice_no || '', c.name || '', KIND[c.kind] || '', c.in_bas === false ? 'Not on BAS' : c.kind === 'capital' ? 'G10' : 'G11', x.description || '', (a / 100).toFixed(2), (g / 100).toFixed(2), ((a - g) / 100).toFixed(2),
+      x.gst_mode === 'free' ? 'GST-free' : 'Includes GST', x.status === 'unpaid' ? 'Unpaid' : 'Paid', x.due_on || '', x.paid_on || '', x.method || '', x.receipt_path ? 'Yes' : 'No'].map(q).join(',');
+  }));
+  var blob = new Blob(['﻿' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = (VENUE.name || 'restaurant').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-expenses-' + PERIOD.from + '-to-' + PERIOD.to + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast('Downloaded ' + EXP.length + ' expenses for ' + PERIOD.label);
+}
+
+/* ---------- modal ---------- */
+function modal(title, body, foot){ $('mTitle').textContent = title; $('mBody').innerHTML = body; $('mFoot').innerHTML = foot; $('modal').classList.add('on'); }
+function close(){ $('modal').classList.remove('on'); }
+$('mX').onclick = close;
+$('modal').addEventListener('click', function(e){ if(e.target === $('modal')) close(); });
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && $('modal').classList.contains('on')) close(); });
+
+/* ---------- receipt photo: shrink, upload, read ---------- */
+function shrink(file){
+  if(file.type === 'application/pdf') return Promise.resolve({ blob:file, ext:'pdf', type:'application/pdf' });
+  return new Promise(function(res, rej){
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function(){
+      var m = 1800, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, m / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function(b){ b ? res({ blob:b, ext:'jpg', type:'image/jpeg' }) : rej(new Error('photo')); }, 'image/jpeg', .85);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('photo')); };
+    img.src = url;
+  });
+}
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); }
+function upload(file){
+  return shrink(file).then(function(s){
+    var path = VENUE.id + '/' + new Date().toISOString().slice(0, 7) + '-' + uid() + '.' + s.ext;
+    return raw(SUPABASE_URL + '/storage/v1/object/rd-receipts/' + path, { method:'POST', headers:{ 'Content-Type': s.type, 'x-upsert':'false' }, body: s.blob })
+      .then(function(r){ if(!r.ok) throw { status:r.status }; return { path:path, preview: s.type === 'application/pdf' ? '' : URL.createObjectURL(s.blob) }; });
+  });
+}
+function signed(path){
+  return api('/storage/v1/object/sign/rd-receipts/' + path, { method:'POST', body: JSON.stringify({ expiresIn: 600 }) })
+    .then(function(d){ return SUPABASE_URL + '/storage/v1' + (d.signedURL || d.signedUrl); });
+}
+function readReceipt(path){
+  return raw(SUPABASE_URL + '/functions/v1/rd-receipt', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ venue_id: VENUE.id, path: path, categories: CAT.filter(function(c){ return c.active; }).map(function(c){ return c.name; }) }) })
+    .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw { status:r.status, data:d }; return d; }); });
+}
+
+/* ---------- add / edit an expense ---------- */
+function openExp(x, scan){
+  var isNew = !x; x = x || { spent_on: today(), gst_mode:'gst', status:'paid', method:'card' };
+  var st = { mode: x.gst_mode || 'gst', status: x.status || 'paid', path: x.receipt_path || null, newSup: '' };
+  var supOpts = '<option value="">— Choose supplier —</option>' + SUP.filter(function(s){ return s.active || s.id === x.supplier_id; }).map(function(s){ return '<option value="' + s.id + '"' + (s.id === x.supplier_id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '<option value="__new">+ New supplier…</option>';
+  var catOpts = '<option value="">— Choose category —</option>' + CAT.filter(function(c){ return c.active || c.id === x.category_id; }).map(function(c){ return '<option value="' + c.id + '"' + (c.id === x.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+  modal(isNew ? (scan ? 'Scan a receipt' : 'Add expense') : 'Edit expense',
+    '<div class="rc" id="rcBox"><div class="ph" id="rcPh">🧾</div><div class="t" id="rcT"><b>' + (st.path ? 'Receipt attached' : 'Add a photo of the receipt') + '</b><span class="hint">' + (st.path ? 'Tap View to open it.' : 'Snap it with your phone or choose a file. We’ll read it for you.') + '</span></div>' +
+      '<button class="btn quiet sm" id="rcAdd">' + (st.path ? 'Replace' : '📷 Add photo') + '</button>' + (st.path ? '<button class="btn quiet sm" id="rcView">View</button>' : '') + '</div>' +
+    '<div class="ai" id="aiBox" role="status" aria-live="polite"></div>' +
+    '<div class="row2"><div><label for="fDate">Date</label><input type="date" id="fDate" value="' + esc(x.spent_on) + '"></div><div><label for="fInv">Invoice / receipt no.</label><input type="text" id="fInv" maxlength="60" value="' + esc(x.invoice_no || '') + '"></div></div>' +
+    '<label for="fSup">Supplier</label><select id="fSup">' + supOpts + '</select>' +
+    '<div id="newSupBox" style="display:none"><label for="fNewSup">New supplier name</label><input type="text" id="fNewSup" maxlength="120" placeholder="e.g. Fresh Fruit Co"><label for="fNewAbn">ABN (optional)</label><input type="text" id="fNewAbn" maxlength="20" inputmode="numeric"></div>' +
+    '<label for="fCat">Category</label><select id="fCat">' + catOpts + '</select>' +
+    '<label for="fDesc">What was it for?</label><input type="text" id="fDesc" maxlength="300" placeholder="e.g. Fruit &amp; veg delivery" value="' + esc(x.description || '') + '">' +
+    '<label for="fAmt">Total paid (including GST)</label><input type="text" id="fAmt" inputmode="decimal" placeholder="0.00" value="' + (x.amount != null ? esc((+x.amount).toFixed(2)) : '') + '">' +
+    '<label>GST</label><div class="seg" id="gSeg"><button type="button" data-m="gst">Includes GST</button><button type="button" data-m="free">GST-free</button><button type="button" data-m="custom">Enter GST amount</button></div>' +
+    '<div id="gCustom" style="display:none"><label for="fGst">GST amount</label><input type="text" id="fGst" inputmode="decimal" value="' + (x.gst != null ? esc((+x.gst).toFixed(2)) : '') + '"></div>' +
+    '<p class="calc" id="gCalc"></p>' +
+    '<label>Paid?</label><div class="seg" id="pSeg"><button type="button" data-s="paid">Paid</button><button type="button" data-s="unpaid">Not paid yet</button></div>' +
+    '<div class="row2"><div id="dueBox"><label for="fDue">Due date</label><input type="date" id="fDue" value="' + esc(x.due_on || '') + '"></div><div id="methBox"><label for="fMeth">Paid by</label><select id="fMeth">' + [['card','Card'],['bank','Bank transfer'],['direct_debit','Direct debit'],['cash','Cash'],['other','Other']].map(function(m){ return '<option value="' + m[0] + '"' + (x.method === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div></div>' +
+    '<label for="fNotes">Notes</label><textarea id="fNotes" maxlength="1000">' + esc(x.notes || '') + '</textarea>',
+    (isNew ? '' : '<button class="btn danger sm" id="delBtn">Delete</button>') + (!isNew && x.status === 'unpaid' ? '<button class="btn quiet sm" id="payBtn">Mark paid today</button>' : '') + '<span class="spacer"></span><button class="btn quiet sm" id="cancelBtn">Cancel</button><button class="btn sm" id="saveBtn">Save</button>');
+  function segs(){
+    $('gSeg').querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.m === st.mode); });
+    $('pSeg').querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.s === st.status); });
+    $('gCustom').style.display = st.mode === 'custom' ? '' : 'none';
+    $('dueBox').style.display = st.status === 'unpaid' ? '' : 'none';
+    $('methBox').style.display = st.status === 'paid' ? '' : 'none';
+    calc();
+  }
+  function gstC(){ var a = cents($('fAmt').value); if(isNaN(a)) return NaN; if(st.mode === 'free') return 0; if(st.mode === 'gst') return Math.round(a / 11); return cents($('fGst').value); }
+  function calc(){
+    var a = cents($('fAmt').value), g = gstC();
+    $('gCalc').textContent = isNaN(a) || a <= 0 ? '' : isNaN(g) ? 'Enter the GST amount from the receipt.' : 'GST ' + money(g) + ' · ex GST ' + money(a - g) + (st.mode === 'gst' ? ' (GST is 1/11 of the total)' : '');
+  }
+  function dueFromSupplier(){
+    var s = SUP.filter(function(y){ return y.id === $('fSup').value; })[0];
+    if(st.status === 'unpaid' && s && s.terms_days != null && !$('fDue').value){ var d = new Date($('fDate').value || today()); d.setDate(d.getDate() + s.terms_days); $('fDue').value = iso(d); }
+  }
+  function catDefault(){ var c = catOf($('fCat').value); if(c && isNew && !st.touchedGst){ st.mode = c.gst_default === 'free' ? 'free' : 'gst'; segs(); } }
+  $('gSeg').onclick = function(e){ var b = e.target.closest('[data-m]'); if(!b) return; st.mode = b.dataset.m; st.touchedGst = true; if(st.mode === 'custom' && !$('fGst').value){ var a = cents($('fAmt').value); if(!isNaN(a)) $('fGst').value = (Math.round(a / 11) / 100).toFixed(2); } segs(); };
+  $('pSeg').onclick = function(e){ var b = e.target.closest('[data-s]'); if(!b) return; st.status = b.dataset.s; segs(); dueFromSupplier(); };
+  $('fAmt').oninput = calc; $('fGst').oninput = calc;
+  $('fCat').onchange = catDefault;
+  $('fSup').onchange = function(){ $('newSupBox').style.display = this.value === '__new' ? '' : 'none'; if(this.value === '__new') $('fNewSup').focus(); dueFromSupplier(); };
+  $('cancelBtn').onclick = close;
+  segs();
+
+  function setRc(path, preview, isPdf){
+    st.path = path;
+    $('rcPh').outerHTML = preview ? '<img id="rcPh" src="' + preview + '" alt="Receipt">' : '<div class="ph" id="rcPh">' + (isPdf ? '📄' : '🧾') + '</div>';
+    $('rcT').innerHTML = '<b>Receipt attached</b><span class="hint">Saved privately, only managers can see it.</span>';
+    $('rcAdd').textContent = 'Replace';
+  }
+  function fill(id, v){ if(v == null || v === '') return; var el = $(id); el.value = v; el.classList.add('filled'); }
+  function applyAi(d){
+    fill('fDate', d.date); fill('fInv', d.invoice_no); fill('fDesc', d.description);
+    if(d.total != null){ fill('fAmt', d.total.toFixed(2)); }
+    if(d.gst_free){ st.mode = 'free'; } else if(d.gst != null && d.total != null){ var exp = Math.round(Math.round(d.total * 100) / 11); if(Math.abs(Math.round(d.gst * 100) - exp) <= 1) st.mode = 'gst'; else { st.mode = 'custom'; fill('fGst', d.gst.toFixed(2)); } }
+    st.touchedGst = true;
+    if(d.category){ var c = CAT.filter(function(c){ return c.name === d.category; })[0]; if(c){ $('fCat').value = c.id; $('fCat').classList.add('filled'); } }
+    if(d.supplier){
+      var key = d.supplier.toLowerCase().replace(/[^a-z0-9]/g, ''), s = SUP.filter(function(s){ var k = s.name.toLowerCase().replace(/[^a-z0-9]/g, ''); return k && (k === key || key.indexOf(k) === 0 || k.indexOf(key) === 0); })[0];
+      if(s){ $('fSup').value = s.id; $('fSup').classList.add('filled'); }
+      else { $('fSup').value = '__new'; $('newSupBox').style.display = ''; fill('fNewSup', d.supplier); fill('fNewAbn', d.abn); }
+    }
+    segs(); dueFromSupplier();
+    var ai = $('aiBox'); ai.className = 'ai on';
+    ai.innerHTML = '✨ Read from the receipt' + (d.confidence === 'low' ? ' — <b>it was hard to read</b>' : '') + '. The green fields were filled in for you, please check them before saving.';
+  }
+  $('rcAdd').onclick = function(){ var f = $('fileIn'); f.value = ''; f.onchange = function(){ if(f.files[0]) gotFile(f.files[0]); }; f.click(); };
+  if($('rcView')) $('rcView').onclick = function(){ var w = window.open('', '_blank'); signed(st.path).then(function(u){ if(w) w.location = u; else location.href = u; }).catch(function(){ if(w) w.close(); toast('Could not open the receipt.'); }); };
+  function gotFile(file){
+    if(file.size > 15 * 1024 * 1024){ toast('That file is too big. Use a photo under 15 MB.'); return; }
+    var ai = $('aiBox'); ai.className = 'ai on busy'; ai.textContent = 'Uploading the receipt…'; $('saveBtn').disabled = true;
+    upload(file).then(function(u){
+      setRc(u.path, u.preview, file.type === 'application/pdf');
+      ai.textContent = '✨ Reading the receipt… this takes a few seconds.';
+      return readReceipt(u.path).then(applyAi).catch(function(e){
+        ai.className = 'ai on err';
+        ai.textContent = e && e.data && e.data.error === 'ai_not_configured' ? 'The receipt is attached. Automatic reading isn’t switched on yet, so please type the details.' : 'The receipt is attached, but we couldn’t read it. Please type the details.';
+      });
+    }).catch(function(){ ai.className = 'ai on err'; ai.textContent = 'The photo didn’t upload. Check your connection and try again.'; })
+      .then(function(){ $('saveBtn').disabled = false; });
+  }
+  if(scan) setTimeout(function(){ $('rcAdd').click(); }, 60);
+
+  if($('delBtn')) $('delBtn').onclick = function(){
+    if(!confirm('Delete this expense? This can’t be undone.')) return;
+    api('/rest/v1/rd_expenses?id=eq.' + encodeURIComponent(x.id), { method:'DELETE' }).then(function(){
+      if(x.receipt_path) raw(SUPABASE_URL + '/storage/v1/object/rd-receipts/' + x.receipt_path, { method:'DELETE' }).catch(function(){});
+      close(); toast('Expense deleted'); return loadExp();
+    }).catch(function(e){ toast(apiErr(e)); });
+  };
+  if($('payBtn')) $('payBtn').onclick = function(){
+    api('/rest/v1/rd_expenses?id=eq.' + encodeURIComponent(x.id), { method:'PATCH', body: JSON.stringify({ status:'paid', paid_on: today() }) })
+      .then(function(){ close(); toast('Marked as paid'); return loadExp(); }).catch(function(e){ toast(apiErr(e)); });
+  };
+  $('saveBtn').onclick = function(){
+    var a = cents($('fAmt').value), g = gstC(), date = $('fDate').value;
+    if(!date){ toast('Choose the date.'); return; }
+    if(isNaN(a) || a <= 0){ toast('Enter the total amount.'); $('fAmt').focus(); return; }
+    if(isNaN(g) || g < 0){ toast('Enter the GST amount.'); return; }
+    if(g > a){ toast('GST can’t be more than the total.'); return; }
+    if(st.mode === 'custom' && g > Math.round(a / 11) + 1 && !confirm('That GST is more than 1/11 of the total. Save it anyway?')) return;
+    var supP = Promise.resolve($('fSup').value || null);
+    if($('fSup').value === '__new'){
+      var nm = $('fNewSup').value.trim(); if(!nm){ toast('Type the new supplier’s name.'); $('fNewSup').focus(); return; }
+      var ex = SUP.filter(function(s){ return s.name.toLowerCase() === nm.toLowerCase(); })[0];
+      supP = ex ? Promise.resolve(ex.id) : api('/rest/v1/rd_suppliers', { method:'POST', headers:{ Prefer:'return=representation' }, body: JSON.stringify({ venue_id: VENUE.id, name: nm, abn: ($('fNewAbn').value || '').replace(/[^0-9 ]/g, '') || null }) })
+        .then(function(r){ SUP.push(r[0]); SUP.sort(function(p, q){ return p.name.localeCompare(q.name); }); renderSup(); return r[0].id; });
+    }
+    $('saveBtn').disabled = true;
+    supP.then(function(sid){
+      var body = { supplier_id: sid, category_id: $('fCat').value || null, spent_on: date, invoice_no: $('fInv').value.trim() || null, description: $('fDesc').value.trim() || null,
+        amount: (a / 100).toFixed(2), gst: (g / 100).toFixed(2), gst_mode: st.mode, status: st.status,
+        due_on: st.status === 'unpaid' ? ($('fDue').value || null) : null, paid_on: st.status === 'paid' ? (x.paid_on || date) : null,
+        method: st.status === 'paid' ? $('fMeth').value : null, receipt_path: st.path, notes: $('fNotes').value.trim() || null };
+      if(isNew){ body.venue_id = VENUE.id; return api('/rest/v1/rd_expenses', { method:'POST', body: JSON.stringify(body) }); }
+      return api('/rest/v1/rd_expenses?id=eq.' + encodeURIComponent(x.id), { method:'PATCH', body: JSON.stringify(body) });
+    }).then(function(){
+      if(!isNew && x.receipt_path && x.receipt_path !== st.path) raw(SUPABASE_URL + '/storage/v1/object/rd-receipts/' + x.receipt_path, { method:'DELETE' }).catch(function(){});
+      close(); toast(isNew ? 'Expense saved' : 'Changes saved');
+      if(date < PERIOD.from || date > PERIOD.to) toast('Saved — it’s dated outside ' + PERIOD.label + ', so it shows in that period.');
+      return loadExp();
+    }).catch(function(e){ toast(apiErr(e)); }).then(function(){ var b = $('saveBtn'); if(b) b.disabled = false; });
+  };
+}
+
+/* ---------- Suppliers ---------- */
+function renderSup(){
+  var spend = {}; EXP.forEach(function(x){ if(x.supplier_id) spend[x.supplier_id] = (spend[x.supplier_id] || 0) + toC(x, 'amount'); });
+  var owed = {}; UNPAID.forEach(function(x){ if(x.supplier_id) owed[x.supplier_id] = (owed[x.supplier_id] || 0) + toC(x, 'amount'); });
+  $('pSup').innerHTML = '<div class="acts"><button class="btn" id="supAdd">+ Add supplier</button></div>' +
+    '<div class="list">' + (SUP.length ? SUP.map(function(s){
+      return '<div class="item"><div class="item-b"><div class="item-n">' + esc(s.name) + (s.active ? '' : ' <span class="pill">Hidden</span>') + (owed[s.id] ? ' <span class="pill warn">Owe ' + money(owed[s.id]) + '</span>' : '') + '</div>' +
+        '<div class="item-d">' + [s.abn ? 'ABN ' + esc(s.abn) : '', s.contact ? esc(s.contact) : '', s.phone ? esc(s.phone) : '', s.email ? esc(s.email) : '', s.terms_days != null ? 'Pays in ' + s.terms_days + ' days' : ''].filter(Boolean).join(' · ') + '</div></div>' +
+        '<button class="btn quiet sm" data-sup="' + s.id + '">Edit</button></div>';
+    }).join('') : '<div class="empty"><b>No suppliers yet</b>Add the people you buy from. They’re also added automatically when you scan a receipt.</div>') + '</div>';
+  $('supAdd').onclick = function(){ openSup(null); };
+  $('pSup').querySelectorAll('[data-sup]').forEach(function(b){ b.onclick = function(){ openSup(SUP.filter(function(s){ return s.id === b.dataset.sup; })[0]); }; });
+}
+function openSup(s){
+  var isNew = !s; s = s || { active:true };
+  modal(isNew ? 'Add supplier' : 'Edit supplier',
+    '<label for="sN">Name</label><input type="text" id="sN" maxlength="120" value="' + esc(s.name || '') + '">' +
+    '<div class="row2"><div><label for="sA">ABN</label><input type="text" id="sA" maxlength="20" inputmode="numeric" value="' + esc(s.abn || '') + '"></div><div><label for="sT">Payment terms (days)</label><input type="number" id="sT" min="0" max="365" placeholder="e.g. 14" value="' + (s.terms_days != null ? s.terms_days : '') + '"></div></div>' +
+    '<label for="sC">Contact person</label><input type="text" id="sC" maxlength="120" value="' + esc(s.contact || '') + '">' +
+    '<div class="row2"><div><label for="sE">Email</label><input type="email" id="sE" maxlength="160" value="' + esc(s.email || '') + '"></div><div><label for="sP">Phone</label><input type="text" id="sP" maxlength="40" inputmode="tel" value="' + esc(s.phone || '') + '"></div></div>' +
+    '<label for="sNo">Notes</label><textarea id="sNo" maxlength="1000" placeholder="Order days, account number, delivery times…">' + esc(s.notes || '') + '</textarea>' +
+    (isNew ? '' : '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="sAct"' + (s.active ? ' checked' : '') + ' style="width:20px;height:20px"> Show in the supplier list</label>'),
+    (isNew ? '' : '<button class="btn danger sm" id="sDel">Delete</button>') + '<span class="spacer"></span><button class="btn quiet sm" id="sCan">Cancel</button><button class="btn sm" id="sSave">Save</button>');
+  $('sCan').onclick = close;
+  if($('sDel')) $('sDel').onclick = function(){
+    if(!confirm('Delete ' + s.name + '? Their past expenses stay, just without a supplier name. To keep the name, untick “Show in the supplier list” instead.')) return;
+    api('/rest/v1/rd_suppliers?id=eq.' + encodeURIComponent(s.id), { method:'DELETE' }).then(function(){ close(); toast('Supplier deleted'); return loadRef().then(loadExp); }).catch(function(e){ toast(apiErr(e)); });
+  };
+  $('sSave').onclick = function(){
+    var nm = $('sN').value.trim(); if(!nm){ toast('Type the supplier’s name.'); return; }
+    var t = $('sT').value === '' ? null : Math.max(0, Math.min(365, parseInt($('sT').value, 10) || 0));
+    var body = { name: nm, abn: ($('sA').value || '').replace(/[^0-9 ]/g, '') || null, terms_days: t, contact: $('sC').value.trim() || null, email: $('sE').value.trim() || null, phone: $('sP').value.trim() || null, notes: $('sNo').value.trim() || null };
+    if(!isNew) body.active = $('sAct').checked;
+    var p = isNew ? api('/rest/v1/rd_suppliers', { method:'POST', body: JSON.stringify(Object.assign({ venue_id: VENUE.id }, body)) }) : api('/rest/v1/rd_suppliers?id=eq.' + encodeURIComponent(s.id), { method:'PATCH', body: JSON.stringify(body) });
+    p.then(function(){ close(); toast('Supplier saved'); return loadRef().then(renderExp); }).catch(function(e){ toast(apiErr(e)); });
+  };
+}
+
+/* ---------- Categories ---------- */
+function renderCat(){
+  $('pCat').innerHTML = '<div class="sec"><div class="sec-h"><h2>Your categories</h2></div><p class="hint">Rename them, add your own or hide the ones you don’t use. “Equipment (capital)” purchases go in G10 on a full BAS; everything else goes in G11, apart from categories you leave out of BAS, such as wages. The GST setting is only a starting point for new expenses — you can change it on each one.</p></div>' +
+    '<div class="acts"><button class="btn" id="catAdd">+ Add category</button></div>' +
+    '<div class="list">' + CAT.map(function(c){
+      return '<div class="item"><div class="item-b"><div class="item-n">' + esc(c.name) + (c.active ? '' : ' <span class="pill">Hidden</span>') + '</div><div class="item-d">' + KIND[c.kind] + ' · ' + (c.gst_default === 'free' ? 'Usually GST-free' : 'Usually includes GST') + (c.in_bas === false ? ' · Left out of BAS' : '') + '</div></div><button class="btn quiet sm" data-cat="' + c.id + '">Edit</button></div>';
+    }).join('') + '</div>';
+  $('catAdd').onclick = function(){ openCat(null); };
+  $('pCat').querySelectorAll('[data-cat]').forEach(function(b){ b.onclick = function(){ openCat(catOf(b.dataset.cat)); }; });
+}
+function openCat(c){
+  var isNew = !c; c = c || { kind:'expense', gst_default:'gst', active:true };
+  modal(isNew ? 'Add category' : 'Edit category',
+    '<label for="cN">Name</label><input type="text" id="cN" maxlength="60" value="' + esc(c.name || '') + '">' +
+    '<label for="cK">Type</label><select id="cK">' + Object.keys(KIND).map(function(k){ return '<option value="' + k + '"' + (c.kind === k ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select>' +
+    '<p class="hint">Cost of sales: what goes into what you sell (food, drinks, packaging). Equipment: things that last for years (fridges, ovens, furniture).</p>' +
+    '<label for="cG">GST usually</label><select id="cG"><option value="gst"' + (c.gst_default === 'gst' ? ' selected' : '') + '>Includes GST</option><option value="free"' + (c.gst_default === 'free' ? ' selected' : '') + '>GST-free</option></select>' +
+    '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="cBas"' + (c.in_bas !== false ? ' checked' : '') + ' style="width:20px;height:20px"> Include in BAS purchases (G10 / G11)</label><p class="hint">Untick for wages, super, loan repayments, tax payments and money you take out for yourself. They don’t go in G10 or G11.</p>' +
+    (isNew ? '' : '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="cAct"' + (c.active ? ' checked' : '') + ' style="width:20px;height:20px"> Show when adding expenses</label>'),
+    '<span class="spacer"></span><button class="btn quiet sm" id="cCan">Cancel</button><button class="btn sm" id="cSave">Save</button>');
+  $('cCan').onclick = close;
+  $('cSave').onclick = function(){
+    var nm = $('cN').value.trim(); if(!nm){ toast('Type a name.'); return; }
+    var body = { name: nm, kind: $('cK').value, gst_default: $('cG').value, in_bas: $('cBas').checked };
+    if(!isNew) body.active = $('cAct').checked; else body.sort = (CAT.reduce(function(m, x){ return Math.max(m, x.sort || 0); }, 0)) + 10;
+    var p = isNew ? api('/rest/v1/rd_expense_categories', { method:'POST', body: JSON.stringify(Object.assign({ venue_id: VENUE.id }, body)) }) : api('/rest/v1/rd_expense_categories?id=eq.' + encodeURIComponent(c.id), { method:'PATCH', body: JSON.stringify(body) });
+    p.then(function(){ close(); toast('Category saved'); return loadRef().then(renderExp); }).catch(function(e){ toast(apiErr(e)); });
+  };
+}
+
+/* ---------- start ---------- */
+var s = readSess();
+if(s && s.access_token){
+  SESSION = s;
+  boot().catch(function(e){ if(e && e.msg != null){ $('gMsg').textContent = e.msg; } else { $('gMsg').textContent = 'Please sign in again.'; try { localStorage.removeItem('rd_mgr_session'); } catch(x){} SESSION = null; $('gLogin').style.display = ''; } });
+}
+})();
+</script>
+</body>
+</html>
