@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Menu Snap · Webescapade (private)</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d0d16">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#0d0d16;--p:#14141f;--p2:#1b1b29;--line:#2a2a3c;--t:#ececf6;--m:#9a99b4;--a:#8b5cf6;--a2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--grad:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:18px 16px 120px}
+h1{font-size:22px;margin:4px 0 2px;letter-spacing:-.01em}
+h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--m);margin:0 0 18px;font-size:14px}
+.card{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--grad);font-size:12px;font-weight:700;color:#fff}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:600;background:var(--p2);border:1px solid var(--line)}
+.btn.pri{background:var(--grad);border:0;color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{padding:7px 10px;font-size:13px;border-radius:9px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg label{flex:1;text-align:center;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:14px;color:var(--m)}
+.seg input{display:none}
+.seg input:checked+span{color:#fff}
+.seg label:has(input:checked){background:#2d2b4a}
+input[type=text],input[type=email],input[type=password],textarea{width:100%;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+input:focus,textarea:focus{border-color:var(--a)}
+textarea{resize:vertical;min-height:44px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px;margin:12px 0}
+.th{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--p2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--m)}
+.th img{width:100%;height:100%;object-fit:cover}
+.th b{position:absolute;left:5px;top:5px;background:#000a;border-radius:6px;padding:1px 6px;font-size:11px;color:#fff}
+.th button{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:14px;line-height:1}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:16px;text-align:center;color:var(--m)}
+.big{display:flex;gap:10px}
+.big .btn{flex:1;padding:16px 10px}
+.status{margin-top:10px;font-size:14px;color:var(--m)}
+.status.bad{color:var(--bad)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff4;border-top-color:#fff;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+.sec{border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
+.sec-h{display:flex;gap:8px;align-items:center;padding:10px;background:var(--p2)}
+.sec-h input{font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.it{display:grid;grid-template-columns:1fr 92px 30px;gap:6px;padding:10px;border-top:1px solid var(--line)}
+.it .d{grid-column:1/3}
+.it input.pr{text-align:right}
+.x{border:0;background:none;color:var(--m);font-size:18px;padding:0}
+.warn{grid-column:1/4;font-size:12px;color:var(--warn)}
+.note{font-size:13px;color:var(--m);background:var(--p2);border-radius:10px;padding:10px 12px;margin-top:10px;white-space:pre-wrap}
+.check{margin-top:12px;padding:12px;border-radius:12px;font-size:14px}
+.check.ok{background:#0f2a22;color:var(--ok)}
+.check.no{background:#2e1616;color:var(--bad)}
+.dl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dl .btn{padding:14px 10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#22223a;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.hide{display:none!important}
+a{color:var(--a2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Menu <span>Snap</span></h1>
+  <p class="sub">Private tool · photograph a menu or price list → tidy it → download a Word or PDF file the Site Builder's <b>Import menu</b> reads perfectly.</p>
+
+  <!-- sign in -->
+  <div class="card hide" id="login">
+    <h2>Sign in</h2>
+    <p class="sub" style="margin-bottom:10px">Use your Site Builder login.</p>
+    <div style="display:grid;gap:8px">
+      <input type="email" id="em" placeholder="Email" autocomplete="username">
+      <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
+      <button class="btn pri" id="go-login">Sign in</button>
+      <div class="status" id="login-st"></div>
+    </div>
+  </div>
+
+  <div id="app" class="hide">
+    <!-- 1 photos -->
+    <div class="card">
+      <h2><span class="n">1</span> Photos of the menu</h2>
+      <div class="seg" style="margin-bottom:12px">
+        <label><input type="radio" name="kind" value="menu" checked><span>Restaurant menu</span></label>
+        <label><input type="radio" name="kind" value="prices"><span>Price list / products</span></label>
+      </div>
+      <div class="big">
+        <button class="btn pri" id="cam">📷 Take photo</button>
+        <button class="btn" id="pick">🖼 Photos / PDF</button>
+      </div>
+      <input type="file" id="f-cam" accept="image/*" capture="environment" class="hide">
+      <input type="file" id="f-pick" accept="image/*,application/pdf" multiple class="hide">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="drop" id="drop">One photo per page, in order. Close-up and straight-on reads best.<br><small>You can also drop files here on a computer.</small></div>
+      <div style="margin-top:12px"><input type="text" id="hint" placeholder="Optional note for the AI, e.g. “only the dinner side”, “ignore the wine list”"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn pri" id="read" disabled style="flex:1">✨ Read the menu</button>
+        <button class="btn" id="clear-ph">Clear</button>
+      </div>
+      <div class="status" id="read-st"></div>
+    </div>
+
+    <!-- 2 check -->
+    <div class="card hide" id="edit">
+      <h2><span class="n">2</span> Check &amp; tidy</h2>
+      <input type="text" id="biz" placeholder="Business name (goes at the top of the file)">
+      <div id="secs"></div>
+      <div class="row"><button class="btn sm" id="add-sec">+ Section</button><button class="btn sm" id="redo">Start again</button></div>
+      <div class="note hide" id="notes"></div>
+      <div class="check" id="check"></div>
+    </div>
+
+    <!-- 3 export -->
+    <div class="card hide" id="out">
+      <h2><span class="n">3</span> Get the file</h2>
+      <div class="dl">
+        <button class="btn pri" id="dl-docx">⬇ Word (.docx)</button>
+        <button class="btn pri" id="dl-pdf">⬇ PDF</button>
+        <button class="btn" id="copy">📋 Copy text</button>
+        <button class="btn" id="share">↗ Share / save</button>
+      </div>
+      <p class="sub" style="margin:12px 0 0">In the Site Builder: <b>Sections → Menu → Import menu</b>, then drop the file in — or paste the copied text into the same box.</p>
+    </div>
+
+    <p class="sub" style="text-align:center">Signed in as <span id="who"></span> · <a href="#" id="out-btn">Sign out</a> · <a href="./">Open Site Builder</a></p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+window.WB = window.WB || {};
+/* Copied from builder/index.html so this page tests its output with the real importer. */
+/* =====================================================================
+   Menu / price list import — reads a PDF, Word (.docx) or pasted text on the
+   customer's own device (same reader as Restaurant Deluxe; no server, no AI)
+   and returns { categories: [{ title, dishes: [{ name, desc, price }] }] }.
+   ===================================================================== */
+(function () {
+  'use strict';
+  var MI_SECTIONS = /^(entr[\u00e9e]es?|starters?|to (start|share|begin|finish|drink)|small plates?|large plates?|snacks?|nibbles?|raw|oysters?|salads?|soups?|mains?|main courses?|from the (grill|land|sea)|grill|seafood|meat|pizze?a?s?|pastas?|risotto|sides?|vegetables?|desserts?|sweets?|cheeses?|drinks?|beverages?|cocktails?|wines?|beer|kids?|children|set menu|tasting menu|degustation|breakfast|brunch|lunch|dinner|supper|specials?)\b/i;
+  var MI_FOOTER   = /(allerg|dietar|surcharge|include[ds]? gst|prices? (are|include|subject)|public holiday|service charge|gratuit|10%|15%|please (advise|inform|note)|subject to)/i;
+  var MI_PRICE    = /^([\s\S]*?)(\$\s?\d[\d.,]*(?:\s?(?:ea|each|pp|dozen|doz|per person))?|\bMP\b|\bP\.?O\.?A\.?\b|market price)\s*$/i;
+  var MI_PRICEISH = /^(\$|mp$|p\.?o\.?a|\d)/i;
+
+  function itemsToWords(items){
+    var out = [];
+    (items || []).forEach(function(it){
+      var s = it.str; if(s == null || !/\S/.test(s)) return;
+      var tr = it.transform || [1,0,0,1,0,0];
+      var x = tr[4] || 0, y = -(tr[5] || 0), w = it.width || 0;
+      out.push({ x:x, y:y, xM:x + w, t:s.replace(/\s+/g,' ').trim() });
+    });
+    return out;
+  }
+  function groupRows(ws){
+    var rows = [];
+    ws.slice().sort(function(a,b){ return a.y - b.y || a.x - b.x; }).forEach(function(w){
+      var r = null;
+      for(var i=0;i<rows.length;i++){ if(Math.abs(rows[i].y - w.y) <= 4){ r = rows[i]; break; } }
+      if(!r){ r = { y:w.y, ws:[] }; rows.push(r); }
+      r.ws.push(w);
+    });
+    return rows;
+  }
+  function rowText(ws){
+    return ws.slice().sort(function(a,b){ return a.x - b.x; }).map(function(w){ return w.t; }).join(' ').replace(/\s+/g,' ').trim();
+  }
+  /* columns are found from where NAMES/DESCRIPTIONS start (prices are ignored,
+     since they're right-aligned and would masquerade as extra columns) */
+  function detectColumnStarts(words){
+    var edges = [];
+    groupRows(words).forEach(function(r){
+      var ws = r.ws.slice().sort(function(a,b){ return a.x - b.x; });
+      ws.forEach(function(w){
+        if(MI_PRICEISH.test(w.t)) return;
+        var hasLeft = ws.some(function(o){ return o.x < w.x && Math.abs(w.x - o.xM) < 14; });
+        if(!hasLeft) edges.push(w.x);
+      });
+    });
+    edges.sort(function(a,b){ return a-b; });
+    var clusters = [];
+    edges.forEach(function(x){
+      var c = null;
+      for(var i=0;i<clusters.length;i++){ if(Math.abs(clusters[i].x - x) <= 6){ c = clusters[i]; break; } }
+      if(!c){ c = { x:x, xs:[] }; clusters.push(c); }
+      c.xs.push(x); c.x = c.xs.reduce(function(a,b){ return a+b; },0)/c.xs.length;
+    });
+    if(!clusters.length) return [0];
+    clusters.sort(function(a,b){ return b.xs.length - a.xs.length; });
+    var top = clusters[0].xs.length, starts = [];
+    clusters.forEach(function(c){
+      if(c.xs.length >= Math.max(3, 0.25*top) && starts.every(function(s){ return Math.abs(c.x - s) > 120; })) starts.push(c.x);
+    });
+    starts.sort(function(a,b){ return a-b; });
+    return starts.length ? starts : [0];
+  }
+  function wordsToLines(words){
+    if(!words.length) return [];
+    var starts = detectColumnStarts(words);
+    function colOf(x){ var idx = 0; for(var i=0;i<starts.length;i++){ if(x >= starts[i]-8) idx = i; } return idx; }
+    var byCol = {};
+    words.forEach(function(w){ var c = colOf(w.x); (byCol[c] = byCol[c] || []).push(w); });
+    var lines = [];
+    Object.keys(byCol).forEach(function(c){
+      groupRows(byCol[c]).forEach(function(r){ lines.push({ col:+c, y:r.y, text:rowText(r.ws) }); });
+    });
+    return lines;
+  }
+  function textToLines(text){
+    var lines = [];
+    String(text || '').split(/\r?\n/).forEach(function(l, i){
+      l = l.replace(/[ \t]+/g,' ').trim();
+      if(l) lines.push({ col:0, y:i, text:l });
+    });
+    return lines;
+  }
+  function tidyTitle(t){
+    return t.replace(/\s+/g,' ').trim().toLowerCase().replace(/(^|[\s\-\/&(])(\S)/g, function(m,a,c){ return a + c.toUpperCase(); });
+  }
+  function isAllCapsShort(l){
+    var letters = l.replace(/[^A-Za-z]/g,'');
+    return letters.length >= 3 && l.length <= 34 && !/\d/.test(l) && l.indexOf('$') < 0 && l === l.toUpperCase();
+  }
+  function normPrice(p){ return p.replace(/\s+/g,' ').trim().replace(/\$\s+/,'$').replace(/^mp$/i,'MP'); }
+  function mapDish(d){ return { name:d.name, desc:d.desc, price:d.price }; }
+
+  function linesToMenu(lines){
+    lines = (lines || []).slice();
+    lines.forEach(function(ln){
+      var t = ln.text;
+      ln.priceM = t.match(MI_PRICE);
+      ln.footer = MI_FOOTER.test(t) && !ln.priceM;
+      ln.hdr = (MI_SECTIONS.test(t) || isAllCapsShort(t)) && !ln.priceM && t.length <= 40;
+    });
+    lines.sort(function(a,b){ return a.y - b.y || a.col - b.col; });
+    var headers = lines.filter(function(l){ return l.hdr && !l.footer; });
+    var started = null;
+    for(var i=0;i<lines.length;i++){ if(!lines[i].footer && (lines[i].hdr || lines[i].priceM)){ started = lines[i].y; break; } }
+
+    function sectionFor(d){
+      /* nearest heading above the item in the SAME column; else the nearest above in any column */
+      function near(list){ var best = null; list.forEach(function(h){ if(h.y <= d.y + 0.5 && (best === null || h.y > best.y + 0.5)) best = h; }); return best; }
+      return near(headers.filter(function(h){ return h.col === d.col; })) || near(headers);
+    }
+
+    var dishes = [], cols = {};
+    lines.forEach(function(l){ cols[l.col] = true; });
+    Object.keys(cols).map(Number).sort(function(a,b){ return a-b; }).forEach(function(col){
+      var cur = null;
+      lines.filter(function(l){ return l.col === col; }).forEach(function(ln){
+        if(started !== null && ln.y < started - 0.5) return;   /* skip the title block */
+        if(ln.footer) return;
+        if(ln.hdr){ cur = null; return; }
+        if(ln.priceM){
+          var name = ln.priceM[1].replace(/[.\s\-\u2013\u2014]+$/,'').trim();
+          var price = normPrice(ln.priceM[2]);
+          if(!name && cur && !cur.price){ cur.price = price; return; }   /* price on its own line */
+          cur = { col:col, y:ln.y, name:name || 'Dish', price:price, desc:'' };
+          dishes.push(cur);
+        } else {
+          if(cur) cur.desc = cur.desc ? (cur.desc + ' ' + ln.text) : ln.text;   /* description */
+          else { cur = { col:col, y:ln.y, name:ln.text, price:'', desc:'' }; dishes.push(cur); }
+        }
+      });
+    });
+
+    dishes.forEach(function(d){ d.sec = sectionFor(d); });
+    var seen = [], out = [];
+    headers.slice().sort(function(a,b){ var pa = Math.floor(a.y / 100000), pb = Math.floor(b.y / 100000); return pa - pb || a.col - b.col || a.y - b.y; }).forEach(function(h){ if(seen.indexOf(h) < 0) seen.push(h); });
+    var orphans = dishes.filter(function(d){ return !d.sec; });
+    if(orphans.length){ orphans.sort(function(a,b){ return a.col - b.col || a.y - b.y; }); out.push({ title:'Menu', dishes:orphans.map(mapDish) }); }
+    seen.forEach(function(h){
+      var ds = dishes.filter(function(d){ return d.sec === h; });
+      ds.sort(function(a,b){ return a.col - b.col || a.y - b.y; });
+      if(ds.length) out.push({ title: tidyTitle(h.text), dishes: ds.map(mapDish) });
+    });
+    return { categories: out };
+  }
+
+
+  const LIBS = {
+    pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    pdfWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+    docx: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'
+  };
+  const loaded = {};
+  function load(src) {
+    if (!loaded[src]) loaded[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete loaded[src]; rej(new Error('Could not load the document reader. Check your internet and try again.')); }; document.head.appendChild(s); });
+    return loaded[src];
+  }
+  async function readPdfLines(file) {
+    await load(LIBS.pdf);
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfWorker;
+    const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    let out = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const tc = await (await pdf.getPage(n)).getTextContent();
+      out = out.concat(wordsToLines(itemsToWords(tc.items)).map((l) => Object.assign(l, { y: l.y + n * 100000 })));
+    }
+    return out;
+  }
+  async function readDocxText(file) {
+    await load(LIBS.docx);
+    const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return r.value;
+  }
+  function count(m) { return m.categories.reduce((a, c) => a + c.dishes.length, 0); }
+  function check(m) {
+    if (!m || !m.categories || !m.categories.length || !count(m)) throw new Error('We couldn’t pick out any items. Make sure each item has a price like $24, or paste the text instead.');
+    return m;
+  }
+  WB.DocReader = { pdfLines: readPdfLines, docxText: readDocxText };
+  WB.MenuImport = {
+    async fromFile(file) {
+      const name = (file.name || '').toLowerCase();
+      if (name.endsWith('.pdf') || file.type === 'application/pdf') return check(linesToMenu(await readPdfLines(file)));
+      if (name.endsWith('.docx')) return check(linesToMenu(textToLines(await readDocxText(file))));
+      if (name.endsWith('.txt') || /^text\//.test(file.type)) return check(linesToMenu(textToLines(await file.text())));
+      if (name.endsWith('.doc')) throw new Error('Old .doc files can’t be read — please save it as .docx or PDF, or paste the text.');
+      throw new Error('Please choose a PDF, a Word (.docx) or a text file.');
+    },
+    fromText(text) { return check(linesToMenu(textToLines(text))); },
+    count
+  };
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const SB_URL = 'https://tehxobdokbvqtwtgqzrh.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let toastT; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+const KEY = 'menu-snap-last';
+
+/* ---------- sign in ---------- */
+async function boot(){
+  const { data } = await sb.auth.getSession();
+  if (data.session){ $('#who').textContent = data.session.user.email; $('#login').classList.add('hide'); $('#app').classList.remove('hide'); restore(); }
+  else { $('#app').classList.add('hide'); $('#login').classList.remove('hide'); }
+}
+$('#go-login').onclick = async () => {
+  const st = $('#login-st'); st.className = 'status'; st.textContent = 'Signing in…';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  if (error){ st.className = 'status bad'; st.textContent = error.message; return; }
+  $('#pw').value = ''; st.textContent = ''; boot();
+};
+$('#out-btn').onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); boot(); };
+
+/* ---------- photos ---------- */
+let files = []; // {type, data(base64), url, name}
+function shrink(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => {
+      const MAX = 2000, s = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const d = c.toDataURL('image/jpeg', 0.85);
+      res({ type: 'image/jpeg', data: d.split(',')[1], url: d, name: file.name });
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not open ' + (file.name || 'that photo'))); };
+    im.src = url;
+  });
+}
+function readPdf(file){
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ type: 'application/pdf', data: String(r.result).split(',')[1], url: '', name: file.name }); r.onerror = rej; r.readAsDataURL(file); });
+}
+async function addFiles(list){
+  for (const f of Array.from(list || [])){
+    try {
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)){ if (f.size > 20e6) { toast('PDF too big (max 20 MB)'); continue; } files.push(await readPdf(f)); }
+      else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)) files.push(await shrink(f));
+    } catch (e){ toast(e.message); }
+  }
+  if (files.length > 10){ files = files.slice(0, 10); toast('Max 10 pages at a time'); }
+  drawThumbs();
+}
+function drawThumbs(){
+  $('#thumbs').innerHTML = files.map((f, i) => `<div class="th">${f.url ? `<img src="${f.url}" alt="">` : '📄 PDF'}<b>${i + 1}</b><button data-i="${i}" aria-label="Remove">×</button></div>`).join('');
+  $('#read').disabled = !files.length;
+  $('#drop').classList.toggle('hide', !!files.length);
+}
+$('#thumbs').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b){ files.splice(+b.dataset.i, 1); drawThumbs(); } };
+$('#cam').onclick = () => $('#f-cam').click();
+$('#pick').onclick = () => $('#f-pick').click();
+$('#f-cam').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+$('#f-pick').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+$('#drop').ondragover = (e) => e.preventDefault();
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+$('#clear-ph').onclick = () => { files = []; drawThumbs(); };
+
+/* ---------- read with AI ---------- */
+let menu = null; // { business, categories:[{title, items:[{name,desc,price,price_note}]}], notes }
+$('#read').onclick = async () => {
+  const st = $('#read-st'), btn = $('#read');
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading ' + files.length + ' page' + (files.length > 1 ? 's' : '') + '… (about 20–60 seconds)';
+  btn.disabled = true;
+  try {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) throw new Error('Signed out — please sign in again.');
+    const r = await fetch(SB_URL + '/functions/v1/menu-snap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token },
+      body: JSON.stringify({ kind: document.querySelector('input[name=kind]:checked').value, hint: $('#hint').value.trim(), files: files.map((f) => ({ type: f.type, data: f.data })) })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+    menu = { business: j.business || '', notes: j.notes || '', categories: (j.categories || []).map((c) => ({ title: c.title || 'Menu', items: (c.items || []).map((it) => ({ name: it.name || '', desc: it.desc || '', price: normPrice(it.price), price_note: it.price_note || '' })) })) };
+    const n = menu.categories.reduce((a, c) => a + c.items.length, 0);
+    st.textContent = '✓ Found ' + n + ' items in ' + menu.categories.length + ' sections.';
+    save(); drawEdit(); $('#edit').scrollIntoView({ behavior: 'smooth' });
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
+  btn.disabled = !files.length;
+};
+
+/* ---------- edit ---------- */
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(menu)); } catch (e) {} }
+function restore(){ try { const m = JSON.parse(localStorage.getItem(KEY) || 'null'); if (m && m.categories){ menu = m; drawEdit(); } } catch (e) {} }
+function drawEdit(){
+  if (!menu){ $('#edit').classList.add('hide'); $('#out').classList.add('hide'); return; }
+  $('#edit').classList.remove('hide'); $('#out').classList.remove('hide');
+  $('#biz').value = menu.business || '';
+  $('#secs').innerHTML = menu.categories.map((c, ci) => `
+    <div class="sec" data-ci="${ci}">
+      <div class="sec-h"><input type="text" data-f="title" value="${esc(c.title)}" placeholder="SECTION"><button class="x" data-act="del-sec" title="Delete section">🗑</button></div>
+      <div class="warn" data-swarn style="padding:0 10px"></div>
+      ${c.items.map((it, ii) => `
+        <div class="it" data-ii="${ii}">
+          <input type="text" data-f="name" value="${esc(it.name)}" placeholder="Name">
+          <input type="text" class="pr" data-f="price" value="${esc(it.price)}" placeholder="$0">
+          <button class="x" data-act="del-it" title="Delete">×</button>
+          <textarea class="d" data-f="desc" rows="1" placeholder="Description (optional)">${esc(it.desc + (it.price_note ? (it.desc ? ' ' : '') + '(' + it.price_note + ')' : ''))}</textarea>
+          <div class="warn" data-warn></div>
+        </div>`).join('')}
+      <div style="padding:8px 10px;border-top:1px solid var(--line)"><button class="btn sm" data-act="add-it">+ Item</button></div>
+    </div>`).join('');
+  // price_note folded into desc for editing
+  menu.categories.forEach((c) => c.items.forEach((it) => { if (it.price_note){ it.desc = it.desc + (it.desc ? ' ' : '') + '(' + it.price_note + ')'; it.price_note = ''; } }));
+  $('#notes').classList.toggle('hide', !menu.notes); $('#notes').textContent = menu.notes ? '🤖 AI notes: ' + menu.notes : '';
+  refresh();
+}
+$('#biz').oninput = () => { menu.business = $('#biz').value; save(); refresh(); };
+$('#secs').addEventListener('input', (e) => {
+  const f = e.target.dataset.f; if (!f) return;
+  const ci = +e.target.closest('.sec').dataset.ci, itEl = e.target.closest('.it');
+  if (f === 'title') menu.categories[ci].title = e.target.value;
+  else menu.categories[ci].items[+itEl.dataset.ii][f] = e.target.value;
+  save(); refresh();
+});
+$('#secs').addEventListener('focusout', (e) => { if (e.target.dataset.f === 'price'){ e.target.value = normPrice(e.target.value); e.target.dispatchEvent(new Event('input', { bubbles: true })); } });
+$('#secs').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const ci = +a.closest('.sec').dataset.ci;
+  if (a.dataset.act === 'del-sec'){ if (!confirm('Delete this section?')) return; menu.categories.splice(ci, 1); }
+  if (a.dataset.act === 'del-it') menu.categories[ci].items.splice(+a.closest('.it').dataset.ii, 1);
+  if (a.dataset.act === 'add-it') menu.categories[ci].items.push({ name: '', desc: '', price: '', price_note: '' });
+  save(); drawEdit();
+});
+$('#add-sec').onclick = () => { menu.categories.push({ title: 'NEW SECTION', items: [{ name: '', desc: '', price: '', price_note: '' }] }); save(); drawEdit(); };
+$('#redo').onclick = () => { if (!confirm('Clear this menu and start again?')) return; menu = null; localStorage.removeItem(KEY); files = []; drawThumbs(); drawEdit(); $('#read-st').textContent = ''; window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+/* ---------- making text the builder's importer reads perfectly ----------
+   Importer rules (builder/index.html → WB.MenuImport):
+   - heading = short ALL-CAPS line (≤34 chars, no digits, no $) or a known section word, no price
+   - item    = a line that ENDS with a price ($24, MP, POA)
+   - description = following lines without a price
+   - lines mentioning allergies / surcharge / GST / 10% … are dropped as footers
+   - everything above the first heading/item is treated as the title block */
+const SECT = /^(entr[ée]es?|starters?|to (start|share|begin|finish|drink)|small plates?|large plates?|snacks?|nibbles?|raw|oysters?|salads?|soups?|mains?|main courses?|from the (grill|land|sea)|grill|seafood|meat|pizze?a?s?|pastas?|risotto|sides?|vegetables?|desserts?|sweets?|cheeses?|drinks?|beverages?|cocktails?|wines?|beer|kids?|children|set menu|tasting menu|degustation|breakfast|brunch|lunch|dinner|supper|specials?)\b/i;
+const FOOT = /(allerg|dietar|surcharge|include[ds]? gst|prices? (are|include|subject)|public holiday|service charge|gratuit|10%|15%|please (advise|inform|note)|subject to)/i;
+const ENDPRICE = /(\$\s?\d[\d.,]*(?:\s?(?:ea|each|pp|dozen|doz|per person))?|\bMP\b|\bP\.?O\.?A\.?\b|market price)\s*$/i;
+const tcase = (s) => s.toLowerCase().replace(/(^|[\s\-\/&(])(\S)/g, (m, a, c) => a + c.toUpperCase());
+const scase = (s) => s.toLowerCase().replace(/(^\s*\S|[.!?]\s+\S)/g, (m) => m.toUpperCase());
+const isCaps = (s) => /[A-Z]{3}/.test(s) && s === s.toUpperCase();
+function normPrice(p){
+  p = String(p || '').trim(); if (!p) return '';
+  if (/^(mp|market price)$/i.test(p)) return 'MP';
+  if (/^p\.?o\.?a\.?$/i.test(p)) return 'POA';
+  const m = p.replace(/,/g, '').match(/\$?\s*(\d+(?:\.\d+)?)/); if (!m) return p;
+  const rest = p.slice(p.indexOf(m[0]) + m[0].length).trim().match(/^(ea|each|pp|dozen|doz|per person)\b/i);
+  let n = m[1]; if (/\.\d$/.test(n)) n += '0';
+  return '$' + n + (rest ? ' ' + rest[1].toLowerCase() : '');
+}
+function clean(s){ return String(s || '').replace(/\s+/g, ' ').trim(); }
+const NUMW = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
+function headText(t){
+  let h = clean(t).toUpperCase().replace(/\$/g, '').replace(/&/g, 'AND');
+  if (/\d/.test(h) && !SECT.test(h)) h = h.replace(/\d+/g, (n) => NUMW[+n] || '').replace(/\s+/g, ' ').trim();
+  if (h.replace(/[^A-Z]/g, '').length < 3) h = (h + ' MENU').trim();
+  if (h.length > 34 && !SECT.test(h)) h = h.slice(0, 34).replace(/\s+\S*$/, '');
+  return h;
+}
+function buildLines(m){
+  const out = [], warn = new Map();
+  const W = (it, msg) => { if (!warn.has(it)) warn.set(it, []); warn.get(it).push(msg); };
+  const biz = clean(m.business);
+  if (biz){ let b = isCaps(biz) ? tcase(biz) : biz; b = b.replace(ENDPRICE, '').trim(); out.push({ k: 'title', text: b }); }
+  m.categories.forEach((c) => {
+    const items = c.items.filter((it) => clean(it.name) || clean(it.price));
+    if (!items.length) return;
+    const ht = headText(c.title || 'Menu');
+    out.push({ k: 'head', text: ht });
+    if (ht !== clean(c.title).toUpperCase()) W(c, 'Will import as “' + tcase(ht) + '” (headings must be short, no numbers). Shorten it to choose.');
+    items.forEach((it) => {
+      let name = clean(it.name).replace(/\$/g, '') || 'Item';
+      if (isCaps(name)) name = tcase(name);
+      name = name.replace(/[.\s\-–—]+$/, '');
+      let price = normPrice(it.price);
+      if (!price){ price = 'POA'; W(it, 'No price — will import as “POA”.'); }
+      out.push({ k: 'item', text: name, price });
+      let d = clean(it.desc);
+      if (d){
+        if (isCaps(d)) d = scase(d).replace(/\(([^)]*)\)/g, (m) => m.replace(/\b(vgo?|gfo?|dfo?|vo?|n)\b/gi, (x) => x.toUpperCase()));
+        if (ENDPRICE.test(d)) d = d.replace(/(\$\s?\d[\d.,]*)\s*$/, '($1)');
+        if (SECT.test(d) && d.length <= 40) d = '– ' + d;
+        if (FOOT.test(d)) W(it, 'Description mentions allergies/surcharge/% — the builder skips such lines. Reword it.');
+        out.push({ k: 'desc', text: d });
+      }
+    });
+  });
+  return { lines: out, warn };
+}
+const toText = (lines) => lines.map((l) => (l.k === 'item' ? l.text + ' ' + l.price : l.text)).join('\n');
+
+function refresh(){
+  const { lines, warn } = buildLines(menu);
+  document.querySelectorAll('#secs .it').forEach((el) => {
+    const it = menu.categories[+el.closest('.sec').dataset.ci].items[+el.dataset.ii];
+    el.querySelector('[data-warn]').textContent = (warn.get(it) || []).map((w) => '⚠ ' + w).join(' ');
+  });
+  document.querySelectorAll('#secs .sec').forEach((el) => { const c = menu.categories[+el.dataset.ci]; el.querySelector('[data-swarn]').textContent = (warn.get(c) || []).map((w) => '⚠ ' + w).join(' '); });
+  // run the builder's real importer on our output
+  const ck = $('#check');
+  let res; try { res = WB.MenuImport.fromText(toText(lines)); } catch (e){ ck.className = 'check no'; ck.textContent = '✗ ' + e.message; return; }
+  const want = menu.categories.map((c) => c.items.filter((it) => clean(it.name) || clean(it.price)).length).filter(Boolean);
+  const got = res.categories.map((c) => c.dishes.length);
+  const same = want.length === got.length && want.every((n, i) => n === got[i]);
+  ck.className = 'check ' + (same ? 'ok' : 'no');
+  ck.innerHTML = (same ? '✓ Builder test passed — ' : '⚠ Builder test: ') + 'the Site Builder will import <b>' + WB.MenuImport.count(res) + ' items</b> in <b>' + res.categories.length + ' sections</b> (' + res.categories.map((c) => esc(c.title) + ' ' + c.dishes.length).join(' · ') + ')' + (same ? '.' : '. Expected ' + want.join(' / ') + ' — check the warnings above.');
+}
+
+/* ---------- files ---------- */
+function fname(ext){ const b = clean(menu.business).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'menu'; return b + (/menu|price/.test(b) ? '' : '-menu') + '.' + ext; }
+function download(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+const loaded = {};
+function load(src){ return loaded[src] || (loaded[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete loaded[src]; rej(new Error('Could not load ' + src)); }; document.head.appendChild(s); })); }
+
+const X = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+async function makeDocx(){
+  await load('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  const { lines } = buildLines(menu);
+  const run = (t, o) => `<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.c ? `<w:color w:val="${o.c}"/>` : ''}<w:sz w:val="${o.sz}"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
+  const body = lines.map((l) => {
+    if (l.k === 'title') return `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="240"/></w:pPr>${run(l.text, { b: 1, sz: 40 })}</w:p>`;
+    if (l.k === 'head') return `<w:p><w:pPr><w:spacing w:before="320" w:after="120"/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="999999"/></w:pBdr></w:pPr>${run(l.text, { b: 1, sz: 28 })}</w:p>`;
+    if (l.k === 'item') return `<w:p><w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9000"/></w:tabs><w:spacing w:before="120" w:after="0"/></w:pPr>${run(l.text, { b: 1, sz: 23 })}<w:r><w:tab/></w:r>${run(l.price, { b: 1, sz: 23 })}</w:p>`;
+    return `<w:p><w:pPr><w:spacing w:after="60"/><w:ind w:right="1200"/></w:pPr>${run(l.text, { i: 1, c: '555555', sz: 20 })}</w:p>`;
+  }).join('');
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1200" w:right="1300" w:bottom="1200" w:left="1300" w:header="600" w:footer="600" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+async function makePdf(){
+  await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const { lines } = buildLines(menu);
+  const L = 56, R = 539, W = R - L, BOT = 790; let y = 70;
+  const ascii = (s) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/–|—/g, '-').replace(/…/g, '...');
+  const need = (h) => { if (y + h > BOT){ doc.addPage(); y = 70; } };
+  lines.forEach((l) => {
+    if (l.k === 'title'){ doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.text(ascii(l.text), (L + R) / 2, y, { align: 'center' }); y += 30; return; }
+    if (l.k === 'head'){ need(60); y += 14; doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(0); doc.text(ascii(l.text), L, y); doc.setDrawColor(170); doc.line(L, y + 6, R, y + 6); y += 24; return; }
+    if (l.k === 'item'){
+      need(34); doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(0);
+      const pw = doc.getTextWidth(l.price); let name = ascii(l.text);
+      while (doc.getTextWidth(name) > W - pw - 24 && name.length > 4) name = name.slice(0, -2).trim();
+      doc.text(name, L, y); doc.text(l.price, R, y, { align: 'right' }); y += 15; return;
+    }
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(9.5); doc.setTextColor(90);
+    doc.splitTextToSize(ascii(l.text), W - 70).forEach((t) => { need(14); doc.text(t, L, y); y += 12.5; });
+    y += 3;
+  });
+  return doc.output('blob');
+}
+async function busy(btn, fn){ const t = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>' + t; try { await fn(); } catch (e){ toast(e.message); } btn.disabled = false; btn.textContent = t; }
+$('#dl-docx').onclick = (e) => busy(e.currentTarget, async () => download(await makeDocx(), fname('docx')));
+$('#dl-pdf').onclick = (e) => busy(e.currentTarget, async () => download(await makePdf(), fname('pdf')));
+$('#copy').onclick = async () => { try { await navigator.clipboard.writeText(toText(buildLines(menu).lines)); toast('Copied — paste it into Import menu'); } catch (e){ toast('Copy blocked by the browser'); } };
+$('#share').onclick = (e) => busy(e.currentTarget, async () => {
+  const f = new File([await makeDocx()], fname('docx'), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const p = new File([await makePdf()], fname('pdf'), { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [f, p] })) await navigator.share({ files: [f, p], title: fname('docx') });
+  else { download(f, f.name); download(p, p.name); }
+});
+
+window.MenuSnap = { buildLines, toText, normPrice, makeDocx, makePdf, setMenu: (m) => { menu = m; drawEdit(); } };
+boot();
+})();
+</script>
+</body>
+</html>
