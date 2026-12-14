@@ -20,6 +20,12 @@ The new function reads this secret on the server. No database migration, Storage
 
 Then open Marc’s private studio link, load one photo and make one Standard-quality edit. Review the food and plate before running a full batch. API image editing uses API billing, separately from ChatGPT Plus.
 
+## Sign-in (updated 14 December 2026)
+
+- Photo Studio now uses Marc's Webescapade login, the same as Menu Snap and the Site Builder. Allowed emails: `STUDIO_EMAILS` (default mteleki@gmail.com, marc@webescapade.com). Once signed in on a device, the page connects by itself.
+- The original private access link and studio password still work as a backup.
+- A "My tools" bar (Menu Snap · Photo Studio · Site Builder · CRM) comes from `/builder/my-tools.js`, shared by both tools.
+
 ## Daily use
 
 1. Open the private access link. It connects automatically; the access fragment is removed from the address bar and held only in the current page’s memory. Bookmark the original private link for future use. Do not share it.

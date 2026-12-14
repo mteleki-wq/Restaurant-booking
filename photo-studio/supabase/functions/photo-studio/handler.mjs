@@ -25,6 +25,21 @@ async function matchesPassword(supplied, env) {
     : await digest(env.STUDIO_PASSWORD);
   let diff=0; for(let i=0;i<actual.length;i++) diff |= actual[i]^expected[i]; return diff===0;
 }
+// Two ways in: Marc's Webescapade (Supabase) login, or the original private studio link/password.
+async function isAuthorised(supplied, env, fetcher) {
+  if (!supplied || supplied.length > 4096) return false;
+  if (/^[\w-]+\.[\w-]+\.[\w-]+$/.test(supplied)) {
+    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return false;
+    try {
+      const r = await fetcher(env.SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/user', { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + supplied } });
+      if (!r.ok) return false;
+      const user = await r.json();
+      const allowed = String(env.STUDIO_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+      return !!user?.email && allowed.includes(String(user.email).toLowerCase());
+    } catch { return false; }
+  }
+  return matchesPassword(supplied, env);
+}
 async function boundedBody(request) {
   if (Number(request.headers.get('content-length') || 0) > LIMIT) throw new Error('too-large');
   const reader=request.body?.getReader(); if(!reader) throw new Error('empty');
@@ -52,14 +67,14 @@ export function buildPrompt(options) {
 export async function handleRequest(request, env, fetcher=fetch) {
   const origin=request.headers.get('origin');
   const allowed=(env.STUDIO_ALLOWED_ORIGINS || 'https://webescapade.com,https://www.webescapade.com,http://localhost:8080,http://127.0.0.1:8080').split(',').map(x=>x.trim()).filter(Boolean);
-  const headers={'Vary':'Origin','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Max-Age':'600'};
+  const headers={'Vary':'Origin','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Max-Age':'600'};
   if(origin && !allowed.includes(origin)) return json({error:'This website address is not allowed. Add its exact origin to STUDIO_ALLOWED_ORIGINS in Supabase.'},403,headers);
   if(origin) headers['Access-Control-Allow-Origin']=origin;
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed.'},405,headers);
   if(!(typeof env.STUDIO_PASSWORD_SHA256==='string' && /^[a-f0-9]{64}$/.test(env.STUDIO_PASSWORD_SHA256)) && !(typeof env.STUDIO_PASSWORD==='string' && env.STUDIO_PASSWORD.length>=16))return json({error:'Studio is not configured. Set a valid studio password or a SHA-256 password digest.'},503,headers);
   const supplied=request.headers.get('authorization')?.replace(/^Bearer\s+/i,'')||'';
-  if(!supplied || supplied.length>1024 || !await matchesPassword(supplied,env))return json({error:'Studio password is incorrect.'},401,headers);
+  if(!await isAuthorised(supplied,env,fetcher))return json({error:'Not signed in, or this login or studio password is not allowed.'},401,headers);
   if(!env.OPENAI_API_KEY)return json({error:'OPENAI_API_KEY is missing from this Supabase project’s Edge Function secrets.'},503,headers);
   if(request.method==='GET')return json({ready:true,message:'Studio connected. This check does not make a paid image request.'},200,headers);
   let form;

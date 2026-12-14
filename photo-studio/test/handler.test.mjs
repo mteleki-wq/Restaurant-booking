@@ -24,3 +24,12 @@ test('network interruption warns about potential charge, with no retry',async()=
 test('empty successful response is an explicit error',async()=>{const r=await handleRequest(req(),env,async()=>Response.json({data:[]}));assert.equal(r.status,502);});
 test('preservation constraints survive notes and compositional presets',()=>{const prompt=buildPrompt({background:'marble',lighting:'natural',strength:'gentle',size:'1536x1024',notes:'no extra props'});assert.match(prompt,/No new text/);assert.match(prompt,/rather than crop food/);assert.match(prompt,/subordinate to preserving/);});
 test('hashed private token authenticates without a server plaintext password',async()=>{const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(env.STUDIO_PASSWORD))),x=>x.toString(16).padStart(2,'0')).join('');const hashedEnv={...env,STUDIO_PASSWORD:undefined,STUDIO_PASSWORD_SHA256:digest};assert.equal((await handleRequest(new Request('https://x',{headers:auth}),hashedEnv,never)).status,200);assert.equal((await handleRequest(new Request('https://x',{headers:{...auth,Authorization:'Bearer incorrect'}}),hashedEnv,never)).status,401);assert.equal((await handleRequest(new Request('https://x',{headers:auth}),{...hashedEnv,STUDIO_PASSWORD_SHA256:'not-a-valid-hash'},never)).status,503);});
+test('Webescapade login: allowed email connects, other emails and bad tokens are refused',async()=>{
+  const jwt='aaa.bbb.ccc';
+  const sbEnv={...env,SUPABASE_URL:'https://sb.test',SUPABASE_ANON_KEY:'anon',STUDIO_EMAILS:'mteleki@gmail.com,marc@webescapade.com'};
+  const user=email=>async(url,init)=>{assert.equal(url,'https://sb.test/auth/v1/user');assert.equal(init.headers.Authorization,'Bearer '+jwt);return new Response(JSON.stringify({email}),{status:200});};
+  const ok=await handleRequest(new Request('https://x',{headers:{...auth,Authorization:'Bearer '+jwt}}),sbEnv,user('MTeleki@gmail.com'));assert.equal(ok.status,200);
+  const other=await handleRequest(new Request('https://x',{headers:{...auth,Authorization:'Bearer '+jwt}}),sbEnv,user('someone@else.com'));assert.equal(other.status,401);
+  const expired=await handleRequest(new Request('https://x',{headers:{...auth,Authorization:'Bearer '+jwt}}),sbEnv,async()=>new Response('{}',{status:401}));assert.equal(expired.status,401);
+  const noConfig=await handleRequest(new Request('https://x',{headers:{...auth,Authorization:'Bearer '+jwt}}),env,user('mteleki@gmail.com'));assert.equal(noConfig.status,401);
+});
