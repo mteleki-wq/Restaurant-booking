@@ -17,10 +17,13 @@ export const LIGHTING = {
 };
 const LIMIT = 12 * 1024 * 1024;
 const json = (body, status, headers) => new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-async function sameSecret(a, b) {
-  const hash = async value => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
-  const [x,y] = await Promise.all([hash(a),hash(b)]);
-  let diff=0; for(let i=0;i<x.length;i++) diff |= x[i]^y[i]; return diff===0;
+async function matchesPassword(supplied, env) {
+  const digest = async value => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+  const actual = await digest(supplied);
+  const expected = /^[a-f0-9]{64}$/.test(env.STUDIO_PASSWORD_SHA256 || '')
+    ? Uint8Array.from(env.STUDIO_PASSWORD_SHA256.match(/../g), pair => parseInt(pair, 16))
+    : await digest(env.STUDIO_PASSWORD);
+  let diff=0; for(let i=0;i<actual.length;i++) diff |= actual[i]^expected[i]; return diff===0;
 }
 async function boundedBody(request) {
   if (Number(request.headers.get('content-length') || 0) > LIMIT) throw new Error('too-large');
@@ -54,9 +57,9 @@ export async function handleRequest(request, env, fetcher=fetch) {
   if(origin) headers['Access-Control-Allow-Origin']=origin;
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed.'},405,headers);
-  if(!env.STUDIO_PASSWORD || env.STUDIO_PASSWORD.length<16)return json({error:'Studio is not configured. Set a private STUDIO_PASSWORD of at least 16 characters in Supabase.'},503,headers);
+  if(!(typeof env.STUDIO_PASSWORD_SHA256==='string' && /^[a-f0-9]{64}$/.test(env.STUDIO_PASSWORD_SHA256)) && !(typeof env.STUDIO_PASSWORD==='string' && env.STUDIO_PASSWORD.length>=16))return json({error:'Studio is not configured. Set a valid studio password or a SHA-256 password digest.'},503,headers);
   const supplied=request.headers.get('authorization')?.replace(/^Bearer\s+/i,'')||'';
-  if(!supplied || supplied.length>1024 || !await sameSecret(supplied,env.STUDIO_PASSWORD))return json({error:'Studio password is incorrect.'},401,headers);
+  if(!supplied || supplied.length>1024 || !await matchesPassword(supplied,env))return json({error:'Studio password is incorrect.'},401,headers);
   if(!env.OPENAI_API_KEY)return json({error:'OPENAI_API_KEY is missing from this Supabase project’s Edge Function secrets.'},503,headers);
   if(request.method==='GET')return json({ready:true,message:'Studio connected. This check does not make a paid image request.'},200,headers);
   let form;
