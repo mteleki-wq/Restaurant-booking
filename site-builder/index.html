@@ -319,7 +319,7 @@ section{position:relative}
 
 /* nav */
 .nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .3s,box-shadow .3s,backdrop-filter .3s}
-.nav.solid{background:rgba(13,11,26,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 1px 0 var(--line)}
+.nav.solid{background:rgba(13,11,26,.94);box-shadow:0 1px 0 var(--line)}
 .nav .wrap{display:flex;align-items:center;gap:22px;height:74px}
 .logo{display:flex;align-items:center;gap:11px;text-decoration:none;color:#fff}
 .logo b{width:38px;height:38px;border-radius:11px;background:var(--grad);display:grid;place-items:center;font:800 14px var(--sans);letter-spacing:-.02em}
@@ -869,7 +869,8 @@ section{position:relative}
 .tpl:hover .tchips i:nth-child(2),.tpl.play .tchips i:nth-child(2){transition-delay:.15s}
 .tpl:hover .tchips i:nth-child(3),.tpl.play .tchips i:nth-child(3){transition-delay:.3s}
 .tpl .tlive{position:absolute;top:10px;left:10px;z-index:2;font:700 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(20,16,40,.6);backdrop-filter:blur(6px);padding:4px 9px;border-radius:99px;opacity:0;transition:opacity .3s}
-.tpl .tlive:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#4ade80;margin-right:6px;vertical-align:1px;animation:tlv 1.2s infinite}
+.tpl .tlive:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#4ade80;margin-right:6px;vertical-align:1px}
+.tpl:hover .tlive:before,.tpl.play .tlive:before{animation:tlv 1.2s infinite}
 @keyframes tlv{50%{opacity:.3}}
 .tpl:hover .tlive,.tpl.play .tlive{opacity:1}
 @media (prefers-reduced-motion:reduce){.tpl .frame img{transition:none!important;transform:none!important}}
@@ -4479,6 +4480,15 @@ var parts=[].slice.call(document.querySelectorAll('body > section, body > .marq,
 var io=new IntersectionObserver(function(es){es.forEach(function(e){var on=e.isIntersecting;e.target.classList.toggle('pz',!on);
  [].forEach.call(e.target.querySelectorAll('video[loop]'),function(v){if(!on){if(!v.paused){v.dataset.pz='1';v.pause();}}else if(v.dataset.pz){delete v.dataset.pz;var p=v.play();if(p&&p.catch)p.catch(function(){});}});});},{rootMargin:'250px 0px'});
 parts.forEach(function(s){io.observe(s);});
+})();</script>
+<script>(function(){
+/* Smooth scrolling: let the browser skip drawing sections that are far off screen.
+   Each section keeps its real height, so the page length and the menu links stay exact. */
+if(!(window.CSS&&CSS.supports&&CSS.supports('content-visibility','auto')))return;
+var skip={top:1,learn:1,phone:1,reviews:1};
+function go(){[].forEach.call(document.querySelectorAll('body > section'),function(s){if(skip[s.id])return;var cs=getComputedStyle(s),h=s.offsetHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-parseFloat(cs.borderTopWidth)-parseFloat(cs.borderBottomWidth);if(!(h>0))return;
+ s.style.containIntrinsicSize='auto '+h+'px';s.style.contentVisibility='auto';});}
+if(document.readyState==='complete')setTimeout(go,300);else addEventListener('load',function(){setTimeout(go,300);});
 })();</script>
 </body>
 </html>
