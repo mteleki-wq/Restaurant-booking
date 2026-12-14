@@ -2,7 +2,7 @@
 // POST { answers:{...}, pasted?:string }  (signed-in builder users only)
 // Returns { plan } — the AI only picks sections from our library and writes the words;
 // the builder turns the plan into an ordinary, editable website (WB.aiSite).
-// Secrets: ANTHROPIC_API_KEY. Optional: AI_SITE_MODEL. Daily limit: 5 a day (Platinum 15).
+// Secrets: ANTHROPIC_API_KEY. Optional: AI_SITE_MODEL. Daily limit: 5 a day (Platinum 15) — only successful builds count.
 
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
     const acc = await db(`builder_accounts?user_id=eq.${user.id}&select=plan`);
     const limit = acc?.[0]?.plan === "platinum" ? 15 : 5;
     const since = new Date(Date.now() - 864e5).toISOString();
-    const r = await fetch(`${SB}/rest/v1/builder_ai_log?user_id=eq.${user.id}&created_at=gt.${since}&select=id`, { headers: { apikey: SR, Authorization: `Bearer ${SR}`, Prefer: "count=exact", Range: "0-0" } });
+    const r = await fetch(`${SB}/rest/v1/builder_ai_log?user_id=eq.${user.id}&created_at=gt.${since}&ok=is.true&select=id`, { headers: { apikey: SR, Authorization: `Bearer ${SR}`, Prefer: "count=exact", Range: "0-0" } });
     const used = Number((r.headers.get("content-range") || "*/0").split("/")[1] || 0);
     if (used >= limit) return json({ error: `You've built ${limit} websites with AI today — that's the daily limit. You can still start from a template, or try again tomorrow.` }, 429);
     const [logRow] = await db("builder_ai_log", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ user_id: user.id, business_type: ans.type }) });
@@ -163,17 +163,23 @@ Deno.serve(async (req) => {
       `Online bookings wanted: ${ans.booking ? "yes" : "no"}`,
       ans.venue ? `Restaurant Deluxe venue code: ${ans.venue} (use a livemenu section).` : "",
       pasted ? `\nTEXT THE OWNER ALREADY HAS (menu, price list, about, old website…):\n"""\n${pasted}\n"""` : "",
+      "\nNow call the build_website tool with the plan (always call it — don't answer in plain text).",
     ].filter(Boolean).join("\n");
 
     const ai = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 8000, system: SYSTEM, tools: [TOOL], tool_choice: { type: "tool", name: "build_website" }, messages: [{ role: "user", content: brief }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 8000, system: SYSTEM, tools: [TOOL], tool_choice: { type: "auto" }, messages: [{ role: "user", content: brief }] }),
     });
     const aj = await ai.json().catch(() => ({}));
     if (!ai.ok) { console.error("anthropic", ai.status, JSON.stringify(aj).slice(0, 400)); return json({ error: "The AI couldn't build your website just now. Please try again in a minute." }, 502); }
     const use = (aj.content || []).find((c: any) => c.type === "tool_use");
-    const plan = use?.input;
+    let plan = use?.input;
+    if (!plan) { // fallback: the model wrote the plan as text instead of calling the tool
+      const txt = (aj.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+      const m = txt.match(/\{[\s\S]*\}/);
+      if (m) { try { plan = JSON.parse(m[0]); } catch (_) { /* ignore */ } }
+    }
     if (!plan || !Array.isArray(plan.sections) || !plan.sections.length) return json({ error: "The AI couldn't build your website just now. Please try again." }, 502);
     await db(`builder_ai_log?id=eq.${logRow.id}`, { method: "PATCH", body: JSON.stringify({ ok: true }) }).catch(() => {});
     return json({ plan, left: Math.max(0, limit - used - 1) });
