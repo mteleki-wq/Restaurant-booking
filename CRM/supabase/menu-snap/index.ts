@@ -84,18 +84,22 @@ Deno.serve(async (req) => {
       if (type === "application/pdf") content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data } });
       else content.push({ type: "image", source: { type: "base64", media_type: /png|webp|gif/.test(type) ? type : "image/jpeg", data } });
     });
-    content.push({ type: "text", text: `This is a ${kind}.${hint ? " Note from Marc: " + hint : ""} Transcribe it with save_menu.` });
+    content.push({ type: "text", text: `This is a ${kind}.${hint ? " Note from Marc: " + hint : ""} Transcribe it by calling the save_menu tool (always call it, never answer in plain text).` });
 
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 16000, system: SYSTEM, tools: [TOOL], tool_choice: { type: "tool", name: "save_menu" }, messages: [{ role: "user", content }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 16000, system: SYSTEM, tools: [TOOL], tool_choice: { type: "auto" }, messages: [{ role: "user", content }] }),
     });
     const out = await r.json();
     if (!r.ok) return json({ error: "AI error: " + (out?.error?.message || r.status) }, 502);
     const tool = (out.content || []).find((c: { type: string }) => c.type === "tool_use");
-    if (!tool) return json({ error: "The AI didn't return a menu. Try a clearer photo." }, 502);
-    return json(tool.input);
+    if (tool?.input?.categories) return json(tool.input);
+    // fallback: the model answered in text — pull the JSON out of it
+    const text = (out.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("\n");
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) { try { const j = JSON.parse(m[0]); if (j.categories) return json(j); } catch (_) { /* ignore */ } }
+    return json({ error: "The AI didn't return a menu. Try a clearer photo." }, 502);
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);
   }
