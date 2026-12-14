@@ -4369,7 +4369,14 @@ document.querySelectorAll('[data-na]').forEach(function(r){
 });
 })();</script>
 <script>(function(){var c=document.querySelectorAll('.tpl[data-f]');c.forEach(function(a){var f=a.querySelector('.frame');if(!f)return;var l=document.createElement('span');l.className='tlive';l.textContent='Scrolling preview';f.appendChild(l);var d=document.createElement('div');d.className='tchips';a.getAttribute('data-f').split('|').forEach(function(t){var i=document.createElement('i');i.textContent=t;d.appendChild(i)});f.appendChild(d)});
-if(window.matchMedia&&matchMedia('(hover:none)').matches&&'IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('play',e.isIntersecting&&e.intersectionRatio>.6)})},{threshold:[0,.6,1]});c.forEach(function(a){io.observe(a)})}})();</script>
+if(window.matchMedia&&matchMedia('(hover:none)').matches&&'IntersectionObserver' in window){
+/* touch screens: scroll ONE preview at a time (the card nearest the middle of the screen), and only once scrolling has stopped */
+var all=[].slice.call(document.querySelectorAll('.tpl')).filter(function(a){return !a.classList.contains('blankc')&&a.querySelector('.frame img');}),seen=[],cur=null,tm=0;
+function pick(){var best=null,bd=1e9,mid=innerHeight/2;seen.forEach(function(a){var r=a.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)return;var d=Math.abs(r.top+r.height/2-mid)+Math.abs(r.left+r.width/2-innerWidth/2)*.2;if(d<bd){bd=d;best=a;}});
+ if(best!==cur){if(cur)cur.classList.remove('play');cur=best;if(cur)cur.classList.add('play');}}
+function later(){clearTimeout(tm);tm=setTimeout(pick,300);}
+var io=new IntersectionObserver(function(es){es.forEach(function(e){var i=seen.indexOf(e.target);if(e.isIntersecting&&e.intersectionRatio>.6){if(i<0)seen.push(e.target);}else{if(i>=0)seen.splice(i,1);if(e.target===cur){cur.classList.remove('play');cur=null;}}});later();},{threshold:[0,.6,1]});
+all.forEach(function(a){io.observe(a)});addEventListener('scroll',later,{passive:true});}})();</script>
 <script>(function(){
 var st=document.getElementById('shwFx'),ctl=document.getElementById('shwCtl');if(!st)return;
 var box=st.parentNode,lb=box.querySelector('.shw-lb'),vid=box.querySelector('video'),cards=document.querySelectorAll('.shw-i[data-fx]'),P='/site-builder/img/fx/',T=[],cur=null,LB0=lb?lb.textContent:'';
