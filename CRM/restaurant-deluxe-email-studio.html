@@ -818,7 +818,11 @@
             <div class="btnrow">
               <button class="btn" id="btnSendTest">Send a test to me</button>
               <button class="btn primary" id="btnSendList">Send to the list</button>
+              <button class="btn" id="btnRetryFailed">Retry failed</button>
             </div>
+            <p class="help"><b>Retry failed</b> finds the people this campaign was refused for (for example
+               when Resend&rsquo;s daily limit was reached) and sends to them only. Anyone who already got it is
+               left out. The free Resend limit resets at 11&nbsp;am Sydney time (10&nbsp;am in winter).</p>
             <div class="note warn">
               <b>Merge tags do not work here.</b> <code class="tag">{{{contact.first_name|there}}}</code> and the
               unsubscribe token are a broadcast feature. For a direct send the studio swaps them for the
@@ -2856,7 +2860,7 @@
   }
 
   function busy(on){
-    ['btnPing','btnSendTest','btnSendList','btnSendOne','btnDraft','btnBroadcast'].forEach(function(id){
+    ['btnPing','btnSendTest','btnSendList','btnRetryFailed','btnSendOne','btnDraft','btnBroadcast'].forEach(function(id){
       var b=document.getElementById(id); if(b) b.disabled=!!on;
     });
   }
@@ -2932,7 +2936,7 @@
      "Check delivery status" can follow each email (delivered, opened,
      clicked, bounced) straight from Resend. */
   function escHtml(v){ return String(v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  function doSend(recipients,label,record,first){
+  function doSend(recipients,label,record,first,noJourney){
     var c=camps[cur];
     logLine('Sending '+label+'\u2026');
     var payload={
@@ -2941,7 +2945,7 @@
       to:recipients, campaign:slug(c.name)
     };
     if(record){ payload.recordDelivery=true; payload.requestId=newId(); payload.repeatConfirmation='FOLLOWUP'; }
-    var jctx=(record && JRN.send && JRN.send.subject===c.subject) ? JRN.send : null;
+    var jctx=(record && !noJourney && JRN.send && JRN.send.subject===c.subject) ? JRN.send : null;
     if(jctx){ payload.followUpDeliveryIds=jctx.ids; payload.followUpSegment=jctx.seg; }
     return call('send',payload).then(function(d){
       addHist({ kind:(recipients.length===1&&!record?'test':'list'), campaign:c.name,
@@ -2952,6 +2956,10 @@
         (d.failures||[]).slice(0,5).forEach(function(f){ logLine('  '+f.to+' \u2014 '+f.error,'bad'); });
         if((d.failures||[]).some(function(f){ return f.uncertain; }))
           logLine('Do not send again. Use \u201cCheck delivery status\u201d in a minute to see what Resend has.','dim');
+        else if(record && (d.failures||[]).some(function(f){ return /quota/i.test(f.error||''); }))
+          logLine('Resend\u2019s daily limit was reached. After the limit resets (11 am Sydney time), press \u201cRetry failed\u201d to send to these '+d.failed+' only.','dim');
+        else if(record)
+          logLine('These were refused, not sent. Fix the cause, then press \u201cRetry failed\u201d to send to them only.','dim');
       } else {
         logLine('Sent to '+d.sent+' recipient'+(d.sent===1?'':'s')+'.','ok');
         if(record) logLine('Saved to the send log. Use \u201cCheck delivery status\u201d to see delivered, opened and clicked.','dim');
@@ -3026,6 +3034,52 @@
       msg+='\n\nPress OK once only.';
       if(!confirm(msg)) return;
       doSend(send,'to '+send.length+' recipient'+(send.length===1?'':'s'),true);
+    }).catch(function(){ logLine('Nothing was sent.','dim'); });
+  });
+
+  /* ---- retry failed ----
+     Reads the send log in Supabase (survives a reload or another device),
+     takes this campaign's recipients that Resend REFUSED (status "failed",
+     no receipt), and leaves out anyone who has since been sent this subject
+     or who is held (bounced, spam, unconfirmed). "Unconfirmed" sends are
+     never retried here: they may have gone out. */
+  $('#btnRetryFailed').addEventListener('click',function(){
+    if(!guardBasics()) return;
+    var subj=String(camps[cur].subject||'').trim();
+    var OK=['sent','delivered','opened','clicked','delayed','scheduled','pending','unconfirmed','bounced','complained','suppressed'];
+    logLine('Looking for refused sends of “'+subj+'”…');
+    var rows=[];
+    function page(off){
+      return call('delivery_history',{offset:off}).then(function(d){
+        rows=rows.concat(d.deliveries||[]);
+        if(d.hasMore && d.nextOffset!=null && rows.length<5000) return page(d.nextOffset);
+      });
+    }
+    page(0).then(function(){
+      var done={}, failed={};
+      rows.forEach(function(r){
+        if(String(r.subject||'').trim()!==subj) return;
+        var em=String(r.recipient_email||'').trim().toLowerCase(); if(!em) return;
+        if(OK.indexOf(r.status)>=0) done[em]=1;
+        else if(r.status==='failed' && !r.provider_id) failed[em]=r.error||'refused';
+      });
+      var list=Object.keys(failed).filter(function(em){ return !done[em]; }).sort();
+      if(!list.length){ logLine('Nothing to retry: no refused sends for this campaign that are still waiting.','ok'); return; }
+      logLine(list.length+' refused for this campaign and not sent since.','warn');
+      list.slice(0,5).forEach(function(em){ logLine('  '+em+' — '+failed[em],'dim'); });
+      var quota=list.some(function(em){ return /quota/i.test(failed[em]); });
+      var msg='Send “'+subj+'” again to the '+list.length+' recipient'+(list.length===1?'':'s')+' it was refused for?\n\nEveryone who already received it is left out.';
+      if(quota) msg+='\n\nSome were refused because the daily limit was reached. If the limit has not reset yet (11 am Sydney time), they will be refused again — nothing is lost, you can retry later.';
+      msg+='\n\nPress OK once only.';
+      if(!confirm(msg)) return;
+      return call('recipient_check',{to:list}).then(function(d){
+        var HOLD=['bounced','complained','suppressed','pending','unconfirmed','scheduled','delayed'], skip={};
+        (d.previous||[]).forEach(function(p){ if(HOLD.indexOf(p.status)>=0) skip[p.recipient_email]=p.status; });
+        var send=list.filter(function(a){ return !skip[a]; });
+        if(send.length<list.length) logLine('Left out '+(list.length-send.length)+': bounced, marked as spam, or not confirmed yet.','warn');
+        if(!send.length){ logLine('Nobody left to retry.','bad'); return; }
+        return doSend(send,'again to '+send.length+' refused recipient'+(send.length===1?'':'s'),true,undefined,true);
+      });
     }).catch(function(){ logLine('Nothing was sent.','dim'); });
   });
 
