@@ -15,7 +15,7 @@ window.WB_CONFIG = {
   supabaseUrl: 'https://tehxobdokbvqtwtgqzrh.supabase.co',
   supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE',
   viewerUrl: 'https://webescapade.com/sites/',
-  maxSites: 10,
+  maxSites: 3,
   badge: true
 };
 </script>
@@ -7045,7 +7045,7 @@ WB.AI_DEMO_PLAN = function (a) {
    ===================================================================== */
 (function () {
   'use strict';
-  const CFG = Object.assign({ supabaseUrl: '', supabaseKey: '', viewerUrl: 'site.html', maxSites: 10 }, window.WB_CONFIG || {});
+  const CFG = Object.assign({ supabaseUrl: '', supabaseKey: '', viewerUrl: 'site.html', maxSites: 3 }, window.WB_CONFIG || {});
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = WB.esc, num = WB.num, clone = WB.clone;
@@ -7135,7 +7135,7 @@ WB.AI_DEMO_PLAN = function (a) {
     if (/duplicate key|slug_key/i.test(m)) return new Error('That web address is already taken — please try another.');
     if (/slug.*check|check constraint/i.test(m)) return new Error('Web address can only use lowercase letters, numbers and dashes.');
     if (/free site limit/i.test(m)) return new Error('The free plan includes one website. Upgrade to Platinum to create more.');
-    if (/site limit/i.test(m)) return new Error('You have reached the maximum of ' + CFG.maxSites + ' websites.');
+    if (/site limit/i.test(m)) return new Error('Platinum includes ' + CFG.maxSites + ' websites. Need more? Email marc@webescapade.com and we’ll add room for more.');
     if (/Failed to fetch|NetworkError/i.test(m)) return new Error('No connection — check your internet and try again.');
     if (/JWT|not authenticated|401/i.test(m)) return new Error('Your session expired — please sign in again.');
     return new Error(m);
@@ -7217,6 +7217,7 @@ WB.AI_DEMO_PLAN = function (a) {
     mode: 'supabase',
     async list() { const { data, error } = await sb.from('builder_sites').select('id,slug,name,updated_at,published_at,draft').order('updated_at', { ascending: false }); if (error) throw friendly(error); return data || []; },
     async plan() { const { data, error } = await sb.rpc('builder_my_plan'); if (error) return 'standard'; return data || 'standard'; },
+    async limits() { const { data, error } = await sb.rpc('builder_my_limits'); if (!error && data && data.sites) CFG.maxSites = data.sites; return data || null; },
     async domains() { const { data, error } = await sb.rpc('builder_my_domains'); return error ? [] : (data || []); },
     async token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : ''; },
     chatUrl() { return CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-chat'; },
@@ -7341,8 +7342,8 @@ WB.AI_DEMO_PLAN = function (a) {
       const im = new Image();
       im.onload = () => {
         try {
-          const free = PLAN !== 'platinum';
-          const md = free ? Math.min(maxDim || 1800, 1600) : (maxDim || 1800);
+          const free = true;   /* every plan: WebP, up to 1600 px (lighter pages, less bandwidth) */
+          const md = Math.min(maxDim || 1600, 1600);
           const sc = Math.min(1, md / Math.max(im.naturalWidth, im.naturalHeight));
           const w = Math.round(im.naturalWidth * sc), h = Math.round(im.naturalHeight * sc);
           const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -7370,8 +7371,8 @@ WB.AI_DEMO_PLAN = function (a) {
   }
   function limitBox(limit) {
     const m = modal('<h2>Your photo space is full</h2><p class="muted">' + (PLAN === 'platinum'
-      ? 'You have used all ' + limit + ' photos included with Platinum. Delete photos you no longer use in My photos to make room.'
-      : 'The free plan includes ' + limit + ' photos. Delete photos you no longer use in My photos, or upgrade to Platinum for up to 500 photos, bookings and your own AI assistant.') +
+      ? 'You have used all ' + limit + ' photos included with your plan. Delete photos you no longer use in My photos, or email marc@webescapade.com to add more room.'
+      : 'The free plan includes ' + limit + ' photos. Delete photos you no longer use in My photos, or upgrade to Platinum for up to 150 photos, bookings and your own AI assistant.') +
       '</p><div class="acts"><button class="btn ghost" data-x>OK</button>' + (PLAN === 'platinum' ? '' : '<a class="btn pri" target="_blank" rel="noopener" href="https://webescapade.com/site-builder/#plans">Upgrade to Platinum</a>') + '</div>');
     $('[data-x]', m).onclick = () => m.close();
   }
@@ -7488,6 +7489,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (rows.length >= 1) {
         let plan = 'standard'; try { plan = await Store.plan(); } catch (e) { /* keep standard */ }
         if (plan !== 'platinum') return upgradeModal();
+        try { if (Store.limits) await Store.limits(); } catch (e) { /* keep default */ }
       }
       newSiteModal(rows.length);
     };
@@ -7556,7 +7558,7 @@ WB.AI_DEMO_PLAN = function (a) {
   function upgradeModal(o) {
     o = o || {};
     const m = modal('<h2>' + (o.title || 'Want another website?') + '</h2>' +
-      '<p class="muted" style="margin:0 0 14px">' + (o.text || 'The free plan includes <b>one website</b>. Upgrade to <b>Platinum</b> for up to 10 websites — plus online bookings, your own AI assistant and no Webescapade badge.') + '</p>' +
+      '<p class="muted" style="margin:0 0 14px">' + (o.text || 'The free plan includes <b>one website</b>. Upgrade to <b>Platinum</b> for up to 3 websites — plus online bookings, your own AI assistant and no Webescapade badge.') + '</p>' +
       '<p style="margin:0 0 18px;font-size:15px"><b>$49 / month + GST</b> — or <b>$29 / month + GST</b> if you already use Restaurant, Service, Trade or Function Deluxe.</p>' +
       '<div class="acts"><button class="btn ghost" data-x>Not now</button>' +
       '<a class="btn ghost" style="text-decoration:none" href="https://webescapade.com/site-builder/#plans" target="_blank" rel="noopener">See plans</a>' +
@@ -7755,7 +7757,7 @@ WB.AI_DEMO_PLAN = function (a) {
   }
 
   function newSiteModal(count, start) {
-    if (count >= CFG.maxSites) return toast('You have reached the maximum of ' + CFG.maxSites + ' websites.', 'bad', 5000);
+    if (count >= CFG.maxSites) return toast('Platinum includes ' + CFG.maxSites + ' websites. Need more? Email marc@webescapade.com and we’ll add room for more.', 'bad', 7000);
     let chosen = 'business';
     const m = modal('<h2>Start a new website</h2><p class="muted" style="margin:0">Choose a starting point — you can change every colour, word, photo and position afterwards.</p>' +
       '<div class="tpl-grid">' + Object.keys(WB.TEMPLATES).map((k) => '<button class="tpl' + (k === chosen ? ' on' : '') + '" data-k="' + k + '"><div class="pv"></div><div class="tx"><b>' + (WB.TEMPLATES[k].dynamic || WB.TEMPLATES[k].isNew ? '<em class="tpl-new">NEW ✨</em>' : '') + esc(WB.TEMPLATES[k].label) + '</b><span>' + esc(WB.TEMPLATES[k].desc) + '</span></div></button>').join('') + '</div>' +
@@ -7791,7 +7793,7 @@ WB.AI_DEMO_PLAN = function (a) {
     $('[data-x]', m).onclick = () => m.close();
     $('#n-cv', m).onclick = async () => {
       let plan = 'standard'; try { plan = await Store.plan(); } catch (e) { /* keep standard */ }
-      if (plan !== 'platinum') return upgradeModal({ title: 'Build your website from your resume', text: 'Resume import is a <b>Platinum</b> feature. Drop in your resume and we build your intro, about, experience, skills, education and contact sections for you — plus online bookings, your own AI assistant, up to 10 websites and no Webescapade badge.' });
+      if (plan !== 'platinum') return upgradeModal({ title: 'Build your website from your resume', text: 'Resume import is a <b>Platinum</b> feature. Drop in your resume and we build your intro, about, experience, skills, education and contact sections for you — plus online bookings, your own AI assistant, up to 3 websites and no Webescapade badge.' });
       resumeModal((d) => {
         if (!nm.value.trim()) { nm.value = d.name; if (!slugTouched) sl.value = slugify(d.name); showUrl(); }
         m.__resume = d;
@@ -9104,7 +9106,7 @@ WB.AI_DEMO_PLAN = function (a) {
 
 
     function importResume() {
-      if (S.plan !== 'platinum') return upgradeModal({ title: 'Build your website from your resume', text: 'Resume import is a <b>Platinum</b> feature. Drop in your resume and we build your intro, about, experience, skills, education and contact sections for you — plus online bookings, your own AI assistant, up to 10 websites and no Webescapade badge.' });
+      if (S.plan !== 'platinum') return upgradeModal({ title: 'Build your website from your resume', text: 'Resume import is a <b>Platinum</b> feature. Drop in your resume and we build your intro, about, experience, skills, education and contact sections for you — plus online bookings, your own AI assistant, up to 3 websites and no Webescapade badge.' });
       resumeModal((d, keys, where) => {
         const made = WB.resumeSections(d), ids = [];
         change(() => {
