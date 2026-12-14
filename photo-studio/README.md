@@ -24,7 +24,7 @@ https://webescapade.com/photo-studio/photo-studio.html
 2. Add six or seven photos, or up to 100 in a collection. JPEG, PNG and WebP are supported, with 25 MB maximum per source photo. If an iPhone HEIC image will not open, export it as JPEG.
 3. Choose one of eight preset backgrounds, or **Upload my background** to use your own table, marble surface or venue photo. Choose **Keep close to my photo** or **Enhance lighting & finish**, then select your lighting style.
 4. Choose Landscape for website sections, Square for menu cards, Portrait for mobile/social, or keep the closest original shape.
-5. Under **Plate size, position & angle**, choose AI composition, original placement or manual placement. Then select **Enhance photos**. The batch uses the settings captured at its start. One or two edits can run at a time. Processing time and cost vary.
+5. Under **Plate size, position & 3D angle**, choose AI composition, original placement or manual placement. Then select **Enhance photos**. The batch uses the settings captured at its start. One or two edits can run at a time. Processing time and cost vary.
 6. Use **Compare** to check ingredients, portions, garnish, sauce and plate. AI is instructed to preserve the real dish, but pixel-for-pixel preservation is not guaranteed.
 7. Download individual results or a ZIP of all finished photos plus the settings manifest, then upload them to Web Escapade’s builder. This version does not automatically import images into the builder.
 
@@ -43,6 +43,19 @@ https://webescapade.com/photo-studio/photo-studio.html
 - **Viewing angle / tilt** offers the original angle, a gentle AI correction, a 45° table view or a more overhead view. The prompt tells AI to keep the closest safe source angle if a change would invent hidden food. Large angle changes may still alter details; inspect the result.
 - Placement is shared by the next batch. To give one dish a different arrangement, change the controls and use **Enhance** or **Re-edit** on that photo’s card. Each successful re-edit replaces that photo’s prior result; download versions you want to keep first.
 - Background, background finish and composition settings are captured when a batch starts. Changing them mid-batch affects the next batch only. The ZIP settings manifest includes the reference filename and the batch’s requested placement, but not the reference image bytes.
+
+## 3D plate guide
+
+In **Plate size, position & 3D angle**, choose **Guide the placement myself**.
+
+- **Tilt in 3D** is the default mouse/touch action: drag up/down to tilt forward/back, and left/right to turn the plate. **Move plate** switches dragging to horizontal/vertical position. Holding Shift while starting a mouse drag temporarily uses Move mode.
+- **Tilt forward / backward** and **Turn left / right** sliders control pitch and yaw, each from -60° to +60° relative to the source view. The existing Rotate / straighten slider controls in-plane rotation independently.
+- The guide uses live CSS perspective and X/Y/Z rotation, with a front-rim marker. Its projected rim is kept inside the frame when size, pose or output shape changes. The guide is illustrative, not a reconstructed 3D model of the actual food.
+- Quick poses: Tilt toward, Tilt away, Three-quarter, Turn left, Turn right and Level. They change the angles while retaining size and position. **Level** clears all three angles; **Centre & reset all** also resets size and position.
+- Nonzero manual pitch/yaw takes priority over the more general Viewing angle preference, which is disabled until the manual tilt/turn is levelled. Original and AI composition modes ignore any saved manual pose values.
+- The requested pose, custom background and other settings are captured when a batch starts. They persist on the device with other preferences and are included in the ZIP settings manifest.
+- The AI edit receives the pitch, yaw and flat rotation as one combined pose, with directions described relative to the original photo. It is instructed to keep the plate naturally on its table, preserve the dish and reduce a requested change if hidden food would need to be invented.
+- Moving this guide is free. Creating or re-creating a finished photo is another API edit. Preview angles and the finished image are approximate; inspect the real result before publishing.
 
 ## Privacy and access
 
@@ -97,4 +110,5 @@ The server stops waiting after 125 seconds to return an error before Supabase’
 - https://supabase.com/docs/guides/functions/auth-headers
 - https://supabase.com/docs/guides/functions/limits
 - https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform
+
 
