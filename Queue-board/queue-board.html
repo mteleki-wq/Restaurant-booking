@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b0806">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
-<title>Queue board · Restaurant Deluxe</title>
+<title>Queue &amp; pick-up board · Restaurant Deluxe</title>
 <!-- ==================================================================
      RESTAURANT DELUXE - QUEUE BOARD (scan & queue)            3 Nov 2026
 
@@ -131,6 +131,24 @@ main{padding:18px 16px calc(40px + var(--safe-b));max-width:1000px;margin:0 auto
   background:var(--panel-2);border:1px solid var(--gold);color:var(--ink);padding:12px 18px;border-radius:100px;font-size:13.5px;
   z-index:100;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.views{display:flex;gap:8px;margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:100px;padding:5px;width:max-content;max-width:100%}
+.views button{border-radius:100px;padding:9px 18px;font-weight:700;font-size:14px;color:var(--muted);min-height:44px}
+.views button small{font-weight:400;font-size:11px;margin-left:6px;opacity:.75}
+.views button.on{background:var(--grad);color:#241703}
+@media (max-width:420px){.views button small{display:none}}
+#pView .stats{grid-template-columns:repeat(3,1fr)}
+.pk-new{margin:0 0 6px;border-style:solid}
+.pk-new #pNum{flex:1 1 180px;min-width:0}
+.pk-num{min-width:64px;height:52px;padding:0 10px;border-radius:14px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  font-family:'Unbounded',sans-serif;font-size:19px;color:var(--gold);flex:0 0 auto}
+.q.pk.prep{border-color:var(--warn)}
+.q.pk.ready{border-color:var(--good);background:rgba(127,214,163,.07)}
+.q.pk.ready .pk-num{color:var(--good);border-color:var(--good)}
+.btn.go{background:#7fd6a3;color:#0f2a1a}
+.pk-off{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.pk-off h2{font-size:17px;margin-bottom:8px}
+.pk-qr{max-width:320px}
+textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:12px 15px;outline:none;font:inherit;font-size:15px;color:var(--ink);resize:vertical}
 .offline{display:none;background:rgba(255,122,102,.12);color:var(--bad);border:1px solid rgba(255,122,102,.4);border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px}
 .offline.on{display:block}
 </style>
@@ -140,7 +158,7 @@ main{padding:18px 16px calc(40px + var(--safe-b));max-width:1000px;margin:0 auto
 <section id="gate">
   <div class="card">
     <span class="mono" style="color:var(--muted)">Restaurant Deluxe</span>
-    <h1 style="margin-top:8px;font-size:21px">Queue board</h1>
+    <h1 style="margin-top:8px;font-size:21px">Queue &amp; pick-up board</h1>
     <p class="hint">Staff sign-in.</p>
     <div id="gLogin">
       <label for="em">Email</label>
@@ -169,6 +187,11 @@ main{padding:18px 16px calc(40px + var(--safe-b));max-width:1000px;margin:0 auto
   </div>
   <main>
     <div class="offline" id="offline">Can’t reach the server — retrying. The list may be out of date.</div>
+    <div class="views" id="views" role="tablist" aria-label="Board">
+      <button type="button" data-view="queue" role="tab" class="on" aria-selected="true">Queue <small>Scan &amp; Queue</small></button>
+      <button type="button" data-view="pickups" role="tab" aria-selected="false">Pick-ups <small>Scan &amp; Collect</small></button>
+    </div>
+    <div id="qView">
     <div class="stats">
       <div class="stat"><b id="sWait">0</b><span>parties waiting</span></div>
       <div class="stat"><b id="sPeople">0</b><span>people waiting</span></div>
@@ -185,6 +208,24 @@ main{padding:18px 16px calc(40px + var(--safe-b));max-width:1000px;margin:0 auto
       </div>
     </div>
     <div id="recent"></div>
+    </div>
+    <div id="pView" style="display:none">
+      <div class="stats">
+        <div class="stat"><b id="pcOpen">0</b><span>being made</span></div>
+        <div class="stat"><b id="pcReady">0</b><span>ready to collect</span></div>
+        <div class="stat"><b id="pcDone">0</b><span>collected today</span></div>
+      </div>
+      <div class="add pk-new" id="pNew" style="display:none">
+        <b style="font-size:14px">New pick-up</b>
+        <p class="hint">Type the number from your receipt, or leave it empty and we’ll number it. Then show the customer the QR code.</p>
+        <div class="add-row">
+          <input id="pNum" type="text" maxlength="12" placeholder="Order no. (optional)" autocomplete="off" inputmode="text">
+          <button class="btn sm" id="pGo">Make QR code</button>
+        </div>
+      </div>
+      <div id="pBoard"><div class="empty">Loading…</div></div>
+      <div id="pDone"></div>
+    </div>
   </main>
 </section>
 
@@ -578,6 +619,7 @@ function errMsg(e){
   if(/bad_party_size/.test(m)) return 'Party size must be 1 to 30.';
   if(/bad_hold/.test(m)) return 'Hold time must be 3 to 30 minutes.';
   if(/bad_pace/.test(m)) return 'Minutes per party must be 2 to 60.';
+  if(/collect_off/.test(m)) return 'Scan & Collect is off. Turn it on in Pick-ups.';
   if(!e||!e.status) return 'No connection. Try again in a moment.';
   return m||'That did not work. Please try again.';
 }
@@ -622,6 +664,7 @@ function start(){
     $('vName').textContent=VENUE.name||'Queue';
     $('gate').style.display='none'; $('app').style.display='block';
     return loadInfo().then(function(){
+      setView(VIEW);
       clearInterval(POLL); POLL=setInterval(poll,5000);
       clearInterval(TICK); TICK=setInterval(tick,1000);
       tick(); return poll();
@@ -907,7 +950,127 @@ function printSign(){
   w.document.close();
 }
 
-window.addEventListener('online',function(){ again(); });
+window.addEventListener('online',function(){ again(); if(VIEW==='pickups') pagain(); });
+/* ---------- Scan & Collect: pick-up tickets for takeaway (works without Restaurant Deluxe ordering) ---------- */
+var VIEW=(function(){ var q=''; try{ q=new URLSearchParams(location.search).get('view')||''; }catch(e){}
+  return q==='pickups'||q==='queue'?q:(load('rd_queue_view')||'queue'); })();
+var P=null, PFETCH=false, PSEEN={};
+var PICKUP_URL='https://webescapade.com/pickup/?t=';
+var P_TXT={received:'Received',preparing:'Preparing',ready:'Ready to collect',collected:'Collected',cancelled:'Cancelled'};
+function setView(v){
+  VIEW=v==='pickups'?'pickups':'queue'; store('rd_queue_view',VIEW);
+  $('qView').style.display=VIEW==='queue'?'':'none'; $('pView').style.display=VIEW==='pickups'?'':'none';
+  $('openPill').style.display=VIEW==='queue'?'':'none'; $('setBtn').style.display=VIEW==='queue'?'':'none';
+  Array.prototype.forEach.call(document.querySelectorAll('#views [data-view]'),function(b){
+    var on=b.dataset.view===VIEW; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
+  if(VIEW==='pickups') ppoll();
+}
+$('views').addEventListener('click',function(e){ var b=e.target.closest('[data-view]'); if(b) setView(b.dataset.view); });
+function ppoll(){
+  if(!VENUE||PFETCH) return Promise.resolve();
+  PFETCH=true;
+  return rpc('rd_pickup_board',{p_venue_id:VENUE.id}).then(function(b){
+    if(!b||!b.ok) throw b; P=b; if(INFO) INFO.collect_enabled=b.enabled;
+    if(b.server_now) SKEW=new Date(b.server_now).getTime()-Date.now();
+    $('offline').classList.remove('on'); ppaint();
+  }).catch(function(e){
+    if(e&&e.data&&/rd_pickup_board|PGRST202/.test(e.data.message||e.data.code||'')){ P={ok:true,enabled:false,tickets:[],missing:true}; ppaint(); return; }
+    $('offline').classList.add('on');
+  }).then(function(){ PFETCH=false; });
+}
+function pagain(){ PFETCH=false; return ppoll(); }
+function ppaint(){
+  if(!P) return;
+  var m=INFO&&INFO.manager, h='';
+  if(!P.enabled){
+    h='<div class="pk-off"><h2>Scan &amp; Collect</h2>'+
+      '<p class="hint" style="font-size:14px">For takeaway and pick-up orders. When you take an order, show the customer a QR code. They scan it with their phone camera and follow their order: <b>Received → Preparing → Ready to collect</b>. When you press <b>Ready</b>, their phone turns green and buzzes (if their phone allows sound and the page is open). No app, no sign-in, no phone number, and it never shows their name or what they ordered.</p>'+
+      (P.missing?'<p class="hint" style="color:var(--warn)">Pick-ups are not set up on the server yet.</p>':
+        m?'<button class="btn" id="pOn" style="margin-top:14px">Turn on Scan &amp; Collect</button>':'<p class="hint" style="color:var(--warn)">Ask a manager to turn it on.</p>')+'</div>';
+    $('pBoard').innerHTML=h; $('pNew').style.display='none'; $('pDone').innerHTML=''; return;
+  }
+  $('pNew').style.display='';
+  var t=P.tickets||[], act=t.filter(function(x){ return x.status==='received'||x.status==='preparing'||x.status==='ready'; }),
+      done=t.filter(function(x){ return x.status==='collected'||x.status==='cancelled'; }).sort(function(a,b){ return new Date(b.status_at)-new Date(a.status_at); });
+  $('pcOpen').textContent=act.filter(function(x){ return x.status!=='ready'; }).length;
+  $('pcReady').textContent=act.filter(function(x){ return x.status==='ready'; }).length;
+  $('pcDone').textContent=done.filter(function(x){ return x.status==='collected'; }).length;
+  h='<div class="sec"><h2>Pick-ups</h2><span class="mono">oldest first</span><span class="spacer"></span>'+
+    '<button class="btn quiet sm" id="pSet">Pick-up settings</button></div>';
+  if(!act.length) h+='<div class="empty">No pick-ups waiting. Make a QR code above when you take a takeaway order.</div>';
+  else h+='<div class="list">'+act.map(function(x){
+    var cls=x.status==='ready'?' ready':x.status==='preparing'?' prep':'';
+    return '<div class="q pk'+cls+'"><div class="q-top"><div class="pk-num">#'+esc(x.number)+'</div>'+
+      '<div class="q-main"><div class="q-name">'+esc(P_TXT[x.status])+'</div><div class="q-sub">'+esc(ago(x.created_at))+' since the order · '+esc(clockTxt(x.created_at))+'</div></div>'+
+      '<button class="btn quiet sm" data-pqr="'+esc(x.id)+'" title="Show the QR code again">QR</button></div>'+
+      '<div class="q-acts">'+
+      (x.status==='received'?'<button class="btn quiet sm" data-pst="preparing" data-id="'+esc(x.id)+'">Preparing</button>':'')+
+      (x.status!=='ready'?'<button class="btn sm go" data-pst="ready" data-id="'+esc(x.id)+'">Ready</button>':'<button class="btn sm" data-pst="collected" data-id="'+esc(x.id)+'">Collected</button><button class="btn quiet sm" data-pst="preparing" data-id="'+esc(x.id)+'">Not ready yet</button>')+
+      '<button class="btn bad sm" data-pst="cancelled" data-id="'+esc(x.id)+'">Cancel</button></div></div>';
+  }).join('')+'</div>';
+  $('pBoard').innerHTML=h;
+  $('pDone').innerHTML=done.length?'<div class="sec"><h2>Earlier today</h2></div><div class="recent">'+done.slice(0,30).map(function(x){
+    return '<div class="r"><b>#'+esc(x.number)+'</b> · '+esc(P_TXT[x.status])+' · '+esc(clockTxt(x.status_at))+'<span class="spacer" style="flex:1"></span>'+
+      '<button class="btn quiet sm" data-pst="ready" data-id="'+esc(x.id)+'">Undo</button></div>'; }).join('')+'</div>':'';
+}
+function pickupQr(tok,num){
+  var url=PICKUP_URL+tok, svg='';
+  try{ svg=QR.toSvg(url,{px:300,ecl:'M'}); }catch(x){ svg='<p style="color:#a00">Could not draw the code.</p>'; }
+  openSheet('Pick-up #'+num,
+    '<p class="hint" style="text-align:center;font-size:15px;color:var(--ink);margin-top:10px">Ask the customer to scan this with their phone camera to follow order <b>#'+esc(num)+'</b>.</p>'+
+    '<div class="qr pk-qr">'+svg+'</div>'+
+    '<p class="hint" style="text-align:center">Their phone turns green when you press Ready. No app or sign-in.</p>',
+    '<button class="btn sm" id="pQrDone">Done</button>');
+}
+function pickupSettings(){
+  var m=INFO&&INFO.manager;
+  openSheet('Pick-up settings',
+    '<div class="set-row"><div><b>Scan &amp; Collect on</b><small>When off, customers who scan see nothing and new pick-ups can’t be made.</small></div>'+
+      '<button class="sw on" id="pcOn" role="switch" aria-checked="true"'+(m?'':' disabled')+' aria-label="Scan and Collect on"></button></div>'+
+    '<label for="pcNote">Pick-up instructions (shown on their phone)</label>'+
+    '<textarea id="pcNote" maxlength="300" rows="3" placeholder="e.g. Collect from the pick-up shelf by the door. Show your number at the counter."'+(m?'':' disabled')+'>'+esc((INFO&&INFO.collect_note)||'')+'</textarea>'+
+    (m?'':'<p class="hint">Only a manager can change these.</p>'),
+    m?'<button class="btn sm" id="pcSave">Save</button>':'');
+}
+function collectSave(on,note){
+  return rpc('rd_collect_settings',{p_venue_id:VENUE.id,p_enabled:on,p_note:note}).then(function(){ return loadInfo(); })
+    .then(function(){ toast(on?'Scan & Collect is on':'Scan & Collect is off'); closeSheet(); return pagain(); },function(e){ toast(errMsg(e)); });
+}
+$('pView').addEventListener('click',function(ev){
+  var b=ev.target.closest('button'); if(!b||b.disabled) return;
+  if(b.id==='pOn'){ b.disabled=true; collectSave(true,(INFO&&INFO.collect_note)||'').then(function(){ b.disabled=false; }); return; }
+  if(b.id==='pSet'){ pickupSettings(); return; }
+  if(b.id==='pGo'){
+    var n=$('pNum').value.trim(); b.disabled=true;
+    rpc('rd_pickup_new',{p_venue_id:VENUE.id,p_number:n||null}).then(function(r){
+      $('pNum').value=''; pickupQr(r.token,r.number); return pagain();
+    },function(e){ toast(errMsg(e)); }).then(function(){ b.disabled=false; });
+    return;
+  }
+  if(b.dataset.pqr){ var x=(P.tickets||[]).filter(function(t){ return t.id===b.dataset.pqr; })[0]; if(x) pickupQr(x.token,x.number); return; }
+  if(b.dataset.pst){
+    var st=b.dataset.pst, y=(P.tickets||[]).filter(function(t){ return t.id===b.dataset.id; })[0], num=y?'#'+y.number:'';
+    if(st==='cancelled'&&!confirm('Cancel pick-up '+num+'? Their phone will show it was cancelled.')) return;
+    b.disabled=true;
+    rpc('rd_pickup_set',{p_id:b.dataset.id,p_status:st}).then(function(){
+      toast(st==='ready'?num+' is ready — their phone has turned green':st==='collected'?num+' collected':st==='cancelled'?num+' cancelled':num+' '+P_TXT[st].toLowerCase());
+      return pagain();
+    },function(e){ b.disabled=false; toast(errMsg(e)); });
+  }
+});
+$('pNum').addEventListener('keydown',function(e){ if(e.key==='Enter') $('pGo').click(); });
+$('modal').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b||b.disabled) return;
+  if(b.id==='pQrDone'){ closeSheet(); return; }
+  if(b.id==='pcOn'){ b.classList.toggle('on'); b.setAttribute('aria-checked',b.classList.contains('on')); return; }
+  if(b.id==='pcSave'){
+    var on=$('pcOn').classList.contains('on');
+    if(!on&&!confirm('Turn off Scan & Collect? Customers following an order will no longer see it.')) return;
+    b.disabled=true; collectSave(on,$('pcNote').value.trim()).then(function(){ b.disabled=false; });
+  }
+});
+setInterval(function(){ if(VENUE&&VIEW==='pickups'&&!document.hidden) ppoll(); },5000);
+
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&VENUE) again(); });
 
 /* ---------- boot ---------- */
