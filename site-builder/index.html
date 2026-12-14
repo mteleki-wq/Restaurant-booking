@@ -856,6 +856,28 @@ section{position:relative}
 .hws-t i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font:700 13px/1 var(--sans);font-style:normal}
 .hws-t b{font:600 15.5px/1.25 var(--sans)}
 .hws-c p{margin:0 6px;color:var(--mut);font-size:14px;line-height:1.5}
+.hws-c{position:relative;transition:transform .55s cubic-bezier(.2,.9,.25,1.15),opacity .4s,box-shadow .45s;transform-origin:50% 60%;will-change:transform}
+.hws-c:nth-child(1){transform-origin:15% 60%}.hws-c:nth-child(5){transform-origin:85% 60%}
+.hws-c:before{content:'';position:absolute;inset:-3px;border-radius:21px;background:conic-gradient(from var(--ga,0deg),#7c5cff,#22d3ee,#f472b6,#fbbf24,#7c5cff);opacity:0;z-index:-1;filter:blur(14px);transition:opacity .45s}
+.hws-c:after{content:'';position:absolute;inset:0;border-radius:18px;background:#fff;z-index:-1}
+.hws-im{position:relative}
+.hws-im img{transition:transform 1.6s cubic-bezier(.2,.8,.2,1)}
+.hws-im:after{content:'';position:absolute;inset:0;background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.45),rgba(255,255,255,0) 45%);opacity:0;transition:opacity .35s;mix-blend-mode:soft-light;pointer-events:none}
+.hws-t i{transition:transform .5s cubic-bezier(.3,1.6,.5,1),box-shadow .4s}
+@media(hover:hover){
+.hws:hover .hws-c.hws-c:not(:hover){opacity:.55;transform:scale(.96)}
+.hws .hws-c.hws-c:hover{z-index:3;transform:translateY(-10px) scale(1.32);box-shadow:0 40px 80px -30px rgba(76,52,180,.55)}
+.hws-c:hover:before{opacity:.95;animation:hwsSpin 4s linear infinite}
+.hws-c:hover .hws-im img{transform:scale(1.06)}
+.hws-c:hover .hws-im:after{opacity:1}
+.hws-c:hover .hws-t i{transform:scale(1.15) rotate(-8deg);box-shadow:0 0 0 5px rgba(124,92,255,.18)}
+}
+@property --ga{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes hwsSpin{to{--ga:360deg}}
+.hws .hws-c.hws-c.tap{z-index:3;transform:translateY(-6px) scale(1.08);box-shadow:0 30px 60px -30px rgba(76,52,180,.55)}
+.hws-c.tap:before{opacity:.9}
+@media(max-width:1100px) and (hover:hover){.hws .hws-c.hws-c:hover{transform:translateY(-8px) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.hws-c,.hws-im img{transition:none}.hws-c:hover:before{animation:none}}
 .hws-more{text-align:center;margin:28px 0 0}
 .hws-more a{color:#5b3fe0;font-weight:600;text-decoration:none}
 .hws-more a:hover{text-decoration:underline}
@@ -4503,6 +4525,14 @@ if(document.readyState==='complete')setTimeout(go,300);else addEventListener('lo
 /* While the page is being scrolled, decorative animations hold still for a moment, so all the power goes to scrolling */
 var h=document.documentElement,t=0,on=false;
 addEventListener('scroll',function(){if(!on){on=true;h.classList.add('scr');}clearTimeout(t);t=setTimeout(function(){on=false;h.classList.remove('scr');},180);},{passive:true});
+})();</script>
+<script>(function(){
+/* How it works cards: a light follows the pointer over the picture; on touch screens a tap brings a card forward */
+var cs=document.querySelectorAll('.hws-c');if(!cs.length)return;
+cs.forEach(function(c){var im=c.querySelector('.hws-im');
+ c.addEventListener('pointermove',function(e){if(e.pointerType!=='mouse')return;var r=im.getBoundingClientRect();im.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');im.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%');});
+ c.addEventListener('click',function(){if(matchMedia('(hover:hover)').matches)return;var on=c.classList.contains('tap');cs.forEach(function(x){x.classList.remove('tap');});if(!on)c.classList.add('tap');});
+});
 })();</script>
 </body>
 </html>
