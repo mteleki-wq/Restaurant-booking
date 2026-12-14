@@ -9,16 +9,8 @@ https://webescapade.com/photo-studio/photo-studio.html
 - The `photo-studio` Edge Function is deployed in Supabase project `tehxobdokbvqtwtgqzrh`.
 - The page is configured with its function URL. Marc’s private access link supplies the studio credential automatically; the plaintext credential is not stored in this repository.
 - The deployed function is protected by the SHA-256 digest of a random 256-bit studio credential. Requests without the correct credential are rejected. Gateway JWT verification is off for this function because it performs this authentication itself.
-- A live authenticated configuration check found that `OPENAI_API_KEY` is missing from this project’s Edge Function environment. The existing AI functions inspected use `ANTHROPIC_API_KEY`. Real photo editing remains blocked until the existing OpenAI key is added securely in Supabase.
-- No real paid image edit has been made. Backend and browser tests use simulated image responses.
-
-## Finish the key connection
-
-Open the project’s **Edge Functions → Secrets** screen in Supabase. Add or update the secret named `OPENAI_API_KEY` with the existing OpenAI API key, using Supabase’s private secret form. Do not put the key in chat, the HTML, this repository or a URL.
-
-The new function reads this secret on the server. No database migration, Storage bucket, frontend service-role key or change to other functions is required. Supabase secrets are shared with functions in the same project, so use the existing project key intended for this work. If the current key is an Anthropic key, an OpenAI image API key is needed; an Anthropic key cannot be used in its place.
-
-Then open Marc’s private studio link, load one photo and make one Standard-quality edit. Review the food and plate before running a full batch. API image editing uses API billing, separately from ChatGPT Plus.
+- The live authenticated connection check now returns ready. Marc confirmed real photo editing is working. The OpenAI key remains in Supabase; this upgrade does not change it.
+- Upgrade tests use simulated image responses and non-generating live validation requests. No additional paid edit was made for this upgrade.
 
 ## Sign-in (updated 14 December 2026)
 
@@ -28,26 +20,40 @@ Then open Marc’s private studio link, load one photo and make one Standard-qua
 
 ## Daily use
 
-1. Open the private access link. It connects automatically; the access fragment is removed from the address bar and held only in the current page’s memory. Bookmark the original private link for future use. Do not share it.
+1. Open the studio and use your existing Webescapade login. The original private access link still works as a backup; keep it private.
 2. Add six or seven photos, or up to 100 in a collection. JPEG, PNG and WebP are supported, with 25 MB maximum per source photo. If an iPhone HEIC image will not open, export it as JPEG.
-3. Choose one of eight backgrounds and four lighting styles. Start with **White marble → Soft window light → Natural → Standard**.
+3. Choose one of eight preset backgrounds, or **Upload my background** to use your own table, marble surface or venue photo. Choose **Keep close to my photo** or **Enhance lighting & finish**, then select your lighting style.
 4. Choose Landscape for website sections, Square for menu cards, Portrait for mobile/social, or keep the closest original shape.
-5. Select **Enhance photos**. The batch uses the settings captured at its start. One or two edits can run at a time. Processing time and cost vary.
+5. Under **Plate size, position & angle**, choose AI composition, original placement or manual placement. Then select **Enhance photos**. The batch uses the settings captured at its start. One or two edits can run at a time. Processing time and cost vary.
 6. Use **Compare** to check ingredients, portions, garnish, sauce and plate. AI is instructed to preserve the real dish, but pixel-for-pixel preservation is not guaranteed.
 7. Download individual results or a ZIP of all finished photos plus the settings manifest, then upload them to Web Escapade’s builder. This version does not automatically import images into the builder.
 
 **Pause queue** stops new edits while current requests finish. **Retry** and **Re-edit** make another paid request, always using the original photo. A successful new edit replaces the prior result; download versions you want to keep first. There are no automatic retries. After a timeout or dropped connection, check before retrying because the request may still have incurred a charge.
 
+## Custom backgrounds and composition
+
+- Select **Upload my background**, then upload a JPEG, PNG or WebP (up to 25 MB before preparation). An uncluttered table or surface works best. The browser prepares a copy up to 2048 pixels wide/high; it does not alter your source file.
+- **Keep close to my photo** asks AI to preserve the background’s material, colour and setting, while making the perspective, light and shadow changes needed to integrate the dish. It is a reference-guided edit, not an exact pixel overlay.
+- **Enhance lighting & finish** allows AI to clean up the background and improve its lighting, depth and colour balance within the same image edit. It does not create a separate downloadable background-only enhancement.
+- The selected background is saved locally when IndexedDB storage is available and restored after reload. **Remove background** removes this saved reference without deleting your dish collection. Clearing dishes keeps the reusable background.
+- A custom-background request sends the dish first and the background reference second to the Image Edits API, with explicit instructions to take food and plate only from the first image. One result is requested per dish; the reference adds image input to that request.
+- **Let AI choose the best composition** balances scale and negative space. **Keep original placement** preserves the original position, size, rotation and camera angle. The default on a device without prior composition preferences is AI composition with the original camera angle.
+- **Guide the placement myself** enables a draggable plate-shaped guide plus size, horizontal position, vertical position and rotation sliders. Size targets a percentage of the output’s shorter side. The guide follows the selected output shape, or the first source photo’s shape when Auto is selected. Sliders are constrained to keep the guide visible.
+- The guide is a layout sketch, not a cutout or a generated preview of the real dish. AI interprets the requested values approximately. There is no guarantee of pixel-perfect positioning or exact preservation of food.
+- **Viewing angle / tilt** offers the original angle, a gentle AI correction, a 45° table view or a more overhead view. The prompt tells AI to keep the closest safe source angle if a change would invent hidden food. Large angle changes may still alter details; inspect the result.
+- Placement is shared by the next batch. To give one dish a different arrangement, change the controls and use **Enhance** or **Re-edit** on that photo’s card. Each successful re-edit replaces that photo’s prior result; download versions you want to keep first.
+- Background, background finish and composition settings are captured when a batch starts. Changing them mid-batch affects the next batch only. The ZIP settings manifest includes the reference filename and the batch’s requested placement, but not the reference image bytes.
+
 ## Privacy and access
 
-- The OpenAI key stays in Supabase and is never returned by the function. The client accepts only a separate studio credential.
+- The OpenAI key stays in Supabase and is never returned by the function. The client uses Marc’s allowed Webescapade sign-in or the separate private studio credential.
 - The private access link contains a random studio credential in a URL fragment. It is consumed in memory, removed from the address bar, and never stored in localStorage or IndexedDB by this code. A browser may still retain a bookmark or the original navigation in its history, so treat the private link as a password.
 - A SHA-256 digest in `index.ts` verifies the studio credential. This digest is intentionally safe to store in source because the credential is high-entropy random data. To revoke the private link, generate a new random credential, replace its digest and redeploy. Never commit the plaintext credential.
 - The frontend’s auto-connect flow uses the pinned Supabase URL, independent of any saved endpoint setting. The page uses a no-referrer policy.
 - Visual settings, the function URL, originals and results are saved on the device when browser storage is available. This is local storage, not a cloud gallery. Private browsing or full storage may prevent persistence. Download results before clearing the collection.
 - For an edit, the browser prepares an oriented JPEG of up to 2048 pixels on its longest edge, stripping original metadata from the upload. The original file is retained separately on the device. Only the prepared copy is sent through Supabase to OpenAI. The function does not write photos to Supabase Storage.
 - The embedded sample is Marc’s supplied original photo, resized for loading convenience. It is not a generated after-image.
-- The handler restricts browser origins, validates file signatures and settings, caps uploads at 12 MB, and rejects requests without the private credential. Origins are pinned for this deployment in `index.ts`.
+- The handler restricts browser origins, validates file signatures and settings, caps combined dish and reference uploads at 12 MB, and rejects requests without the private credential. Origins are pinned for this deployment in `index.ts`.
 - This is a personal tool with a shared private credential. Before sharing it with other people, add individual user authentication and durable per-user rate and spend limits. The tool does not estimate or enforce a monthly dollar budget.
 
 ## Files and deployment
@@ -81,7 +87,7 @@ The default image model is `gpt-image-2.6-flare`, verified against OpenAI’s of
 | Timed-out edit | Check before retrying; try Standard or Quick draft quality with one photo at a time. |
 | ZIP too large for device | Use individual downloads or smaller collections. |
 
-The server stops waiting after 125 seconds to return an error before Supabase’s request idle timeout. Actual image quality, latency and model access require a real test after the key is available.
+The server stops waiting after 125 seconds to return an error before Supabase’s request idle timeout. Actual image quality and precise placement depend on the model. Review a real result before generating a large collection.
 
 ## Official references
 
@@ -91,3 +97,4 @@ The server stops waiting after 125 seconds to return an error before Supabase’
 - https://supabase.com/docs/guides/functions/auth-headers
 - https://supabase.com/docs/guides/functions/limits
 - https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform
+

@@ -1,5 +1,6 @@
 // No dependencies. The OpenAI key is read only by the Supabase adapter.
 export const BACKGROUNDS = {
+  custom: 'Use the second input image as the tabletop and background reference. The first image is the only source of the dish and plate.',
   original: 'Retain the existing background and tabletop. Remove only small distracting clutter outside the plate.',
   marble: 'Replace only the surface outside the plate with elegant white Carrara marble with subtle grey veins.',
   dark: 'Replace only the surface outside the plate with matte charcoal slate, understated and cinematic.',
@@ -56,8 +57,14 @@ function validSignature(bytes, type) {
 export function buildPrompt(options) {
   return [
     'Edit this supplied photograph of a real restaurant dish for a professional restaurant website. This is a faithful photo retouch, not a new dish.',
-    'PRESERVE the identity of the real dish: exactly the same food, ingredient counts, portion sizes, shapes, arrangement, garnishes, sauces, plate design and plate colour. Do not invent, remove, replace or move food. Preserve the existing camera angle and perspective. No new text, logos, props, cutlery or hands.',
-    BACKGROUNDS[options.background], LIGHTING[options.lighting],
+    'PRESERVE the identity of the real dish: exactly the same food, ingredient counts, portion sizes, shapes, arrangement, garnishes, sauces, plate design and plate colour. Do not invent, remove or replace food, or change the arrangement within the plate. Treat dish and plate as one unit when repositioning. No new text, logos, props, cutlery or hands.',
+    options.background==='custom' ? [
+      'INPUT ROLES: Image 1 is the real dish and plate. Image 2 is ONLY a background reference. Place the dish from image 1 into the background/table surface of image 2. Never take food, plates, logos or other foreground objects from image 2. Use its surface material, colour, texture and setting, matched to the dish perspective.',
+      options.backgroundFinish==='enhance' ? 'Tastefully enhance the supplied background: improve lighting, surface cleanliness, depth and colour balance while preserving its recognisable material and setting. Avoid extra props. Harmonise the dish lighting and realistic contact shadows with that setting.' : 'Keep the supplied background as close to its photographed appearance as possible. Retain material, colour, texture and recognisable details. Make only the perspective, contact-shadow and lighting adjustments required to integrate the dish naturally. Do not redesign the background.'
+    ].join(' ') : BACKGROUNDS[options.background],
+    LIGHTING[options.lighting],
+    options.composition==='auto' ? 'AI COMPOSITION: choose a tasteful professional placement and scale for this dish and output shape. Level a sloping table, rotate the plate gently if useful, and balance the negative space. Keep the whole existing plate and food visible where the source permits. Preserve the source viewpoint unless a separate viewpoint preference below asks for a change. Do not invent hidden food.' : options.composition==='manual' ? `GUIDED COMPOSITION: move the plate and dish as one intact unit. Aim for a plate diameter of ${options.plateSize}% of the output frame’s shorter side; place its centre at ${options.plateX}% from the left and ${options.plateY}% from the top; rotate it ${options.plateRotation} degrees clockwise in the image plane (negative means anticlockwise). These are approximate artistic targets; adjust the minimum necessary to keep all food visible. Show exactly one instance of the source plate and dish, removing it from its old position. Do not simply rotate or scale the entire original background. Build believable new contact shadows under the repositioned plate.` : 'ORIGINAL COMPOSITION: retain the existing plate scale, position, rotation, camera angle and perspective as closely as possible.',
+    options.composition==='keep' || !options.viewpoint || options.viewpoint==='keep' ? 'VIEWPOINT: preserve the original camera angle and perspective.' : options.viewpoint==='auto' ? 'VIEWPOINT: make only a small, credible correction to the viewing angle if it improves the photograph. Prefer the original angle when a change would require inventing hidden food or deforming the plate.' : options.viewpoint==='overhead' ? 'VIEWPOINT preference: a more overhead or flatter view. Only move towards it if the visible source contains enough detail; otherwise retain the closest safe angle. Never fabricate the hidden side of the dish.' : 'VIEWPOINT preference: a gentle three-quarter, approximately 45-degree tabletop view. Only move towards it if supported by the visible source; otherwise keep the closest safe angle. Never fabricate hidden food.',
     options.strength==='gentle' ? 'Very restrained retouch. Keep natural textures and authentic colours. No artificial glossy or plastic appearance.' : 'Polished professional food photography with richer but believable detail and appetising natural texture. No artificial gloss or exaggerated saturation.',
     options.size==='1536x1024' ? 'Landscape website composition. Keep the entire existing dish visible where possible; add background space rather than crop food. Do not reconstruct parts of the plate or food that are not visible in the source.' : options.size==='1024x1024' ? 'Square website composition. Keep the food visible; extend only the surrounding background as needed. Never invent missing food.' : options.size==='1024x1536' ? 'Portrait composition. Keep the dish visible and extend the surrounding background only as needed.' : 'Keep the original composition and closest available aspect ratio.',
     options.notes ? `Additional visual preferences, subordinate to preserving the food and plate: ${options.notes}` : '',
@@ -78,14 +85,22 @@ export async function handleRequest(request, env, fetcher=fetch) {
   if(!env.OPENAI_API_KEY)return json({error:'OPENAI_API_KEY is missing from this Supabase project’s Edge Function secrets.'},503,headers);
   if(request.method==='GET')return json({ready:true,message:'Studio connected. This check does not make a paid image request.'},200,headers);
   let form;
-  try{form=await boundedBody(request);}catch(e){return json({error:e.message==='too-large'?'Image upload is too large (12 MB maximum).':'Upload a photo as multipart form data.'},e.message==='too-large'?413:400,headers);}
+  try{form=await boundedBody(request);}catch(e){return json({error:e.message==='too-large'?'Photo and background upload is too large (12 MB combined maximum).':'Upload a photo as multipart form data.'},e.message==='too-large'?413:400,headers);}
   const image=form.get('image');
   if(!image || typeof image.arrayBuffer!=='function' || !image.size)return json({error:'Choose a photo first.'},400,headers);
   const signature=new Uint8Array(await image.slice(0,12).arrayBuffer());
   if(!validSignature(signature,image.type))return json({error:'Use a valid JPEG, PNG or WebP photo. Export HEIC photos as JPEG first.'},400,headers);
-  const options={background:form.get('background')||'marble',lighting:form.get('lighting')||'natural',strength:form.get('strength')||'gentle',size:form.get('size')||'auto',quality:form.get('quality')||'medium',format:form.get('format')||'jpeg',notes:String(form.get('notes')||'').trim()};
+  const options={background:form.get('background')||'marble',lighting:form.get('lighting')||'natural',strength:form.get('strength')||'gentle',size:form.get('size')||'auto',quality:form.get('quality')||'medium',format:form.get('format')||'jpeg',notes:String(form.get('notes')||'').trim(),backgroundFinish:form.get('backgroundFinish')||'keep',composition:form.get('composition')||'keep',plateSize:Number(form.get('plateSize')??70),plateX:Number(form.get('plateX')??50),plateY:Number(form.get('plateY')??50),plateRotation:Number(form.get('plateRotation')??0),viewpoint:form.get('viewpoint')||'keep'};
   if(!Object.hasOwn(BACKGROUNDS,options.background)||!Object.hasOwn(LIGHTING,options.lighting)||!['gentle','polished'].includes(options.strength)||!['auto','1024x1024','1536x1024','1024x1536'].includes(options.size)||!['low','medium','high'].includes(options.quality)||!['jpeg','webp','png'].includes(options.format)||options.notes.length>600)return json({error:'One of the photo settings is invalid.'},400,headers);
-  const body=new FormData(); body.set('image[]',image,'dish.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image.type]));
+  if(!['keep','enhance'].includes(options.backgroundFinish)||!['keep','auto','manual'].includes(options.composition)||!['keep','auto','overhead','angle'].includes(options.viewpoint)||!Number.isFinite(options.plateSize)||options.plateSize<30||options.plateSize>90||!Number.isFinite(options.plateX)||options.plateX<5||options.plateX>95||!Number.isFinite(options.plateY)||options.plateY<5||options.plateY>95||!Number.isFinite(options.plateRotation)||Math.abs(options.plateRotation)>45)return json({error:'One of the composition settings is invalid.'},400,headers);
+  const backgroundImage=form.get('backgroundImage');
+  if(options.background==='custom'){
+    if(!backgroundImage || typeof backgroundImage.arrayBuffer!=='function' || !backgroundImage.size)return json({error:'Upload your background photo before using Custom background.'},400,headers);
+    const bytes=new Uint8Array(await backgroundImage.slice(0,12).arrayBuffer());
+    if(!validSignature(bytes,backgroundImage.type))return json({error:'The background must be a valid JPEG, PNG or WebP photo.'},400,headers);
+  }
+  const body=new FormData(); body.append('image[]',image,'dish.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image.type]));
+  if(options.background==='custom')body.append('image[]',backgroundImage,'background.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[backgroundImage.type]));
   body.set('model',env.STUDIO_IMAGE_MODEL||'gpt-image-2.6-flare'); body.set('prompt',buildPrompt(options)); body.set('n','1'); body.set('size',options.size); body.set('quality',options.quality); body.set('output_format',options.format); if(options.format!=='png')body.set('output_compression','90');
   const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),125000);
   try {
@@ -101,3 +116,4 @@ export async function handleRequest(request, env, fetcher=fetch) {
   } catch(e){return json({error:e.name==='AbortError'?'This image exceeded the connection time limit. It may still incur an API charge. Check before retrying.':'The image connection was interrupted. Check before retrying; the request may have incurred an API charge.'},504,headers);}
   finally{clearTimeout(timer);}
 }
+
