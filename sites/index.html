@@ -1220,7 +1220,11 @@ body{min-height:100vh}
           const off = (r.top + r.height / 2 - vh() / 2) * -0.22;
           bg.querySelectorAll('.wb-bgimg').forEach((im) => { im.style.transform = 'translate3d(0,' + off.toFixed(1) + 'px,0)'; });
         });
-        if (fixed) fixed.classList.toggle('wb-scrolled', (opts.scroller ? opts.scroller.scrollTop : window.scrollY) > 40);
+        if (fixed) {
+          fixed.classList.toggle('wb-scrolled', (opts.scroller ? opts.scroller.scrollTop : window.scrollY) > 40);
+          // in the editor's Preview the page sits in a frame, where "fixed" would scroll away: pin it to the top of the frame instead
+          if (opts.scroller) { const cb = root.parentElement || root; fixed.style.top = Math.max(0, Math.round(cb === opts.scroller ? opts.scroller.scrollTop : opts.scroller.getBoundingClientRect().top - cb.getBoundingClientRect().top)) + 'px'; }
+        }
       };
       const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(run); } };
       scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -3758,11 +3762,12 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   const color = (v, d) => WB.color(v, d);
   const fontVar = (f) => (WB.fontVar ? WB.fontVar(f) : 'var(--f-body)');
 
-  WB.NAV_STYLES = [['classic', 'Classic bar'], ['pill', 'Floating pill'], ['dropdown', 'Elegant dropdown'], ['overlay', 'Statement overlay'], ['dock', 'Bottom dock']];
+  WB.NAV_STYLES = [['classic', 'Classic bar'], ['pill', 'Floating pill'], ['dropdown', 'Elegant dropdown'], ['overlay', 'Statement overlay'], ['dock', 'Bottom dock'], ['split', 'Split-logo header'], ['mega', 'Mega menu'], ['sidebar', 'Sidebar accordion']];
+  const STYLES = ['pill', 'dropdown', 'overlay', 'dock', 'split', 'mega', 'sidebar'];
   WB.NAV_LOOKS = [['minimal', 'Minimal'], ['boutique', 'Boutique'], ['bold', 'Bold'], ['glass', 'Glass']];
-  WB.NAV_MOBILE = [['drawer', 'Side drawer'], ['accordion', 'Drop-down'], ['overlay', 'Full screen'], ['dock', 'Bottom dock']];
-  const DEF_MOBILE = { pill: 'drawer', dropdown: 'accordion', overlay: 'overlay', dock: 'dock' };
-  WB.navMobileMode = (cn) => { cn = cn || {}; const m = cn.mobile; return ['drawer', 'accordion', 'overlay', 'dock'].indexOf(m) >= 0 ? m : (DEF_MOBILE[cn.style] || 'drawer'); };
+  WB.NAV_MOBILE = [['drawer', 'Side drawer (right)'], ['sidebar', 'Side drawer (left)'], ['accordion', 'Drop-down'], ['overlay', 'Full screen'], ['dock', 'Bottom dock']];
+  const DEF_MOBILE = { pill: 'drawer', dropdown: 'accordion', overlay: 'overlay', dock: 'dock', split: 'drawer', mega: 'accordion', sidebar: 'sidebar' };
+  WB.navMobileMode = (cn) => { cn = cn || {}; const m = cn.mobile; return ['drawer', 'sidebar', 'accordion', 'overlay', 'dock'].indexOf(m) >= 0 ? m : (DEF_MOBILE[cn.style] || 'drawer'); };
 
   const P = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const ICONS = {
@@ -3795,7 +3800,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   // a sensible icon for the dock when the owner did not pick one
   function guessIcon(label, href) {
     const t = (String(label || '') + ' ' + String(href || '')).toLowerCase();
-    const rules = [[/home|page:$|^welcome/, 'home'], [/menu|food|drink|eat|wine/, 'menu'], [/book|reserv|appoint|table|cal/, 'cal'], [/shop|store|buy|product|cart/, 'bag'],
+    const rules = [[/home|page:$|^welcome/, 'home'], [/menu|food|drink|eat|wine|lunch|dinner|breakfast|brunch|dessert|coffee|cocktail|bar\b/, 'menu'], [/book|reserv|appoint|table|cal/, 'cal'], [/shop|store|buy|product|cart/, 'bag'],
       [/gallery|photo|work|portfolio|look/, 'image'], [/about|story|team|who/, 'info'], [/contact|mail|enquir/, 'mail'], [/tel:|call|phone/, 'phone'], [/find|map|where|location|direction/, 'pin'],
       [/hour|open/, 'clock'], [/gift|voucher/, 'gift'], [/service|treat|price/, 'star'], [/hair|salon|nail|beauty|barber/, 'cut'], [/blog|news|faq|chat/, 'chat']];
     for (const r of rules) if (r[0].test(t)) return r[1];
@@ -3822,8 +3827,8 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       if (!it) return;
       if (it.pages) { (site.pages || []).forEach((p) => out.push({ label: p.name, href: 'page:' + p.slug, icon: '', kids: [], cur: page && p.id === page.id })); return; }
       if (!it.label) return;
-      const kids = (Array.isArray(it.kids) ? it.kids : []).filter((k) => k && k.label).map((k) => ({ label: k.label, href: k.href || '', icon: k.icon || '', cur: isCur(k.href) }));
-      out.push({ label: it.label, href: it.href || '', icon: it.icon || '', kids, cur: isCur(it.href) || kids.some((k) => k.cur) });
+      const kids = (Array.isArray(it.kids) ? it.kids : []).filter((k) => k && k.label).map((k) => ({ label: k.label, href: k.href || '', icon: k.icon || '', desc: k.desc || '', cur: isCur(k.href) }));
+      out.push({ label: it.label, href: it.href || '', icon: it.icon || '', img: it.img || '', note: it.note || '', kids, cur: isCur(it.href) || kids.some((k) => k.cur) });
     });
     return out;
   };
@@ -3889,11 +3894,11 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   WB.navLum = lum;
   WB.navRender = function (el, ctx) {
     const s = el.s || {}, cn = el.c && typeof el.c === 'object' ? el.c : {};
-    const style = ['pill', 'dropdown', 'overlay', 'dock'].indexOf(cn.style) >= 0 ? cn.style : 'pill';
+    const style = STYLES.indexOf(cn.style) >= 0 ? cn.style : 'pill';
     const look = ['minimal', 'boutique', 'bold', 'glass'].indexOf(cn.look) >= 0 ? cn.look : 'minimal';
     const mob = ctx.device === 'mobile';
     const tablet = !mob && (cn.tablet === true || cn.tablet === 'button') && ctx.k < 0.86;
-    const mode = mob || tablet ? WB.navMobileMode(cn) : (style === 'overlay' ? 'overlay' : '');
+    const mode = mob || tablet ? WB.navMobileMode(cn) : (style === 'overlay' ? 'overlay' : style === 'sidebar' ? 'sidebar' : '');
     const collapsed = !!mode;
     const items = WB.navItems(cn, ctx);
     const c = document.createElement('nav');
@@ -3911,15 +3916,27 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     c.style.cssText = vars + (s.upper ? ';--n-tt:uppercase;--n-ls:.12em' : '');
     let h = logoHTML(cn, s, ctx);
     const ctaH = cn.cta && cn.cta.label ? aTag('wb-n-cta', { label: cn.cta.label, href: cn.cta.href }, ctx, esc(cn.cta.label)) : '';
-    if (!collapsed) {
-      h += '<ul class="wb-n-list" role="list">' + (style === 'pill' && look !== 'bold' ? '<li class="wb-n-ind" aria-hidden="true"></li>' : '') + items.map((it, i) => {
-        if (!it.kids.length) return '<li class="wb-n-it' + (it.cur ? ' cur' : '') + '">' + aTag('wb-n-a', it, ctx, label(it, cn.icons)) + '</li>';
-        const id = 'wbns' + (++PID);
-        const head = it.href ? aTag('wb-n-a', it, ctx, label(it, cn.icons)) + '<button type="button" class="wb-n-tog" aria-expanded="false" aria-controls="' + id + '" aria-label="Show more under ' + esc(it.label) + '">' + CHEV + '</button>'
-          : '<button type="button" class="wb-n-a wb-n-tog wb-n-tog2" aria-expanded="false" aria-controls="' + id + '">' + label(it, cn.icons) + CHEV + '</button>';
-        return '<li class="wb-n-it wb-n-has' + (it.cur ? ' cur' : '') + '" data-i="' + i + '">' + head +
-          '<div class="wb-n-sub" id="' + id + '">' + it.kids.map((k) => aTag('', k, ctx, label(k, true))).join('') + '</div></li>';
-      }).join('') + '</ul>' + ctaH;
+    const mega = style === 'mega';
+    const itemLi = (it, i) => {
+      if (!it.kids.length) return '<li class="wb-n-it' + (it.cur ? ' cur' : '') + '">' + aTag('wb-n-a', it, ctx, label(it, cn.icons)) + '</li>';
+      const id = 'wbns' + (++PID);
+      const head = it.href ? aTag('wb-n-a', it, ctx, label(it, cn.icons)) + '<button type="button" class="wb-n-tog" aria-expanded="false" aria-controls="' + id + '" aria-label="Show more under ' + esc(it.label) + '">' + CHEV + '</button>'
+        : '<button type="button" class="wb-n-a wb-n-tog wb-n-tog2" aria-expanded="false" aria-controls="' + id + '">' + label(it, cn.icons) + CHEV + '</button>';
+      let sub;
+      if (mega) {
+        const n = it.kids.length, cols = n <= 3 ? n : n === 4 ? 2 : 3, img = WB.safeImg(it.img);
+        sub = '<div class="wb-n-sub wb-n-megap' + (img ? ' wb-n-hasfeat' : '') + '" id="' + id + '" style="--mc:' + cols + '">' +
+          it.kids.map((k) => aTag('wb-n-mk', k, ctx, '<i>' + WB.navIcon(k.icon || (guessIcon(k.label, k.href) === 'dots' ? 'star' : guessIcon(k.label, k.href))) + '</i><span><b>' + esc(k.label) + '</b>' + (k.desc ? '<small>' + esc(k.desc) + '</small>' : '') + '</span>')).join('') +
+          (img ? aTag('wb-n-feat', { label: it.label, href: it.href || (it.kids[0] || {}).href || '' }, ctx, '<img alt="" src="' + esc(img) + '" loading="lazy" decoding="async"><span><b>' + esc(it.note || it.label) + '</b><em>' + esc(it.href ? 'See all' : 'Have a look') + ' →</em></span>') : '') + '</div>';
+      } else sub = '<div class="wb-n-sub" id="' + id + '">' + it.kids.map((k) => aTag('', k, ctx, label(k, true))).join('') + '</div>';
+      return '<li class="wb-n-it wb-n-has' + (mega ? ' wb-n-mega' : '') + (it.cur ? ' cur' : '') + '" data-i="' + i + '">' + head + sub + '</li>';
+    };
+    if (!collapsed && style === 'split') {
+      const cut = Math.max(0, Math.min(items.length, cn.split != null && cn.split !== '' ? num(cn.split, 0, 40, 0) : Math.ceil(items.length / 2)));
+      h = '<ul class="wb-n-list wb-n-l" role="list">' + items.slice(0, cut).map(itemLi).join('') + '</ul>' + logoHTML(cn, s, ctx) +
+        '<div class="wb-n-r"><ul class="wb-n-list" role="list">' + items.slice(cut).map((it, i) => itemLi(it, i + cut)).join('') + '</ul>' + ctaH + '</div>';
+    } else if (!collapsed) {
+      h += '<ul class="wb-n-list" role="list">' + (style === 'pill' && look !== 'bold' ? '<li class="wb-n-ind" aria-hidden="true"></li>' : '') + items.map(itemLi).join('') + '</ul>' + ctaH;
     } else {
       const dockOnly = mode === 'dock';
       if (!mob && ctaH) h += ctaH;
@@ -3929,7 +3946,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     }
     c.innerHTML = h;
     // the drawer / full-screen menu is built when it opens (it has to sit outside the scaled page)
-    if (collapsed && (mode === 'drawer' || mode === 'overlay' || mode === 'dock')) {
+    if (collapsed && (mode === 'drawer' || mode === 'sidebar' || mode === 'overlay' || mode === 'dock')) {
       c._wbPanel = { mode: mode === 'dock' ? 'drawer' : mode, look, vars, html: '<div class="wb-np-head">' + logoHTML(cn, s, ctx) + '<button type="button" class="wb-np-x" aria-label="Close menu">' + CLOSE + '</button></div>' +
         '<nav class="wb-np-body" aria-label="Main">' + panelList(items, ctx, mode === 'overlay') + '</nav>' + panelFoot(cn, ctx) };
     }
@@ -4051,8 +4068,8 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     p.setAttribute('style', (root.getAttribute('style') || '') + ';' + m.vars);
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', 'Menu');
     p.innerHTML = '<div class="wb-np-bg"></div><div class="wb-np-sheet">' + m.html + '</div>';
-    if (opts.scroller) { const r = opts.scroller.getBoundingClientRect(); p.style.inset = 'auto'; p.style.left = r.left + 'px'; p.style.top = r.top + 'px'; p.style.width = r.width + 'px'; p.style.height = r.height + 'px'; }
-    (opts.scroller ? root : document.body).appendChild(p);
+    if (opts.scroller) { const r = opts.scroller.getBoundingClientRect(); p.style.inset = 'auto'; p.style.left = r.left + 'px'; p.style.top = r.top + 'px'; p.style.width = r.width + 'px'; p.style.height = r.height + 'px'; p.style.borderRadius = getComputedStyle(opts.scroller).borderRadius; p.style.overflow = 'hidden'; }
+    document.body.appendChild(p);
     const lockT = opts.scroller || document.documentElement;
     const prev = lockT.style.overflow; lockT.style.overflow = 'hidden';
     const offs = [];
@@ -4069,7 +4086,14 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     wireKids(p, on);
     on(p.querySelector('.wb-np-x'), 'click', () => close());
     on(p.querySelector('.wb-np-bg'), 'click', () => close());
-    on(p, 'click', (e) => { const a = e.target.closest('a[href]'); if (a) setTimeout(() => close(true), 0); });
+    on(p, 'click', (e) => {
+      const a = e.target.closest('a[href]'); if (!a) return;
+      if (opts.scroller && a.getAttribute('href')[0] === '#') {
+        // Preview: hand the link to the page inside the frame so it scrolls / changes page there
+        e.preventDefault(); const t = document.createElement('a'); t.href = a.getAttribute('href'); t.style.display = 'none'; root.appendChild(t); close(true); t.click(); t.remove(); return;
+      }
+      setTimeout(() => close(true), 0);
+    });
     on(p, 'keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); close(); return; }
       if (e.key !== 'Tab') return;
@@ -4292,6 +4316,51 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 .wb-strip-x svg{width:16px;height:16px}
 @media (max-width:600px){.wb-strip>a,.wb-strip>div{padding:0 40px 0 14px}.wb-strip b{display:none}}
 @media (prefers-reduced-motion:reduce){.wb-nav2 *,.wb-np *,.wb-np,.wb-ndock *,.wb-autohide{transition:none!important;animation:none!important}.wb-np-overlay .wb-np-sheet{clip-path:none}.wb-np-overlay .wb-np-list>li,.wb-np-overlay .wb-np-foot{opacity:1;transform:none}}
+/* split-logo header */
+.wb-ns-split:not(.wb-nav2-col){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:34px}
+.wb-ns-split .wb-n-l{margin:0;justify-content:flex-end}
+.wb-n-r{display:flex;align-items:center;gap:22px;min-width:0}
+.wb-n-r .wb-n-list{margin:0}
+.wb-n-r .wb-n-cta{margin-left:auto}
+.wb-ns-split:not(.wb-nav2-col) .wb-n-logo{justify-content:center}
+.wb-ns-split.wb-nl-glass:not(.wb-nav2-col){padding:0 10px 0 22px}
+/* mega menu */
+.wb-ns-mega .wb-n-it.wb-n-mega,.wb-ns-mega .wb-n-list{position:static}
+.wb-ns-mega .wb-n-megap{left:0;right:0;min-width:0;transform:translateY(10px);padding:18px;display:grid;grid-template-columns:repeat(var(--mc,3),minmax(0,1fr));gap:6px;border-radius:18px;font-size:var(--n-size)}
+.wb-ns-mega .wb-n-megap.wb-n-hasfeat{grid-template-columns:repeat(var(--mc,3),minmax(0,1fr)) minmax(220px,.9fr)}
+.wb-ns-mega .wb-n-it.open>.wb-n-megap{transform:none}
+.wb-n-mk{display:flex!important;align-items:flex-start!important;gap:14px!important;padding:14px!important;border-radius:12px!important;white-space:normal!important}
+.wb-n-mk i{width:40px;height:40px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--n-acc) 12%,transparent);color:var(--n-acc);transition:background .2s,color .2s}
+.wb-n-mk i svg{width:20px;height:20px;opacity:1!important}
+.wb-live .wb-n-mk:hover i{background:var(--n-acc);color:var(--c-onaccent)}
+.wb-n-mk span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.wb-n-mk b{font-weight:600}
+.wb-n-mk small{font-size:.84em;opacity:.68;line-height:1.4;font-weight:400}
+.wb-n-feat{grid-column:-2;grid-row:1/span 9;position:relative;display:block!important;padding:0!important;border-radius:14px!important;overflow:hidden;min-height:170px;color:#fff!important;background:#222!important}
+.wb-n-feat img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.wb-live .wb-n-feat:hover img{transform:scale(1.06)}
+.wb-n-feat span{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 14px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+.wb-n-feat b{font-size:1.05em;line-height:1.25}
+.wb-n-feat em{font-style:normal;font-size:.82em;opacity:.85}
+.wb-nl-glass .wb-n-megap{background:color-mix(in srgb,var(--n-drop) 94%,transparent)}
+.wb-nl-boutique .wb-n-megap{border-radius:2px}
+.wb-nl-boutique .wb-n-mk i{border-radius:50%}
+/* sidebar accordion: menu button on the left, panel slides in from the left */
+.wb-nm-sidebar .wb-n-btn{order:-1;margin-left:0;margin-right:4px}
+.wb-nm-sidebar .wb-n-cta{margin-left:auto}
+.wb-nm-sidebar .wb-n-burg i{left:0;right:auto}
+.wb-np-sidebar .wb-np-sheet{left:0;right:auto;transform:translateX(-102%);box-shadow:24px 0 60px rgba(0,0,0,.25);width:min(400px,88%)}
+.wb-np-sidebar.on .wb-np-sheet{transform:none}
+.wb-np-sidebar .wb-np-list>li{border-bottom:0;border-radius:12px;transition:background .2s}
+.wb-np-sidebar .wb-np-list>li.open{background:color-mix(in srgb,currentColor 5%,transparent)}
+.wb-np-sidebar .wb-np-a{padding:13px 10px;border-radius:12px}
+.wb-np-sidebar .wb-np-list>li.cur>.wb-np-row{box-shadow:inset 3px 0 0 var(--n-acc);border-radius:2px}
+.wb-np-sidebar .wb-np-list>li{opacity:0;transform:translateX(-14px);transition:opacity .35s calc(.12s + var(--i)*.04s),transform .45s cubic-bezier(.2,.75,.2,1) calc(.12s + var(--i)*.04s),background .2s}
+.wb-np-sidebar.on .wb-np-list>li{opacity:1;transform:none}
+.wb-np-sidebar.wb-nl-glass .wb-np-sheet{background:color-mix(in srgb,var(--n-drop) 76%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+.wb-np-sidebar.wb-nl-boutique .wb-np-a{text-transform:uppercase;letter-spacing:.14em;font-size:.82em}
+.wb-np-sidebar.wb-nl-bold .wb-np-a{font-weight:700;font-size:1.08em}
+@media (prefers-reduced-motion:reduce){.wb-np-sidebar .wb-np-list>li{opacity:1;transform:none}}
 `;
 })(typeof window !== 'undefined' ? window : this);
 
