@@ -2971,6 +2971,32 @@
     }).catch(function(){ return null; });
   }
 
+  /* ---- unsubscribe check (Dec 2026) ----
+     Every send path asks the optout-check function which addresses have
+     unsubscribed (unsubscribe page) or bounced / marked an email as spam,
+     whatever list they came from. If the check cannot be done, nothing is
+     sent. */
+  function optoutCheck(list){
+    var ep=String(SET.endpoint||'').replace(/\/resend-send\/?$/,'/optout-check');
+    if(ep===SET.endpoint) ep=String(SET.endpoint||'').replace(/\/[^\/]*\/?$/,'/optout-check');
+    return fetch(ep,{method:'POST',headers:{'Content-Type':'application/json','x-studio-secret':SET.secret||''},body:JSON.stringify({to:list})})
+      .then(function(r){ return r.json().catch(function(){ return {error:'bad reply'}; }).then(function(d){ if(!r.ok||d.error) throw new Error(d.error||('HTTP '+r.status)); return d; }); })
+      .then(function(d){
+        var out={}; (d.blocked||[]).forEach(function(b){ out[String(b.email).toLowerCase()]=b.reason||'unsubscribed'; });
+        var keep=list.filter(function(a){ return !out[String(a).toLowerCase()]; });
+        var n=list.length-keep.length;
+        if(n){
+          logLine('Left out '+n+' who unsubscribed, bounced or marked an email as spam.','warn');
+          Object.keys(out).slice(0,5).forEach(function(a){ logLine('  '+a+' \u2014 '+out[a],'dim'); });
+        }
+        return {keep:keep, out:out, n:n};
+      })
+      .catch(function(e){
+        logLine('Could not check your unsubscribe list'+((e&&e.message)?' ('+e.message+')':'')+'. Nothing was sent.','bad');
+        throw e;
+      });
+  }
+
   /* ---- send to one person (someone Marc has just met) ----
      Same protections as a list send: opt-outs, bounces and spam complaints
      are refused, the send is logged per recipient, and the CRM is updated. */
@@ -2984,7 +3010,8 @@
     var done=function(){ btn.disabled=false; };
     logLine('Checking '+em+'\u2026');
     var blockedCheck = (PK.list ? Promise.resolve() : pkLoad(true)).then(function(){ return !!PK.blocked[em]; }).catch(function(){ return null; });
-    Promise.all([blockedCheck, call('recipient_check',{to:[em]})]).then(function(r){
+    Promise.all([blockedCheck, call('recipient_check',{to:[em]}), optoutCheck([em])]).then(function(r){
+      if(r[2] && r[2].n){ logLine(em+' unsubscribed, bounced or marked an email as spam. Not sent.','bad'); done(); return; }
       if(r[0]===null){ logLine('Could not check your unsubscribe list (AI connection, at the bottom). Nothing was sent.','bad'); done(); return; }
       if(r[0]){ logLine(em+' unsubscribed, bounced or marked an email as spam. Not sent.','bad'); done(); return; }
       var prev=(r[1]&&r[1].previous)||[], HOLD=['bounced','complained','suppressed','pending','unconfirmed','scheduled','delayed'];
@@ -3028,12 +3055,16 @@
         Object.keys(skip).slice(0,5).forEach(function(a){ logLine('  '+a+' \u2014 '+skip[a],'dim'); });
       }
       if(!send.length){ logLine('Nobody left to send to.','bad'); return; }
+      return optoutCheck(send).then(function(oc){
+      send=oc.keep; nSkip+=oc.n;
+      if(!send.length){ logLine('Nobody left to send to.','bad'); return; }
       var msg='Send "'+camps[cur].subject+'" to '+send.length+' recipient'+(send.length===1?'':'s')+' now?';
       if(before) msg+='\n\n'+before+' of them had an earlier email from you (another campaign).';
-      if(nSkip) msg+='\n\n'+nSkip+' left out (bounced, spam complaint or not confirmed).';
+      if(nSkip) msg+='\n\n'+nSkip+' left out (unsubscribed, bounced, spam complaint or not confirmed).';
       msg+='\n\nPress OK once only.';
       if(!confirm(msg)) return;
       doSend(send,'to '+send.length+' recipient'+(send.length===1?'':'s'),true);
+      });
     }).catch(function(){ logLine('Nothing was sent.','dim'); });
   });
 
@@ -3067,6 +3098,9 @@
       if(!list.length){ logLine('Nothing to retry: no refused sends for this campaign that are still waiting.','ok'); return; }
       logLine(list.length+' refused for this campaign and not sent since.','warn');
       list.slice(0,5).forEach(function(em){ logLine('  '+em+' — '+failed[em],'dim'); });
+      return optoutCheck(list).then(function(oc){
+      list=oc.keep;
+      if(!list.length){ logLine('Nobody left to retry.','bad'); return; }
       var quota=list.some(function(em){ return /quota/i.test(failed[em]); });
       var msg='Send “'+subj+'” again to the '+list.length+' recipient'+(list.length===1?'':'s')+' it was refused for?\n\nEveryone who already received it is left out.';
       if(quota) msg+='\n\nSome were refused because the daily limit was reached. If the limit has not reset yet (11 am Sydney time), they will be refused again — nothing is lost, you can retry later.';
@@ -3079,6 +3113,7 @@
         if(send.length<list.length) logLine('Left out '+(list.length-send.length)+': bounced, marked as spam, or not confirmed yet.','warn');
         if(!send.length){ logLine('Nobody left to retry.','bad'); return; }
         return doSend(send,'again to '+send.length+' refused recipient'+(send.length===1?'':'s'),true,undefined,true);
+      });
       });
     }).catch(function(){ logLine('Nothing was sent.','dim'); });
   });
