@@ -4385,6 +4385,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     bag: '<path d="M5 8h14l-1.2 13H6.2z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
     star: '<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 3 1-6.2L3 9.7l6.2-.9z"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.2"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
@@ -4399,7 +4400,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>'
   };
-  WB.NAV_ICONS = [['', 'No icon'], ['home', 'Home'], ['menu', 'Menu'], ['cal', 'Calendar'], ['bag', 'Shop'], ['image', 'Gallery'], ['info', 'About'], ['mail', 'Email'], ['phone', 'Phone'], ['pin', 'Location'], ['clock', 'Hours'], ['star', 'Star'], ['heart', 'Heart'], ['gift', 'Gift'], ['chat', 'Chat'], ['user', 'Person'], ['cut', 'Scissors'], ['tool', 'Tools'], ['grid', 'Grid']];
+  WB.NAV_ICONS = [['', 'No icon'], ['home', 'Home'], ['menu', 'Menu'], ['cal', 'Calendar'], ['bag', 'Shop'], ['image', 'Gallery'], ['info', 'About'], ['mail', 'Email'], ['phone', 'Phone'], ['pin', 'Location'], ['clock', 'Hours'], ['star', 'Star'], ['heart', 'Heart'], ['gift', 'Gift'], ['chat', 'Chat'], ['user', 'Person'], ['users', 'People'], ['cut', 'Scissors'], ['tool', 'Tools'], ['grid', 'Grid']];
   WB.navIcon = (n) => (ICONS[n] ? P(ICONS[n]) : '');
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -5848,7 +5849,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     footer: 'Landscaping & garden care · Sydney<br>Fully insured' }) };
   // Food & drink — shared Modern & dynamic layout; sample illustrations in builder/samples/fd-*.
   function foodSite(o) {
-    const P = 'fd-', K = o.look || {};
+    const P = o.prefix != null ? o.prefix : 'fd-', K = o.look || {};
     const hero = mkHero(K.hero || 'zoom', o, P + (K.heroImg || o.hero), [o.b1, o.b1href, o.b2, o.b2href]);
     const cut = { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' };
     const spot = tone(withImg(L.show_spot.make({ title: o.spot[0], text: o.spot[1] }), [P + o.spot[2]], cut), K.spot);
@@ -5942,6 +5943,108 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     statsTitle: 'Loved across Sydney.', stats: [['6', 'Years grilling'], ['120,000', 'Guests served'], ['4.8★', 'Average rating']],
     quote: ['Amazing BBQ and the friendliest staff. The banchan just keeps coming. We’ll be back next week.', 'Grace C. — Google review'], dark: '#2b1d17',
     queue: { title: 'Walk in? Join the queue', c: { maxParty: 12, pace: 10 } }, contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Korean BBQ & kitchen · Sydney<br>Open 7 days, lunch and dinner' }) };
+  /* ---- Navigation showcase templates: each one shows off a different menu style ---- */
+  function navShow(site, o) {
+    const find = (name) => site.pages[0].sections.find((x) => x.name === name);
+    (o.anchors || []).forEach((a) => { const x = site.pages[0].sections.find((y) => a[0](y)); if (x && !x.anchor) x.anchor = a[1]; });
+    if (o.overlay) site.header = L.header_overlay.make({ logo: o.logo, cta: o.cta, href: o.href, scrollBg: o.scrollBg });
+    const nav = site.header.els.find((e) => e.t === 'nav');
+    Object.assign(nav.c, { style: o.style, look: o.look, items: o.items, cta: { label: o.cta, href: o.href } }, o.c || {});
+    Object.assign(nav.s, o.s || {});
+    if (o.strip) site.header.strip = Object.assign({ on: true, close: true }, o.strip);
+    if (o.autohide) site.header.autohide = true;
+    void find;
+    return site;
+  }
+  const hasEl = (t) => (x) => (x.els || []).some((e) => e.t === t);
+  const named = (n) => (x) => x.name === n;
+  T.nav_mega_dining = { label: 'Menu showcase — fine dining (Mega menu)', desc: 'Wide mega menu with descriptions and a feature photo, see-through header that turns solid, announcement strip, bottom dock on phones', palette: 'noir', fonts: 'elegant', dynamic: true, food: true, build: () => navShow(foodSite({
+    prefix: '',
+    look: { hero: 'photo', heroImg: 'hero-snapper.jpg', words: 'brand', order: ['hero', 'ticker', 'words', 'menu', 'spot', 'gal', 'story', 'tilt', 'quote', 'contact'] },
+    name: 'Lumière', eyebrow: 'Modern Australian dining · Sydney', title: 'An evening worth remembering.', text: 'Seasonal tasting menus, local wines and a dining room made for long dinners.',
+    hero: 'hero-snapper.jpg', b1: 'Book a table', b1href: 'booking:', b2: 'See the menus', b2href: '#menu',
+    ticker: ['Tasting menu', 'Local wines', 'Private dining', 'Gift vouchers'],
+    words: 'We believe great dining is a quiet kind of theatre: the best produce, cooked simply, served by people who love what they do.',
+    spot: ['The snapper.', 'Line-caught snapper, brown butter and a little lemon. Our most-loved plate.', 'dish-snapper.jpg'],
+    galTitle: 'From the kitchen.', gallery: [['Snapper', 'Brown butter, lemon, herbs.', 'dish-snapper.jpg'], ['Sardine tart', 'Crisp pastry, tomato, basil.', 'dish-sardine-tart.jpg'], ['Lemon tart', 'Sharp, silky, just sweet enough.', 'dish-lemon-tart.jpg'], ['Chocolate', 'Dark chocolate, cream, sea salt.', 'dish-chocolate.jpg']],
+    story: [['Chosen at the market', 'We buy from local growers and fishers every morning.', 'dish-sardine-tart.jpg'], ['Cooked simply', 'A few ingredients at their best, and nothing extra.', 'dish-snapper.jpg'], ['Finished with care', 'Desserts made by hand for every service.', 'dish-apple-tart.jpg']],
+    menu: ['Menus', 'This season', [['Snapper, brown butter', '$46', 'Line-caught, lemon, herbs'], ['Sardine tart', '$24', 'Tomato, basil, olive oil'], ['Tasting menu', '$145', 'Seven courses, matched wines optional'], ['Lemon tart', '$18', 'Crème fraîche'], ['Dark chocolate', '$19', 'Cream, sea salt'], ['Apple tart', '$18', 'Vanilla ice cream']]],
+    tilt: ['Something sweet', 'Dark chocolate.', 'Rich, smooth and finished with sea salt. Worth saving room for.', 'cut-chocolate.webp'],
+    quote: ['Add a real review from one of your guests here. Short and specific works best.', 'Your guest — Google review'], dark: '#0e0d0c',
+    contact: 'Visit us', formTitle: 'Private dining or a question?', footer: 'Modern Australian dining · Sydney<br>Dinner Wed–Sun · Lunch Fri–Sun' }), {
+    overlay: true, logo: 'Lumière', cta: 'Book a table', href: 'booking:', scrollBg: 'rgba(14,13,12,.92)',
+    anchors: [[hasEl('story'), 'story'], [named('Spotlight'), 'favourite']],
+    style: 'mega', look: 'glass', s: { accent: '@accent' },
+    c: { mobile: 'dock', dock: { call: '02 9000 0000', dir: '12 Example Street, Sydney NSW', labels: true } },
+    strip: { text: 'New: our seasonal tasting menu is here', href: '#menu', link: 'See the menu', bg: '@accent', color: '@onaccent' },
+    items: [
+      { label: 'Home', href: 'page:', icon: 'home' },
+      { label: 'Menus', href: '#menu', icon: 'menu', img: SMP + 'dish-snapper.jpg', note: 'Our new seasonal tasting menu', kids: [
+        { label: 'Lunch', href: '#menu', icon: 'clock', desc: 'Two or three courses, Friday to Sunday' },
+        { label: 'Dinner', href: '#menu', icon: 'star', desc: 'Seasonal à la carte from 5:30pm' },
+        { label: 'Tasting menu', href: '#menu', icon: 'heart', desc: 'Seven courses, matched wines optional' },
+        { label: 'Desserts', href: '#highlights', icon: 'gift', desc: 'Lemon tart, chocolate and more' }] },
+      { label: 'Experience', href: '', icon: 'star', img: SMP + 'dish-sardine-tart.jpg', note: 'Chosen at the market every morning', kids: [
+        { label: 'Our story', href: '#story', icon: 'info', desc: 'How we cook and where it comes from' },
+        { label: 'From the kitchen', href: '#highlights', icon: 'image', desc: 'A look at this season’s plates' },
+        { label: 'Private dining', href: '#contact', icon: 'user', desc: 'Celebrations for 10 to 40 guests' },
+        { label: 'Gift vouchers', href: '#contact', icon: 'gift', desc: 'Give someone a night out' }] },
+      { label: 'Visit', href: '', icon: 'pin', kids: [
+        { label: 'Book a table', href: 'booking:', icon: 'cal', desc: 'Choose a day and time online' },
+        { label: 'Find us', href: '#contact', icon: 'pin', desc: 'Address, parking and opening hours' },
+        { label: 'Call us', href: 'tel:0290000000', icon: 'phone', desc: '02 9000 0000' }] },
+      { label: 'Contact', href: '#contact', icon: 'mail' }] }) };
+  T.nav_split_thai = { label: 'Menu showcase — Thai kitchen (Split logo + drop-downs)', desc: 'Logo in the middle, sub-menus that open when the mouse goes over, side drawer on phones', palette: 'forest', fonts: 'editorial', dynamic: true, food: true, build: () => navShow(foodSite({
+    look: { hero: 'photo', heroImg: 'th-spread.jpg', words: 'brand', spot: '#f1ede2', tilt: 'light', order: ['hero', 'ticker', 'menu', 'spot', 'words', 'gal', 'queue', 'story', 'tilt', 'quote', 'contact'] },
+    name: 'Lemongrass', eyebrow: 'Thai street kitchen · Sydney', title: 'Big flavours. Made to share.', text: 'Curries, noodles and street-food favourites, cooked fresh with Thai herbs and a little heat.',
+    hero: 'th-spread.jpg', b1: 'Book a table', b1href: 'booking:', b2: 'See the menu', b2href: '#menu',
+    words: 'We believe Thai food is about balance: sweet, sour, salty and spicy, shared around one table.',
+    spot: ['Green curry.', 'Made from our own curry paste, with Thai basil and coconut milk.', 'cut-curry.webp'],
+    galTitle: 'Favourites.', gallery: [['Pad Thai', 'Rice noodles, prawns, peanuts and lime.', 'th-padthai.jpg'], ['Green curry', 'Fragrant, creamy and fresh.', 'th-curry.jpg'], ['Tom yum', 'Hot and sour soup with prawns.', 'th-tomyum.jpg'], ['Chicken satay', 'Grilled skewers, peanut sauce.', 'th-satay.jpg']],
+    story: [['Fresh every morning', 'Herbs, chillies and limes delivered every day.', 'th-curry.jpg'], ['Paste made by hand', 'Our curry pastes are made in-house.', 'th-tomyum.jpg'], ['Shared at the table', 'Order a few dishes and share them all.', 'th-spread.jpg']],
+    menu: ['Menu', 'From the kitchen', [['Pad Thai', '$22', 'Rice noodles, prawns, egg, peanuts, lime'], ['Green curry', '$24', 'Chicken or tofu, Thai basil, coconut'], ['Tom yum goong', '$19', 'Hot and sour prawn soup'], ['Chicken satay', '$16', 'Four skewers, peanut sauce'], ['Massaman beef', '$27', 'Slow-cooked beef, potato, peanuts'], ['Mango sticky rice', '$13', 'Sweet coconut rice, fresh mango']]],
+    tilt: ['Save room', 'Mango sticky rice.', 'Sweet coconut rice and ripe mango. The perfect ending.', 'cut-mango.webp'],
+    quote: ['Add a real review from one of your guests here. Short and specific works best.', 'Your guest — Google review'], dark: '#0f1a14',
+    queue: { title: 'Walk in? Join the queue', c: { maxParty: 10, pace: 8 } }, contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Thai street kitchen · Sydney<br>Open 7 days, lunch and dinner' }), {
+    overlay: true, logo: 'Lemongrass', cta: 'Book a table', href: 'booking:', scrollBg: 'rgba(15,26,20,.94)',
+    anchors: [[hasEl('story'), 'story']],
+    style: 'split', look: 'minimal', c: { split: 2, mobile: 'sidebar', hover: true, dock: { call: '02 9000 0000', dir: '12 Example Street, Sydney NSW' } }, s: { size: 15 },
+    items: [
+      { label: 'Menu', href: '#menu', kids: [
+        { label: 'Curries', href: '#menu', icon: 'menu' }, { label: 'Noodles & rice', href: '#menu', icon: 'menu' },
+        { label: 'Street food', href: '#highlights', icon: 'star' }, { label: 'Desserts', href: '#menu', icon: 'gift' }] },
+      { label: 'Favourites', href: '#highlights' },
+      { label: 'Visit', href: '', kids: [
+        { label: 'Book a table', href: 'booking:', icon: 'cal' }, { label: 'Join the queue', href: '#queue', icon: 'users' },
+        { label: 'Our story', href: '#story', icon: 'info' }, { label: 'Find us', href: '#contact', icon: 'pin' }] },
+      { label: 'Contact', href: '#contact' }] }) };
+  T.nav_sidebar_korean = { label: 'Menu showcase — Korean BBQ (Sidebar accordion)', desc: 'Menu button on the left opens a side panel; sub-menus fold open when the mouse goes over', palette: 'terracotta', fonts: 'bold', dynamic: true, food: true, build: () => navShow(foodSite({
+    look: { hero: 'zoomDark', ticker: 'big', order: ['hero', 'ticker', 'menu', 'spot', 'gal', 'queue', 'story', 'tilt', 'quote', 'contact'] },
+    name: 'Fire & Smoke', eyebrow: 'Korean BBQ · Sydney', title: 'Grill it your way.', text: 'Korean BBQ at your table, sizzling stone bowls and banchan made fresh every day.',
+    hero: 'ko-spread.jpg', b1: 'Book a table', b1href: 'booking:', b2: 'See the menu', b2href: '#menu',
+    ticker: ['Table BBQ', 'Bibimbap', 'Fried chicken', 'Banchan'],
+    words: 'We believe the best meals are shared.',
+    spot: ['Dolsot bibimbap.', 'Rice, vegetables, beef and a golden egg, sizzling in a hot stone bowl.', 'cut-bibimbap.webp'],
+    galTitle: 'Favourites.', gallery: [['Korean BBQ', 'Grilled at your table.', 'ko-bbq.jpg'], ['Bibimbap', 'Sizzling stone bowls.', 'ko-bibimbap.jpg'], ['Fried chicken', 'Crispy, sticky, a little spicy.', 'ko-chicken.jpg'], ['Tteokbokki', 'Chewy rice cakes, spicy sauce.', 'ko-tteok.jpg']],
+    story: [['Grill at your table', 'Every table has its own grill.', 'ko-bbq.jpg'], ['Banchan to share', 'Side dishes made fresh every day.', 'ko-spread.jpg'], ['Made from scratch', 'Sauces and marinades made in-house.', 'ko-bibimbap.jpg']],
+    menu: ['Menu', 'From the grill', [['Beef bulgogi BBQ', '$34', 'Marinated scotch fillet'], ['Pork belly BBQ', '$32', 'Thick-cut, ssamjang, lettuce'], ['Dolsot bibimbap', '$22', 'Stone bowl, vegetables, beef, egg'], ['Fried chicken', '$26', 'Soy garlic or spicy'], ['Tteokbokki', '$18', 'Rice cakes, spicy sauce'], ['Kimchi pancake', '$16', 'Crispy and golden']]],
+    tilt: ['Share it', 'Crispy. Sticky. Gone.', 'Korean fried chicken, double-fried and glazed. Made for sharing.', 'cut-chicken.webp'],
+    quote: ['Add a real review from one of your guests here. Short and specific works best.', 'Your guest — Google review'], dark: '#2b1d17',
+    queue: { title: 'Walk in? Join the queue', c: { maxParty: 12, pace: 10 } }, contact: 'Visit us', formTitle: 'Group booking or question?', footer: 'Korean BBQ · Sydney<br>Open 7 days, lunch and dinner' }), {
+    overlay: true, logo: 'Fire & Smoke', cta: 'Book a table', href: 'booking:', scrollBg: 'rgba(43,29,23,.94)',
+    anchors: [[hasEl('story'), 'story']],
+    style: 'sidebar', look: 'bold', c: { mobile: 'sidebar', hover: true, dock: { call: '02 9000 0000', dir: '12 Example Street, Sydney NSW' } }, s: { dropBg: '#1d1411' },
+    items: [
+      { label: 'Home', href: 'page:', icon: 'home' },
+      { label: 'Menu', href: '#menu', icon: 'menu', kids: [
+        { label: 'From the grill', href: '#menu', icon: 'star' }, { label: 'Bowls & rice', href: '#menu', icon: 'menu' },
+        { label: 'Fried chicken', href: '#highlights', icon: 'heart' }, { label: 'Drinks', href: '#menu', icon: 'menu' }] },
+      { label: 'Book & walk in', href: '', icon: 'cal', kids: [
+        { label: 'Book a table', href: 'booking:', icon: 'cal' }, { label: 'Join the queue', href: '#queue', icon: 'users' },
+        { label: 'Group bookings', href: '#contact', icon: 'user' }] },
+      { label: 'About us', href: '#story', icon: 'info', kids: [
+        { label: 'How we cook', href: '#story', icon: 'info' }, { label: 'Favourites', href: '#highlights', icon: 'image' }] },
+      { label: 'Contact', href: '#contact', icon: 'mail' }] }) };
   T.modern_thai = { label: 'Modern & dynamic — Thai restaurant', desc: 'Table spread hero, green curry spotlight, menu, table bookings, Scan & Queue', palette: 'forest', fonts: 'editorial', dynamic: true, food: true, build: () => foodSite({
     look: { hero: 'photo', heroImg: 'th-spread.jpg', words: 'brand', spot: '#f1ede2', tilt: 'light', stats: 'brand', order: ['hero', 'ticker', 'menu', 'spot', 'words', 'gal', 'queue', 'story', 'tilt', 'stats', 'quote', 'contact'] },
     name: 'Baan Thai', eyebrow: 'Thai kitchen · Sydney', title: 'Fresh, fragrant, made to share.', text: 'Curries, noodles and street-food favourites, cooked fresh with Thai herbs and a little heat.',
