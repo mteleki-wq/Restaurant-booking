@@ -1625,6 +1625,16 @@ a{color:var(--ui-a2)}
     if (sec.sticky && !ctx.editor) S.classList.add(sec.overlay ? 'wb-fixed' : 'wb-sticky');
     if (sec.sticky && sec.autohide && !ctx.editor) S.classList.add('wb-autohide');
     if (sec.scrollBg) S.style.setProperty('--wb-scroll-bg', color(sec.scrollBg, 'rgba(12,12,18,.86)'));
+    // a see-through header turns solid when visitors scroll: make sure the menu can always be read on that colour
+    if (sec.sticky && WB.navLum && (sec.els || []).some((e) => e.t === 'nav')) {
+      const nv = sec.els.find((e) => e.t === 'nav'), b = sec.bg || {};
+      const tl = WB.navLum((nv.s && nv.s.color) || '@text', ctx);
+      const bl = WB.navLum(sec.overlay ? (sec.scrollBg || '@bg') : (!b.type || b.type === 'color' ? (b.color || '@bg') : null), ctx);
+      if (tl != null && bl != null && (Math.max(tl, bl) + 0.05) / (Math.min(tl, bl) + 0.05) < 3) {
+        S.style.setProperty('--wb-scroll-bg', tl > 0.4 ? 'rgba(16,15,22,.95)' : 'rgba(255,255,255,.96)');
+        if (!sec.overlay) S.classList.add('wb-autobg');
+      }
+    }
     /* showcase on scroll (Apple-style): the section holds still while the visitor scrolls and the effect plays */
     const fx = sec.fx && WB.FX.indexOf(sec.fx.type) > 0 ? sec.fx.type : '';
     const site = ctx.site || {};
@@ -1803,8 +1813,8 @@ a{color:var(--ui-a2)}
     });
 
     const par = Array.from(root.querySelectorAll('.wb-anim-parallax'));
-    const fixed = root.querySelector('.wb-fixed');
-    if (par.length || fixed) {
+    const fixed = root.querySelector('.wb-fixed'), autobg = root.querySelector('.wb-autobg');
+    if (par.length || fixed || autobg) {
       const scroller = opts.scroller || window;
       let ticking = false;
       const vh = () => (opts.scroller ? opts.scroller.clientHeight : window.innerHeight);
@@ -1816,6 +1826,7 @@ a{color:var(--ui-a2)}
           const off = (r.top + r.height / 2 - vh() / 2) * -0.22;
           bg.querySelectorAll('.wb-bgimg').forEach((im) => { im.style.transform = 'translate3d(0,' + off.toFixed(1) + 'px,0)'; });
         });
+        if (autobg) autobg.classList.toggle('wb-scrolled', (opts.scroller ? opts.scroller.scrollTop : window.scrollY) > 10);
         if (fixed) {
           fixed.classList.toggle('wb-scrolled', (opts.scroller ? opts.scroller.scrollTop : window.scrollY) > 40);
           // in the editor's Preview the page sits in a frame, where "fixed" would scroll away: pin it to the top of the frame instead
@@ -2423,7 +2434,7 @@ a{color:var(--ui-a2)}
 .wb-overlay>.wb-bg{transition:background .35s,box-shadow .35s}
 .wb-sticky{position:sticky;top:0;z-index:40}
 .wb-fixed{position:fixed}
-.wb-fixed.wb-scrolled>.wb-bg{background:var(--wb-scroll-bg,color-mix(in srgb,var(--c-bg) 92%,transparent))!important;box-shadow:0 6px 24px rgba(0,0,0,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.wb-autobg.wb-scrolled>.wb-bg,.wb-fixed.wb-scrolled>.wb-bg{background:var(--wb-scroll-bg,color-mix(in srgb,var(--c-bg) 92%,transparent))!important;box-shadow:0 6px 24px rgba(0,0,0,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .wb-bg{position:absolute;inset:0;overflow:hidden;z-index:0}
 .wb-in{position:absolute;left:50%;top:0;z-index:1;transform-origin:0 0}
 .wb-el{position:absolute}
@@ -4543,7 +4554,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     c.innerHTML = h;
     // the drawer / full-screen menu is built when it opens (it has to sit outside the scaled page)
     if (collapsed && (mode === 'drawer' || mode === 'sidebar' || mode === 'overlay' || mode === 'dock')) {
-      c._wbPanel = { mode: mode === 'dock' ? 'drawer' : mode, look, vars, html: '<div class="wb-np-head">' + logoHTML(cn, s, ctx) + '<button type="button" class="wb-np-x" aria-label="Close menu">' + CLOSE + '</button></div>' +
+      c._wbPanel = { mode: mode === 'dock' ? 'drawer' : mode, look, vars, hover: cn.hover !== false, html: '<div class="wb-np-head">' + logoHTML(cn, s, ctx) + '<button type="button" class="wb-np-x" aria-label="Close menu">' + CLOSE + '</button></div>' +
         '<nav class="wb-np-body" aria-label="Main">' + panelList(items, ctx, mode === 'overlay') + '</nav>' + panelFoot(cn, ctx) };
     }
     // bottom dock: drawn at the end of the page so it can stick to the bottom of the screen
@@ -4614,7 +4625,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
         on(btn, 'click', () => set(!nav.classList.contains('open')));
         on(nav, 'keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); btn.focus(); } });
         on(acc, 'click', (e) => { if (e.target.closest('a')) set(false); });
-        wireKids(acc, on);
+        wireKids(acc, on, nav.dataset.hover !== '0');
       }
       /* drawer / full-screen menu */
       if (nav._wbPanel) {
@@ -4650,11 +4661,18 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     return function () { offs.forEach((f) => f()); document.querySelectorAll('.wb-np').forEach((p) => p._close && p._close(true)); };
   };
 
-  function wireKids(box, on) {
-    box.querySelectorAll('.wb-np-tog,.wb-np-tog2').forEach((b) => on(b, 'click', () => {
-      const li = b.closest('li'); const o = !li.classList.contains('open');
-      li.classList.toggle('open', o); li.querySelectorAll('.wb-np-tog,.wb-np-tog2').forEach((x) => x.setAttribute('aria-expanded', o ? 'true' : 'false'));
-    }));
+  function wireKids(box, on, hover) {
+    const set = (li, o) => { li.classList.toggle('open', o); li.querySelectorAll('.wb-np-tog,.wb-np-tog2').forEach((x) => x.setAttribute('aria-expanded', o ? 'true' : 'false')); };
+    box.querySelectorAll('.wb-np-tog,.wb-np-tog2').forEach((b) => on(b, 'click', () => { const li = b.closest('li'); li._pin = !li.classList.contains('open'); set(li, li._pin); }));
+    // with a mouse: the sub-menu folds open underneath while the pointer is over the item
+    if (hover && global.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      box.querySelectorAll('.wb-np-list>li').forEach((li) => {
+        if (!li.querySelector('.wb-np-kids')) return;
+        let t = 0;
+        on(li, 'pointerenter', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); t = setTimeout(() => set(li, true), 90); });
+        on(li, 'pointerleave', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); if (!li._pin) t = setTimeout(() => set(li, false), 350); });
+      });
+    }
   }
 
   function openPanel(m, root, opts, opener) {
@@ -4679,7 +4697,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       if (!quiet && opener) opener.focus();
     };
     p._close = close;
-    wireKids(p, on);
+    wireKids(p, on, m.hover);
     on(p.querySelector('.wb-np-x'), 'click', () => close());
     on(p.querySelector('.wb-np-bg'), 'click', () => close());
     on(p, 'click', (e) => {
