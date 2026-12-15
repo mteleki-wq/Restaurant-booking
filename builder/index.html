@@ -4563,7 +4563,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       const q = quick(cn), slots = Math.max(2, 5 - q.length);
       const flat = items.slice();
       const show = flat.length > slots ? flat.slice(0, slots - 1) : flat;
-      const more = flat.length > show.length;
+      const more = flat.length > show.length || items.some((it) => it.kids.length);
       const d = document.createElement('div');
       d.className = 'wb-ndock wb-nl-' + look + ((cn.dock || {}).labels === false ? ' wb-ndock-nl' : '');
       d.style.cssText = vars;
@@ -4593,9 +4593,9 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       const open = (li) => { its.forEach((o) => o !== li && close(o)); li.classList.add('open'); if (el) el.classList.add('wb-n-up'); li.querySelectorAll('.wb-n-tog').forEach((b) => b.setAttribute('aria-expanded', 'true')); };
       its.forEach((li) => {
         let t = 0;
-        li.querySelectorAll('.wb-n-tog').forEach((b) => on(b, 'click', (e) => { e.preventDefault(); if (li.classList.contains('open')) close(li); else open(li); }));
+        li.querySelectorAll('.wb-n-tog').forEach((b) => on(b, 'click', (e) => { e.preventDefault(); if (li.classList.contains('open') && li._hov) { li._hov = false; return; } li._hov = false; if (li.classList.contains('open')) close(li); else open(li); }));
         if (hoverOk) {
-          on(li, 'pointerenter', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); open(li); });
+          on(li, 'pointerenter', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); if (!li.classList.contains('open')) li._hov = true; open(li); });
           on(li, 'pointerleave', (e) => { if (e.pointerType === 'touch') return; t = setTimeout(() => close(li), 160); });
         }
         on(li, 'keydown', (e) => {
@@ -4664,14 +4664,19 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 
   function wireKids(box, on, hover) {
     const set = (li, o) => { li.classList.toggle('open', o); li.querySelectorAll('.wb-np-tog,.wb-np-tog2').forEach((x) => x.setAttribute('aria-expanded', o ? 'true' : 'false')); };
-    box.querySelectorAll('.wb-np-tog,.wb-np-tog2').forEach((b) => on(b, 'click', () => { const li = b.closest('li'); li._pin = !li.classList.contains('open'); set(li, li._pin); }));
+    box.querySelectorAll('.wb-np-tog,.wb-np-tog2').forEach((b) => on(b, 'click', () => {
+      const li = b.closest('li');
+      // opened by the mouse going over it: a click keeps it open instead of closing it straight away
+      if (li.classList.contains('open') && li._hov && !li._pin) { li._pin = true; li._hov = false; return; }
+      li._pin = !li.classList.contains('open'); li._hov = false; set(li, li._pin);
+    }));
     // with a mouse: the sub-menu folds open underneath while the pointer is over the item
     if (hover && global.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) {
       box.querySelectorAll('.wb-np-list>li').forEach((li) => {
         if (!li.querySelector('.wb-np-kids')) return;
         let t = 0;
-        on(li, 'pointerenter', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); t = setTimeout(() => set(li, true), 90); });
-        on(li, 'pointerleave', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); if (!li._pin) t = setTimeout(() => set(li, false), 350); });
+        on(li, 'pointerenter', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); t = setTimeout(() => { if (!li.classList.contains('open')) li._hov = true; set(li, true); }, 90); });
+        on(li, 'pointerleave', (e) => { if (e.pointerType === 'touch') return; clearTimeout(t); if (!li._pin) t = setTimeout(() => { li._hov = false; set(li, false); }, 350); });
       });
     }
   }
