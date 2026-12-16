@@ -118,7 +118,7 @@ const LINKS = `LINKS you may share (use these exact URLs as markdown links, neve
 - Start building (sign up): https://webescapade.com/builder/
 - On this page: example websites #examples · what customers asked for #listened · Scan & Queue #queue · Order & pay at the table #tables · Scan & Collect #collect · Back office #backoffice · Help while you build #help · the 2-minute film #tour · new ways to get online (AI, import, resume, live menu) #new · Showcase animations #showcase · Enhance photo #photos · Business hub (insights, customers, Email Studio) #hub · how it works #how · features #features · animated welcome screens #welcome · templates #templates · phone layout #phone · Platinum #platinum · Shop #shop · how-to lessons #learn · plans #plans · FAQ #faq
 - The film "Your business, at its best": https://youtu.be/zVCEN80Ik5k · Meet Webescapade: https://youtu.be/hteoJVDQ7M0 · Business hub: https://youtu.be/dCuIuJGqv-c
-- Lessons: 1 Getting started https://youtu.be/xKKhU8QLnG8 · 2 Text & photos https://youtu.be/lH0xCeD1RCE · 3 Sections & components https://youtu.be/54onfcv6Qrk · 4 Your look https://youtu.be/siX19L462rg · 5 Pages, menu & phones https://youtu.be/mrerFNhOi1A · 6 Platinum: bookings & AI https://youtu.be/ZGktSt3G4X8 · 7 Your online shop https://youtu.be/g1kPhEfzYHs · 8 Import a menu or price list https://youtu.be/VduCIH5b7Yo · 9 Your website from your resume https://youtu.be/xb1Ic5CBR1k · 10 Your live menu on your website https://youtu.be/wduWjpCg4hA · 11 Build your website with AI https://youtu.be/islUhuxWorY · 12 Showcase https://youtu.be/9YCn4Wwr0vU · 13 Enhance your photos https://youtu.be/ug9tb06Gzck · 14 Scan & Queue https://youtu.be/iUpmdaWVho8 · 15 Areas & Just ask https://youtu.be/HaeIKC8VhkU · 16 Order & pay at the table https://youtu.be/b-rLNH-AIKc · 17 Get help while you build https://youtu.be/XL8bWu5Uokg · 18 Motion feel https://youtu.be/AZX0BG_sF4s · 19 Modern sections https://youtu.be/grRMvZwZUmQ · 20 Your own web address https://youtu.be/4QecGTHb1LU · 21 Scan & Collect https://youtu.be/DGNlBaSlX0g · 22 Back office https://youtu.be/1G9W20vsehk
+- Lessons: 1 Getting started https://youtu.be/xKKhU8QLnG8 · 2 Text & photos https://youtu.be/lH0xCeD1RCE · 3 Sections & components https://youtu.be/54onfcv6Qrk · 4 Your look https://youtu.be/siX19L462rg · 5 Pages, menu & phones https://youtu.be/mrerFNhOi1A · 6 Platinum: bookings & AI https://youtu.be/ZGktSt3G4X8 · 7 Your online shop https://youtu.be/g1kPhEfzYHs · 8 Import a menu or price list https://youtu.be/VduCIH5b7Yo · 9 Your website from your resume https://youtu.be/xb1Ic5CBR1k · 10 Your live menu on your website https://youtu.be/wduWjpCg4hA · 11 Build your website with AI https://youtu.be/islUhuxWorY · 12 Showcase https://youtu.be/9YCn4Wwr0vU · 13 Enhance your photos https://youtu.be/ug9tb06Gzck · 14 Scan & Queue https://youtu.be/iUpmdaWVho8 · 15 Areas & Just ask https://youtu.be/HaeIKC8VhkU · 16 Order & pay at the table https://youtu.be/b-rLNH-AIKc · 17 Get help while you build https://youtu.be/XL8bWu5Uokg · 18 Motion feel https://youtu.be/AZX0BG_sF4s · 19 Modern sections https://youtu.be/grRMvZwZUmQ · 20 Your own web address https://youtu.be/4QecGTHb1LU · 21 Scan & Collect https://youtu.be/DGNlBaSlX0g · 22 Back office https://youtu.be/1G9W20vsehk · 23 Navigation menus https://youtu.be/9DikVk-0Y94
 - Book a free Zoom demo with Marc: https://webescapade.com/Restaurant/demo.html
 - Restaurant Deluxe: https://webescapade.com/Restaurant/ · Service Deluxe: https://webescapade.com/service/ · Trade Deluxe: https://webescapade.com/trades/
 - YouTube: https://www.youtube.com/@webescapadesydney
@@ -172,6 +172,28 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ ok: false, error: "invalid_json" }, 400); }
+  // walk-through request form (draft homepage): saved like a chat lead
+  if (body.form === "walkthrough") {
+    const ipF = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+    const ipHashF = await sha(ipF + "|sb-chat");
+    try {
+      const since = new Date(Date.now() - 3600_000).toISOString();
+      const cnt = await db(`sb_chat_log?select=id&ip_hash=eq.${ipHashF}&session_id=eq.walkthrough-form&created_at=gte.${since}`, { method: "HEAD", headers: { Prefer: "count=exact" } });
+      if (Number((cnt.headers.get("content-range") || "*/0").split("/")[1] || 0) >= 5) return json({ ok: false, message: "Thanks, we already have your request. Please call 0413 872 994 if it's urgent." });
+    } catch (_) { /* continue */ }
+    const email = clean(body.email, 200), name = clean(body.name, 120);
+    if (!name || !/^\S+@\S+\.\S{2,}$/.test(email)) return json({ ok: false, message: "Please check your name and email." }, 400);
+    const r = await db("rpc/sb_lead_submit", { method: "POST", body: JSON.stringify({
+      p_name: name, p_business: clean(body.business, 160), p_email: email, p_phone: clean(body.phone, 40),
+      p_type: clean(body.type, 80), p_suburb: clean(body.suburb, 80), p_message: ("Walk-through request (new homepage). " + clean(body.message, 800)).trim(),
+    }) });
+    const j = await r.json().catch(() => ({}));
+    const ok = r.ok && j?.ok !== false;
+    await db("sb_chat_log", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([
+      { session_id: "walkthrough-form", ip_hash: ipHashF, role: "user", content: "[walk-through form] " + name + " · " + clean(body.type, 80), lead_saved: ok },
+    ]) }).catch(() => {});
+    return json(ok ? { ok: true } : { ok: false, message: "That didn't send. Please email marc@webescapade.com or call 0413 872 994." });
+  }
   const session = clean(body.session, 64);
   if (!/^[a-z0-9-]{8,64}$/i.test(session)) return json({ ok: false, error: "invalid_session" }, 400);
   const raw = Array.isArray(body.messages) ? body.messages.slice(-16) : [];
