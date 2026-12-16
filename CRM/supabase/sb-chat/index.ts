@@ -119,8 +119,10 @@ const LINKS = `LINKS you may share (use these exact URLs as markdown links, neve
 - On this page: example websites #examples · what customers asked for #listened · Scan & Queue #queue · Order & pay at the table #tables · Scan & Collect #collect · Back office #backoffice · Help while you build #help · the 2-minute film #tour · new ways to get online (AI, import, resume, live menu) #new · Showcase animations #showcase · Enhance photo #photos · Business hub (insights, customers, Email Studio) #hub · how it works #how · features #features · animated welcome screens #welcome · templates #templates · phone layout #phone · Platinum #platinum · Shop #shop · how-to lessons #learn · plans #plans · FAQ #faq
 - The film "Your business, at its best": https://youtu.be/zVCEN80Ik5k · Meet Webescapade: https://youtu.be/hteoJVDQ7M0 · Business hub: https://youtu.be/dCuIuJGqv-c
 - Lessons: 1 Getting started https://youtu.be/xKKhU8QLnG8 · 2 Text & photos https://youtu.be/lH0xCeD1RCE · 3 Sections & components https://youtu.be/54onfcv6Qrk · 4 Your look https://youtu.be/siX19L462rg · 5 Pages, menu & phones https://youtu.be/mrerFNhOi1A · 6 Platinum: bookings & AI https://youtu.be/ZGktSt3G4X8 · 7 Your online shop https://youtu.be/g1kPhEfzYHs · 8 Import a menu or price list https://youtu.be/VduCIH5b7Yo · 9 Your website from your resume https://youtu.be/xb1Ic5CBR1k · 10 Your live menu on your website https://youtu.be/wduWjpCg4hA · 11 Build your website with AI https://youtu.be/islUhuxWorY · 12 Showcase https://youtu.be/9YCn4Wwr0vU · 13 Enhance your photos https://youtu.be/ug9tb06Gzck · 14 Scan & Queue https://youtu.be/iUpmdaWVho8 · 15 Areas & Just ask https://youtu.be/HaeIKC8VhkU · 16 Order & pay at the table https://youtu.be/b-rLNH-AIKc · 17 Get help while you build https://youtu.be/XL8bWu5Uokg · 18 Motion feel https://youtu.be/AZX0BG_sF4s · 19 Modern sections https://youtu.be/grRMvZwZUmQ · 20 Your own web address https://youtu.be/4QecGTHb1LU · 21 Scan & Collect https://youtu.be/DGNlBaSlX0g · 22 Back office https://youtu.be/1G9W20vsehk · 23 Navigation menus https://youtu.be/9DikVk-0Y94
-- Book a free Zoom demo with Marc: https://webescapade.com/Restaurant/demo.html
-- Restaurant Deluxe: https://webescapade.com/Restaurant/ · Service Deluxe: https://webescapade.com/service/ · Trade Deluxe: https://webescapade.com/trades/
+- Book a free Zoom walk-through (pick a time, get a Zoom link and calendar invite): restaurants/cafés https://webescapade.com/Restaurant/demo.html · salons, spas & clinics https://webescapade.com/service/demo.html · trades https://webescapade.com/trades/demo.html · function centres & venues https://webescapade.com/Function-centre/demo.html · any other business / just the website https://webescapade.com/demo.html?p=webescapade
+- The short story page (one evening at your business, in 60 seconds): https://webescapade.com/site-builder/story/ (add ?b=rest, ?b=salon, ?b=trade or ?b=func to open it on that business)
+- The full Site Builder page, with every detail and all the lesson videos: https://webescapade.com/site-builder/
+- Restaurant Deluxe: https://webescapade.com/Restaurant/ · Service Deluxe: https://webescapade.com/service/ · Trade Deluxe: https://webescapade.com/trades/ · Function Deluxe: https://webescapade.com/Function-centre/
 - YouTube: https://www.youtube.com/@webescapadesydney
 - Email Marc: mailto:marc@webescapade.com · Call Marc: tel:0413872994`;
 
@@ -139,6 +141,19 @@ FACTS
 ${FACTS}
 
 ${LINKS}`;
+
+const STORY_NOTE = `
+WHERE THE VISITOR IS NOW: the short story page (webescapade.com/site-builder/story/). It shows, in about 60 seconds, one evening at a business (Restaurant, Salon, Trades or Function centre tabs): the customer's phone (ask the AI assistant, book, join the queue, order and pay, get an estimate) and the owner's dashboard lighting up. It also has: why we do this (#why), what's included for each kind of business (#included), "A beautiful website you can change in seconds", prices (#prices), book a Zoom call / "Rather we call you?" form (#talk) and FAQ (#faq).
+- The detail lives on the full Site Builder page. So when they want more than a short answer, a demonstration or a video, send them there with a FULL link to the right section, e.g. [Scan & Queue](https://webescapade.com/site-builder/#queue), [Order & pay at the table](https://webescapade.com/site-builder/#tables), [the how-to lessons](https://webescapade.com/site-builder/#learn), [plans](https://webescapade.com/site-builder/#plans). Never use a bare "#section" link on this page except #why, #included, #prices, #talk, #faq.
+- When a lesson video covers the question, give its YouTube link from the LINKS list (e.g. "Here's a 2-minute video: [Lesson 14 Scan & Queue](https://youtu.be/iUpmdaWVho8)").
+- For booking a Zoom walk-through, use the booking page that matches their business (see LINKS). The visitor's selected business tab is given below when known.
+- Speak as "we" (Webescapade). You can say Marc will be in touch for a call back.`;
+
+function systemFor(page: string, biz: string) {
+  if (page !== "story") return SYSTEM;
+  return SYSTEM.replace("You are the friendly assistant on the Webescapade Site Builder landing page (webescapade.com/site-builder).", "You are the friendly Webescapade assistant on the short story page (webescapade.com/site-builder/story/).")
+    + "\n" + STORY_NOTE + (biz ? `\nSelected business tab: ${biz}` : "");
+}
 
 const TOOLS = [{
   name: "save_lead",
@@ -217,10 +232,11 @@ Deno.serve(async (req) => {
     if (n >= 40) return json({ ok: true, reply: "You've asked a lot of questions in a short time — thank you! To keep going, please email [marc@webescapade.com](mailto:marc@webescapade.com) or call [0413 872 994](tel:0413872994) and Marc will help directly." });
   } catch (_) { /* continue */ }
 
+  const SYS = systemFor(clean(body.page, 20), clean(body.biz, 40).replace(/[^\p{L} &]/gu, "").trim());
   const call = (msgs: unknown[]) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": ai, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 700, system: SYSTEM, tools: TOOLS, messages: msgs }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 700, system: SYS, tools: TOOLS, messages: msgs }),
   });
 
   try {
