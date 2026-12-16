@@ -4691,12 +4691,18 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       nav.querySelectorAll('.wb-n-ind').forEach((ind) => {
         const list = ind.parentNode;
         const go = (a) => { if (!a) { ind.style.opacity = '0'; return; } const li = a.closest('.wb-n-it'); const lk = li.querySelector('.wb-n-a') || li; const line = ind.classList.contains('wb-n-ind-line');
-          ind.style.width = (line ? lk.offsetWidth : li.offsetWidth) + 'px'; ind.style.transform = 'translateX(' + (li.offsetLeft + (line ? lk.offsetLeft : 0)) + 'px)'; ind.style.opacity = '1'; };
+          // measure on screen, relative to whatever box the highlight is positioned in, so it lands under the right link in every style
+          const base = (ind.offsetParent || list).getBoundingClientRect(), r = (line ? lk : li).getBoundingClientRect();
+          if (!r.width) { ind.style.opacity = '0'; return; }
+          ind.style.width = r.width + 'px'; ind.style.transform = 'translateX(' + (r.left - base.left - ((ind.offsetParent || list).clientLeft || 0)) + 'px)'; ind.style.opacity = '1'; };
         const home = () => go(list.querySelector('.wb-n-it.cur'));
         list._home = home;
         list.querySelectorAll('.wb-n-it').forEach((li) => on(li, 'pointerenter', () => go(li)));
         on(list, 'pointerleave', home);
-        requestAnimationFrame(() => { ind.style.transition = 'none'; home(); requestAnimationFrame(() => { ind.style.transition = ''; }); });
+        const snap = () => { ind.style.transition = 'none'; home(); requestAnimationFrame(() => { ind.style.transition = ''; }); };
+        requestAnimationFrame(snap);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(snap)); // links get wider once the web fonts arrive
+        on(global, 'resize', home);
       });
       /* morphing island: the small pill grows into the whole menu */
       const isl = nav.querySelector('.wb-ni');
