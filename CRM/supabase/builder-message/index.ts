@@ -1,5 +1,5 @@
 // Site Builder — contact form messages.
-// POST { slug, el, name, email, phone, subject, date, message, optin, company }   (public, from a website)
+// POST { slug, el, name, email, phone, subject, date, custom:[{label,value}], message, optin, company }   (public, from a website)
 //   -> saves the message (builder_msg_submit). On Platinum, emails the owner (reply goes to the visitor)
 //      and sends the visitor a thank-you (reply goes to the owner). On Starter the message is only saved.
 // POST { action:"test", site_id, notify }   (the website owner, signed in) -> sends a sample message email.
@@ -53,7 +53,8 @@ async function send(to: string, subject: string, html: string, replyTo: string, 
   } catch (e) { console.error("[builder-message] resend", e); return false; }
 }
 
-const ownerRows = (m: any): [string, string][] => [["Name", m.name], ["Email", m.email], ["Phone", m.phone], ["Subject", m.subject], ["Preferred date", m.date ? niceDate(m.date) : ""], ["Message", m.message]];
+const customRows = (m: any): [string, string][] => (m.custom || []).map((x: any) => [x.label, /^\d{4}-\d{2}-\d{2}$/.test(x.value) ? niceDate(x.value) : x.value]);
+const ownerRows = (m: any): [string, string][] => [["Name", m.name], ["Email", m.email], ["Phone", m.phone], ["Subject", m.subject], ["Preferred date", m.date ? niceDate(m.date) : ""], ...customRows(m), ["Message", m.message]];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -79,7 +80,8 @@ Deno.serve(async (req) => {
 
     if (b.company) return json({ ok: true, spam: true }); // honeypot
     const slug = cut(b.slug, 80).toLowerCase().replace(/[^a-z0-9-]/g, ""), el = cut(b.el, 40);
-    const m = { name: cut(b.name, 200), email: cut(b.email, 200), phone: cut(b.phone, 60), subject: cut(b.subject, 200), date: cut(b.date, 20), message: cut(b.message, 3000), optin: b.optin === true || b.optin === "1" };
+    const m = { name: cut(b.name, 200), email: cut(b.email, 200), phone: cut(b.phone, 60), subject: cut(b.subject, 200), date: cut(b.date, 20), message: cut(b.message, 3000), optin: b.optin === true || b.optin === "1",
+      custom: (Array.isArray(b.custom) ? b.custom : []).slice(0, 20).map((x: any) => ({ label: cut(x?.label, 80), value: cut(x?.value, 1000) })).filter((x: any) => x.label && x.value) };
     if (m.email && !okEmail(m.email)) return json({ ok: false, error: "Please check your email address." });
     const r = await rpc("builder_msg_submit", { p_slug: slug, p_el: el, p: m });
     if (!r?.ok) return json({ ok: false, error: r?.error || "Sorry, that did not send. Please try again." });
@@ -94,7 +96,7 @@ Deno.serve(async (req) => {
     if (r.thanks && okEmail(m.email)) {
       v = await send(m.email, `Thanks for your message — ${biz}`,
         mail("Thanks — we got your message", `Hi ${esc(m.name || "there")}, thank you for getting in touch with ${esc(biz)}. We'll get back to you as soon as we can. Here's a copy of what you sent.`,
-          [["Subject", m.subject], ["Preferred date", m.date ? niceDate(m.date) : ""], ["Your message", m.message]], null,
+          [["Subject", m.subject], ["Preferred date", m.date ? niceDate(m.date) : ""], ...customRows(m), ["Your message", m.message]], null,
           `Want to add something? Simply reply to this email. Sent from ${esc(biz)}'s website.`, biz),
         r.notify, biz);
     }
