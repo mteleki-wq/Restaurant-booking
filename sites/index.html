@@ -576,7 +576,6 @@ body{min-height:100vh}
         c.noValidate = false;
         c.style.cssText = '--b-bg:' + color(s.bg, 'var(--c-accent)') + ';--b-fg:' + color(s.color, 'var(--c-onaccent)') + ';--f-fg:' + color(s.fg, 'var(--c-text)') + ';--f-in:' + color(s.inBg, 'var(--c-surface)');
         const fields = (Array.isArray(cf.fields) && cf.fields.length ? cf.fields : ['name', 'email', 'message']).slice();
-        if (fields.indexOf('message') < 0) fields.push('message'); // every form needs a message
         const order = ['name', 'email', 'phone', 'subject', 'date', 'message'];
         fields.sort((a, b) => order.indexOf(a) - order.indexOf(b));
         const lab = { name: 'Your name', email: 'Email', phone: 'Phone', subject: cf.subjectLabel || 'Subject', date: 'Preferred date', message: 'Message' };
@@ -4814,7 +4813,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     }
     // Fallback: save straight to the dashboard if the message service can't be reached.
     const extra = [data.subject ? 'Subject: ' + data.subject : '', data.date ? 'Preferred date: ' + data.date : ''].filter(Boolean).join('\n');
-    await rpc('submit_site_message', { p_slug: state.slug, p_name: data.name || '', p_email: data.email || '', p_phone: data.phone || '', p_message: (extra ? extra + '\n\n' : '') + (data.message || ''), p_marketing: data.optin === '1' });
+    await rpc('submit_site_message', { p_slug: state.slug, p_name: data.name || '', p_email: data.email || '', p_phone: data.phone || '', p_message: ((extra ? extra + '\n\n' : '') + (data.message || '')).trim() || '(No message — please get in touch)', p_marketing: data.optin === '1' });
     return true;
   }
 
