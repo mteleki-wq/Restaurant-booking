@@ -9269,6 +9269,12 @@ WB.AI_DEMO_PLAN = function (a) {
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'], ['qsalon', 'Salon walk-in queue', 'users'],
     ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['look', 'Shop the look', 'tag']
   ];
+  // a form that grew (more fields or questions) makes its section taller so it never runs into the next one
+  function fitFormSec(f) {
+    if (!f || !f.sec || f.sec.h == null) return;
+    const need = (f.el.y || 0) + (f.el.h || 0) + 40;
+    if (need > f.sec.h) f.sec.h = need;
+  }
   const navThumb = (k) => '<i class="nvt nvt-' + k + '" aria-hidden="true"><b></b><em></em><em></em><em></em><u></u></i>';
   function setNavStyle(el, st, sec) {
     const cn = el.c = el.c && typeof el.c === 'object' ? el.c : {};
@@ -11167,7 +11173,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'lmrefresh' && f) { const v = String((f.el.c || {}).venue || '').toLowerCase().replace(/[^a-z0-9-]/g, ''); if (!v) return toast('Type your venue code first.', 'bad'); WB.liveMenu(v, true).then(() => { renderCanvas(); toast('Menu refreshed', 'ok'); }).catch((er) => { renderCanvas(); toast(er && er.kind === 'unknown' ? 'We couldn’t find a menu for “' + v + '”. Check the venue code.' : 'We couldn’t reach Restaurant Deluxe just now — try again in a minute.', 'bad', 6000); }); return; }
       if (a === 'bkday' && f) { const p = b.dataset.p, d = +b.dataset.d; return change(() => { const ks = p.split('.'); let o = f.el; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; const arr = (o[ks[ks.length - 1]] || []).slice(); const i = arr.indexOf(d); if (i >= 0) arr.splice(i, 1); else arr.push(d); o[ks[ks.length - 1]] = arr.sort(); }); }
       if (a === 'qtroom' && f) { const r = b.dataset.r; return change(() => { const q = WB.qtCfg(f.el.c); let arr = q.rooms.slice(); const i = arr.indexOf(r); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(r); const order = ['lounge', 'bedroom', 'kitchen', 'bathroom', 'exterior']; f.el.c.rooms = order.filter((k) => arr.indexOf(k) >= 0); }); }
-      if (a === 'ffield' && f) { const k = b.dataset.f; return change(() => { const c = f.el.c && typeof f.el.c === 'object' ? f.el.c : (f.el.c = {}); let arr = (Array.isArray(c.fields) && c.fields.length ? c.fields : ['name', 'email', 'message']).slice(); const i = arr.indexOf(k); const add = i < 0; if (i >= 0) arr.splice(i, 1); else arr.push(k); if (arr.indexOf('name') < 0 && arr.indexOf('email') < 0 && arr.indexOf('phone') < 0) return toast('Keep at least a name, email or phone so you can reply.', 'bad'); const ord = ['name', 'email', 'phone', 'subject', 'date', 'message']; c.fields = ord.filter((x) => arr.indexOf(x) >= 0); const dh = (k === 'date' ? 84 : k === 'message' ? 120 : 60) * (add ? 1 : -1); f.el.h = Math.max(240, (f.el.h || 360) + dh); if (f.el.m && f.el.m.h) f.el.m.h = Math.max(240, f.el.m.h + dh); if (Array.isArray(c.req)) c.req = c.req.filter((x) => c.fields.indexOf(x) >= 0); }); }
+      if (a === 'ffield' && f) { const k = b.dataset.f; return change(() => { const c = f.el.c && typeof f.el.c === 'object' ? f.el.c : (f.el.c = {}); let arr = (Array.isArray(c.fields) && c.fields.length ? c.fields : ['name', 'email', 'message']).slice(); const i = arr.indexOf(k); const add = i < 0; if (i >= 0) arr.splice(i, 1); else arr.push(k); if (arr.indexOf('name') < 0 && arr.indexOf('email') < 0 && arr.indexOf('phone') < 0) return toast('Keep at least a name, email or phone so you can reply.', 'bad'); const ord = ['name', 'email', 'phone', 'subject', 'date', 'message']; c.fields = ord.filter((x) => arr.indexOf(x) >= 0); const dh = (k === 'date' ? 84 : k === 'message' ? 120 : 60) * (add ? 1 : -1); f.el.h = Math.max(240, (f.el.h || 360) + dh); if (f.el.m && f.el.m.h) f.el.m.h = Math.max(240, f.el.m.h + dh); if (Array.isArray(c.req)) c.req = c.req.filter((x) => c.fields.indexOf(x) >= 0); fitFormSec(f); }); }
       if ((a === 'cfadd' || a === 'cfset') && f) {
         const add = a === 'cfadd' ? [WB.formNewField(b.dataset.f)] : WB.formSetFields(b.dataset.f);
         return change(() => {
@@ -11180,7 +11186,7 @@ WB.AI_DEMO_PLAN = function (a) {
           c.custom = cur.concat(fresh);
           const dh = fresh.reduce((t, x) => t + WB.formFieldH(x.type), 0);
           f.el.h = (f.el.h || 360) + dh; if (f.el.m && f.el.m.h) f.el.m.h += dh;
-          S.open.formx = true;
+          S.open.formx = true; fitFormSec(f);
         });
       }
       if (a === 'cfmv' && f) { const i = +b.dataset.i, d = +b.dataset.d; return change(() => { const arr = f.el.c.custom; const j = i + d; if (j < 0 || j >= arr.length) return; const t = arr[i]; arr[i] = arr[j]; arr[j] = t; }); }
