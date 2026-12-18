@@ -675,31 +675,90 @@ body{min-height:100vh}
         let list = [];
         if (el.t === 'product') { const p = shop.products.find((x) => x.id === cs.id) || (ctx.editor ? shop.products[0] : null); if (p) list = [p]; }
         else list = shop.products.filter((p) => !cs.kind || cs.kind === 'all' || p.kind === cs.kind).slice(0, num(cs.max, 1, 60, 12));
-        c = document.createElement('div');
+        const mob = ctx.device === 'mobile';
+        const lay = el.t === 'product' ? 'classic' : (WB.SHOP_LAYOUTS[cs.layout] ? cs.layout : 'classic');
         let cols = el.t === 'product' ? 1 : num(cs.cols, 1, 4, 3);
-        if (ctx.device === 'mobile') cols = cols >= 4 ? 2 : 1;
-        c.className = 'wb-c wb-shop' + (el.t === 'product' ? ' wb-shop-one' : '');
-        c.style.cssText = 'grid-template-columns:repeat(' + cols + ',minmax(0,1fr));--p-card:' + color(s.bg, 'var(--c-surface)') + ';--p-fg:' + color(s.color, 'var(--c-text)') + ';--b-bg:' + color(s.btn, 'var(--c-accent)') + ';--b-fg:' + color(s.btnText, 'var(--c-onaccent)') + ';--p-r:' + (s.radius == null || s.radius === 'theme' ? 'var(--radius)' : num(s.radius, 0, 40, 12) + 'px') + ';gap:' + num(s.gap, 0, 60, ctx.device === 'mobile' ? 12 : 22) + 'px';
+        if (lay === 'list') cols = Math.min(cols, 2);
+        if (lay === 'spotlight') cols = 1;
+        if (mob && lay !== 'shelf') cols = lay === 'boutique' && cols >= 2 ? 2 : (cols >= 4 ? 2 : 1);
+        const gap = num(s.gap, 0, 60, mob ? 12 : 22);
+        c = document.createElement('div');
+        c.className = 'wb-c wb-shopw wb-sl-' + lay + (el.t === 'product' ? ' wb-shop-one' : '') + (mob ? ' wb-mob' : '');
+        c.style.cssText = '--p-card:' + color(s.bg, 'var(--c-surface)') + ';--p-fg:' + color(s.color, 'var(--c-text)') + ';--b-bg:' + color(s.btn, 'var(--c-accent)') + ';--b-fg:' + color(s.btnText, 'var(--c-onaccent)') + ';--p-r:' + (s.radius == null || s.radius === 'theme' ? 'var(--radius)' : num(s.radius, 0, 40, 12) + 'px') + ';--p-gap:' + gap + 'px;--p-cols:' + cols;
+        const grid = document.createElement('div');
+        grid.className = 'wb-shop';
+        if (lay !== 'shelf') grid.style.cssText = 'grid-template-columns:repeat(' + cols + ',minmax(0,1fr));gap:' + gap + 'px';
         if (!list.length) {
           c.innerHTML = '<div class="wb-ph wb-shop-empty">' + (ctx.editor ? 'Add products in the Shop tab — they appear here automatically' : '') + '</div>';
           break;
         }
         const open = ctx.editor || (shop.enabled !== false);
-        list.forEach((p) => {
-          const img = safeImg(p.image);
+        const quick = cs.quick !== false && !ctx.editor && el.t !== 'product';
+        const hover2 = cs.hover2 !== false;
+        const showBadge = cs.badges !== false;
+        const BADGE = { new: 'New', best: 'Best seller', limited: 'Limited', sale: 'On sale' };
+        const msgL = cs.msgLabel || 'Message on the cake';
+        list.forEach((p, idx) => {
+          const img = safeImg(p.image), img2 = hover2 ? safeImg(p.image2) : '';
           const soldOut = p.in_stock === false;
           const kindTag = p.kind === 'voucher' ? 'Gift voucher' : p.kind === 'digital' ? 'Download' : '';
+          const label = soldOut ? 'Sold out' : !open ? 'Coming soon' : (cs.label || (p.kind === 'voucher' ? 'Buy voucher' : 'Add to cart'));
+          const qv = quick ? ' data-wb-qv="' + esc(p.id) + '" tabindex="0" role="button" aria-label="' + esc('Quick view: ' + p.name) + '"' : '';
+          const flags = '<div class="wb-prod-flags">' + (showBadge && BADGE[p.badge] ? '<span class="wb-prod-tag b-' + esc(p.badge) + '">' + BADGE[p.badge] + '</span>' : '') + (kindTag ? '<span class="wb-prod-tag">' + kindTag + '</span>' : '') + '</div>' + (soldOut ? '<span class="wb-prod-tag so">Sold out</span>' : '');
+          const pic = '<div class="wb-prod-img' + (img2 ? ' has2' : '') + '"' + qv + '>' + (img ? '<img alt="' + esc(p.name) + '" src="' + esc(img) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph">' + IMG_ICON + '</div>') + (img2 ? '<img class="wb-prod-alt" alt="" src="' + esc(img2) + '" loading="lazy">' : '') + flags + (quick ? '<span class="wb-prod-qv">Quick view</span>' : '') + '</div>';
+          const tags = (p.tags && p.tags.length) || (p.no_post && p.kind === 'physical') ? '<div class="wb-prod-tags">' + (p.tags || []).filter((t) => TAGN[t]).map((t) => '<span class="t-' + t + '">' + TAGN[t] + '</span>').join('') + (p.no_post && p.kind === 'physical' ? '<span class="np">Pick up or local delivery</span>' : '') + '</div>' : '';
+          const opt = p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '';
+          const msg = p.message ? '<input class="wb-prod-msg" maxlength="60" aria-label="' + esc(msgL) + ' (optional)" placeholder="' + esc(msgL) + ' (optional)">' : '';
+          const desc = s.desc !== false && p.description ? '<p class="wb-prod-desc">' + esc(p.description) + '</p>' : '';
+          const name = '<h3 class="wb-prod-name"' + (quick ? ' data-wb-qv="' + esc(p.id) + '"' : '') + '>' + esc(p.name) + '</h3>';
+          const price = '<span class="wb-prod-price">' + WB.money(p.price_cents) + '</span>';
+          const btn = (cls) => '<button type="button" class="wb-btn wb-bs-solid wb-hv-lift wb-prod-add' + (cls || '') + '" data-wb-add="' + esc(p.id) + '"' + (soldOut || !open ? ' disabled' : '') + '>' + esc(label) + '</button>';
           const card = document.createElement('div');
-          card.className = 'wb-prod'; card.dataset.pid = p.id;
-          card.innerHTML = '<div class="wb-prod-img">' + (img ? '<img alt="' + esc(p.name) + '" src="' + esc(img) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph">' + IMG_ICON + '</div>') + (kindTag ? '<span class="wb-prod-tag">' + kindTag + '</span>' : '') + (soldOut ? '<span class="wb-prod-tag so">Sold out</span>' : '') + '</div>' +
-            '<div class="wb-prod-body"><div class="wb-prod-top"><h3 class="wb-prod-name">' + esc(p.name) + '</h3><span class="wb-prod-price">' + WB.money(p.price_cents) + '</span></div>' +
-            (s.desc !== false && p.description ? '<p class="wb-prod-desc">' + esc(p.description) + '</p>' : '') +
-            ((p.tags && p.tags.length) || (p.no_post && p.kind === 'physical') ? '<div class="wb-prod-tags">' + (p.tags || []).filter((t) => TAGN[t]).map((t) => '<span class="t-' + t + '">' + TAGN[t] + '</span>').join('') + (p.no_post && p.kind === 'physical' ? '<span class="np">Pick up or local delivery</span>' : '') + '</div>' : '') +
-            (p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') +
-            (p.message ? '<input class="wb-prod-msg" maxlength="60" aria-label="' + esc(cs.msgLabel || 'Message on the cake') + ' (optional)" placeholder="' + esc(cs.msgLabel || 'Message on the cake') + ' (optional)">' : '') +
-            '<button type="button" class="wb-btn wb-bs-solid wb-hv-lift wb-prod-add" data-wb-add="' + esc(p.id) + '"' + (soldOut || !open ? ' disabled' : '') + '>' + esc(soldOut ? 'Sold out' : !open ? 'Coming soon' : (cs.label || (p.kind === 'voucher' ? 'Buy voucher' : 'Add to cart'))) + '</button></div>';
-          c.appendChild(card);
+          card.className = 'wb-prod' + (lay === 'feature' && idx === 0 && list.length > 2 && !mob && cols >= 2 ? ' wb-prod-hero' : '') + (lay === 'spotlight' && idx % 2 ? ' wb-prod-flip' : '');
+          card.dataset.pid = p.id; if (p.category) card.dataset.cat = p.category;
+          if (msg) card.dataset.msg = msgL;
+          if (lay === 'list') {
+            card.innerHTML = '<div class="wb-prod-img"' + qv + '>' + (img ? '<img alt="' + esc(p.name) + '" src="' + esc(img) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph"></div>') + '</div>' +
+              '<div class="wb-prod-body"><div class="wb-prod-top">' + name + '<i class="wb-prod-dots"></i>' + price + '</div>' +
+              (showBadge && BADGE[p.badge] ? '<span class="wb-prod-mini b-' + esc(p.badge) + '">' + BADGE[p.badge] + '</span>' : '') + (soldOut ? '<span class="wb-prod-mini so">Sold out</span>' : '') + desc + tags + opt + msg + '</div>' +
+              '<button type="button" class="wb-prod-add wb-prod-plus" data-wb-add="' + esc(p.id) + '" aria-label="' + esc(label + ': ' + p.name) + '" title="' + esc(label) + '"' + (soldOut || !open ? ' disabled' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>';
+          } else if (lay === 'spotlight') {
+            card.innerHTML = pic + '<div class="wb-prod-body">' + (showBadge && BADGE[p.badge] ? '<span class="wb-prod-kick">' + BADGE[p.badge] + '</span>' : '') + name + price + desc + tags + opt + msg + btn() + '</div>';
+          } else if (lay === 'boutique') {
+            card.innerHTML = pic + '<div class="wb-prod-body"><div class="wb-prod-top">' + name + price + '</div>' + tags + opt + msg + btn(' wb-prod-line') + '</div>';
+          } else {
+            card.innerHTML = pic + '<div class="wb-prod-body"><div class="wb-prod-top">' + name + price + '</div>' + desc + tags + opt + msg + btn() + '</div>';
+          }
+          grid.appendChild(card);
         });
+        // category tabs
+        const cats = []; list.forEach((p) => { if (p.category && cats.indexOf(p.category) < 0) cats.push(p.category); });
+        if (cs.tabs !== false && cats.length >= 2 && el.t !== 'product') {
+          const tabs = document.createElement('div');
+          tabs.className = 'wb-stabs'; tabs.setAttribute('role', 'tablist');
+          tabs.innerHTML = ['All'].concat(cats).map((t, i) => '<button type="button" role="tab" aria-selected="' + (i === 0) + '" data-cat="' + (i ? esc(t) : '') + '"' + (ctx.editor ? ' tabindex="-1"' : '') + '>' + esc(t) + '</button>').join('');
+          tabs.onclick = (e) => {
+            const b = e.target.closest('button'); if (!b || ctx.editor) return;
+            tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', x === b));
+            const want = b.dataset.cat;
+            grid.querySelectorAll('.wb-prod').forEach((cd) => { cd.hidden = !!want && cd.dataset.cat !== want; });
+            if (lay === 'shelf') grid.scrollTo({ left: 0 });
+            WB.growSection(w);
+          };
+          c.appendChild(tabs);
+        }
+        c.appendChild(grid);
+        if (lay === 'shelf') {
+          const nav = document.createElement('div');
+          nav.className = 'wb-shelf-nav';
+          nav.innerHTML = '<button type="button" aria-label="Previous products">‹</button><button type="button" aria-label="More products">›</button>';
+          const bs = nav.querySelectorAll('button');
+          const step = (d) => { const cd = grid.querySelector('.wb-prod:not([hidden])'); grid.scrollBy({ left: d * ((cd ? cd.getBoundingClientRect().width : 280) + gap) * (mob ? 1 : Math.max(1, cols - 1)), behavior: 'smooth' }); };
+          bs[0].onclick = () => step(-1); bs[1].onclick = () => step(1);
+          const sync = () => { bs[0].disabled = grid.scrollLeft < 8; bs[1].disabled = grid.scrollLeft + grid.clientWidth > grid.scrollWidth - 8; };
+          grid.addEventListener('scroll', sync, { passive: true }); setTimeout(sync, 60);
+          c.appendChild(nav);
+        }
         if (ctx.editor) c.querySelectorAll('button,select,input').forEach((n) => { n.tabIndex = -1; n.disabled = true; });
         if (list.length > 1) WB.growSection(w); // more products than the section was drawn for: let it grow
         break;
@@ -1552,6 +1611,15 @@ body{min-height:100vh}
   };
   WB.money = (c) => '$' + (Number(c || 0) / 100).toFixed(2);
   // food & order-ahead options for shop products
+  // product display styles (Product grid → Display style)
+  WB.SHOP_LAYOUTS = {
+    classic: ['Classic cards', 'Tidy cards with a photo, description and button. Works for anything.'],
+    boutique: ['Boutique', 'Tall photos, no boxes, the name and price underneath. Fashion, candles, homewares, gifts.'],
+    feature: ['Feature + grid', 'Your first product large, the rest in a grid beside it. A best seller or the cake of the week.'],
+    shelf: ['Shelf carousel', 'One row that glides sideways, with arrows and swipe. Great on phones and for lots of products.'],
+    spotlight: ['Spotlight story', 'Big photo and the story beside it, left then right. For two to six special products.'],
+    list: ['Menu list', 'A clean price list with small round photos and a + button. Cafés, bakeries, many small items.']
+  };
   WB.SHOP_TAGS = [['gf', 'Gluten-free'], ['df', 'Dairy-free'], ['v', 'Vegetarian'], ['vg', 'Vegan'], ['nuts', 'Contains nuts'], ['egg', 'Contains egg']];
   const TAGN = Object.fromEntries(WB.SHOP_TAGS);
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -1782,26 +1850,69 @@ body{min-height:100vh}
     });
     body.addEventListener('change', (e) => { const n = e.target.name; if (n === 'wbful') { fulfil = e.target.value; draw(); } if (n === 'wbday') { whenDate = e.target.value; whenTime = ''; draw(); } if (n === 'wbtime') { whenTime = e.target.value; draw(); } });
     body.addEventListener('input', (e) => { if (e.target.name === 'wbnote') note = e.target.value; });
-    const onClick = (e) => {
-      const add = e.target.closest && e.target.closest('[data-wb-add]');
-      if (add && !add.disabled) {
-        e.preventDefault();
-        const id = add.dataset.wbAdd, p = prods.get(id); if (!p) return;
+    const addFrom = (add) => {
+        const id = add.dataset.wbAdd, p = prods.get(id); if (!p) return false;
         const card = add.closest('.wb-prod'); const opt = card && card.querySelector('.wb-prod-opt');
         const option = opt ? opt.value : '';
         const msgIn = card && card.querySelector('.wb-prod-msg'); const message = msgIn ? msgIn.value.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
         const ex = cart.find((i) => i.id === id && i.option === option && (i.message || '') === message);
         const inCart = cart.filter((i) => i.id === id).reduce((s, i) => s + i.qty, 0);
         const label = add.dataset.label || (add.dataset.label = add.textContent);
-        const flash = (txt) => { add.textContent = txt; clearTimeout(add._t); add._t = setTimeout(() => { add.textContent = label; }, 1800); };
-        if (p.stock != null && inCart >= p.stock) { flash(p.stock > 0 ? 'Only ' + p.stock + ' in stock' : 'No more in stock'); return; }
+        const flash = (txt) => { if (add.classList.contains('wb-prod-plus')) { add.classList.add(txt === '✓ Added' ? 'ok' : 'no'); clearTimeout(add._t); add._t = setTimeout(() => add.classList.remove('ok', 'no'), 1600); if (txt !== '✓ Added') add.title = txt; return; } add.textContent = txt; clearTimeout(add._t); add._t = setTimeout(() => { add.textContent = label; }, 1800); };
+        if (p.stock != null && inCart >= p.stock) { flash(p.stock > 0 ? 'Only ' + p.stock + ' in stock' : 'No more in stock'); return false; }
         if (ex) ex.qty++; else cart.push(message ? { id, qty: 1, option, message } : { id, qty: 1, option });
         if (msgIn) msgIn.value = '';
         save();
         flash('✓ Added');
-        open();
+        return true;
+    };
+    // quick view: a bigger look at one product, with its options and Add to cart
+    const BADGE = { new: 'New', best: 'Best seller', limited: 'Limited', sale: 'On sale' };
+    let qvEl = null, qvBack = null;
+    const qvClose = () => { if (!qvEl) return; const n = qvEl; qvEl = null; n.classList.remove('on'); setTimeout(() => n.remove(), 260); document.removeEventListener('keydown', qvKey); if (qvBack && qvBack.focus) qvBack.focus(); };
+    const qvKey = (e) => { if (e.key === 'Escape') qvClose(); };
+    const qvOpen = (id, from) => {
+      const p = prods.get(id); if (!p) return;
+      qvClose(); qvBack = from;
+      const card = from.closest('.wb-prod');
+      const addBtn = card && card.querySelector('[data-wb-add]');
+      const label = addBtn ? (addBtn.getAttribute('aria-label') ? addBtn.title : (addBtn.dataset.label || addBtn.textContent)) : 'Add to cart';
+      const msgL = card && card.dataset.msg;
+      const pics = [p.image, p.image2].filter((u) => u && /^https?:|^data:image|^\//.test(u));
+      const soldOut = p.in_stock === false;
+      const n = document.createElement('div');
+      n.className = 'wb-x-qv'; n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true'); n.setAttribute('aria-label', p.name);
+      n.innerHTML = '<div class="wb-x-qv-bg"></div><div class="wb-x-qv-card"><button type="button" class="wb-x-qv-x" aria-label="Close">✕</button>' +
+        '<div class="wb-x-qv-pics">' + (pics[0] ? '<img alt="' + esc(p.name) + '" src="' + esc(pics[0]) + '">' : '') + (pics.length > 1 ? '<div class="wb-x-qv-th">' + pics.map((u, i) => '<button type="button" aria-label="Photo ' + (i + 1) + '"' + (i ? '' : ' class="on"') + ' data-src="' + esc(u) + '"><img alt="" src="' + esc(u) + '"></button>').join('') + '</div>' : '') + '</div>' +
+        '<div class="wb-x-qv-b"><div class="wb-prod">' + (BADGE[p.badge] ? '<span class="wb-prod-mini">' + BADGE[p.badge] + '</span>' : '') + '<h3>' + esc(p.name) + '</h3><span class="wb-prod-price">' + WB.money(p.price_cents) + '</span>' +
+        (p.description ? '<p>' + esc(p.description) + '</p>' : '') +
+        (p.tags && p.tags.length ? '<div class="wb-prod-tags">' + p.tags.filter((t) => TAGN[t]).map((t) => '<span class="t-' + t + '">' + TAGN[t] + '</span>').join('') + '</div>' : '') +
+        (p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') +
+        (p.message ? '<input class="wb-prod-msg" maxlength="60" placeholder="' + esc((msgL || 'Message') + ' (optional)') + '" aria-label="' + esc((msgL || 'Message') + ' (optional)') + '">' : '') +
+        '<button type="button" class="wb-prod-add" data-wb-add="' + esc(p.id) + '"' + (soldOut || (addBtn && addBtn.disabled) ? ' disabled' : '') + '>' + esc(soldOut ? 'Sold out' : label) + '</button></div></div></div>';
+      if (card) { const st = getComputedStyle(card); ['--b-bg', '--b-fg'].forEach((v) => { const x = st.getPropertyValue(v).trim(); if (x) n.style.setProperty(v, x); }); }
+      layer.appendChild(n); qvEl = n;
+      requestAnimationFrame(() => n.classList.add('on'));
+      n.addEventListener('click', (e) => {
+        if (e.target.closest('.wb-x-qv-x') || e.target.classList.contains('wb-x-qv-bg')) return qvClose();
+        const th = e.target.closest('.wb-x-qv-th button');
+        if (th) { n.querySelector('.wb-x-qv-pics>img').src = th.dataset.src; n.querySelectorAll('.wb-x-qv-th button').forEach((b) => b.classList.toggle('on', b === th)); return; }
+        const a = e.target.closest('[data-wb-add]');
+        if (a && !a.disabled && addFrom(a)) setTimeout(() => { qvClose(); open(); }, 650);
+      });
+      document.addEventListener('keydown', qvKey);
+      setTimeout(() => { const x = n.querySelector('.wb-x-qv-x'); if (x) x.focus(); }, 60);
+    };
+    root.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-wb-qv]')) { e.preventDefault(); qvOpen(e.target.dataset.wbQv, e.target); } });
+    const onClick = (e) => {
+      const add = e.target.closest && e.target.closest('[data-wb-add]');
+      if (add && !add.disabled) {
+        e.preventDefault();
+        if (addFrom(add)) open();
         return;
       }
+      const q = e.target.closest && e.target.closest('[data-wb-qv]');
+      if (q) { e.preventDefault(); qvOpen(q.dataset.wbQv, q); return; }
       const a = e.target.closest && e.target.closest('a[href="#wb-cart"]');
       if (a) { e.preventDefault(); open(); }
     };
@@ -2148,6 +2259,106 @@ body{min-height:100vh}
 .wb-prod-opt{width:100%;padding:9px 11px;border-radius:calc(var(--radius) * .6);border:1px solid color-mix(in srgb,var(--c-muted) 40%,transparent);background:var(--c-bg);color:var(--c-text);font:14px var(--f-body)}
 .wb-prod-add{height:44px;border-radius:calc(var(--radius) * .7);font-weight:600;font-size:14.5px;margin-top:4px;width:100%}
 .wb-prod-add[disabled]{opacity:.55;cursor:default}
+/* product display styles */
+.wb-shopw{display:flex;flex-direction:column;gap:18px;min-height:inherit;position:relative}
+.wb-shopw>.wb-shop{min-height:0}
+.wb-prod{position:relative}.wb-prod[hidden]{display:none!important}
+.wb-prod-flags{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:2}
+.wb-prod-flags .wb-prod-tag{position:static}
+.wb-prod-tag.b-new{background:#111;color:#fff}.wb-prod-tag.b-best{background:#f59e0b;color:#1c1300}.wb-prod-tag.b-limited{background:#7c3aed;color:#fff}.wb-prod-tag.b-sale{background:#dc2626;color:#fff}
+.wb-prod-img .wb-prod-alt{position:absolute;inset:0;opacity:0;transition:opacity .5s,transform .7s}
+.wb-live .wb-prod:hover .wb-prod-img.has2 .wb-prod-alt{opacity:1}
+[data-wb-qv]{cursor:pointer}
+.wb-prod-qv{position:absolute;left:50%;bottom:12px;transform:translate(-50%,8px);opacity:0;background:rgba(255,255,255,.94);color:#111;font:600 12.5px var(--f-body);padding:8px 14px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:.3s;pointer-events:none;white-space:nowrap;z-index:2}
+.wb-live .wb-prod:hover .wb-prod-qv,.wb-prod-img:focus-visible .wb-prod-qv{opacity:1;transform:translate(-50%,0)}
+@media (hover:none){.wb-prod-qv{display:none}}
+.wb-stabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.wb-stabs button{border:1px solid color-mix(in srgb,var(--p-fg) 22%,transparent);background:transparent;color:var(--p-fg);font:600 13.5px var(--f-body);padding:9px 16px;border-radius:999px;cursor:pointer;transition:.25s}
+.wb-stabs button:hover{border-color:var(--b-bg)}
+.wb-stabs button[aria-selected=true]{background:var(--b-bg);border-color:var(--b-bg);color:var(--b-fg)}
+.wb-prod-add{background:var(--b-bg);color:var(--b-fg)}
+/* boutique */
+.wb-sl-boutique .wb-prod{background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+.wb-live .wb-sl-boutique .wb-prod:hover{transform:none;box-shadow:none}
+.wb-sl-boutique .wb-prod-img{aspect-ratio:4/5;border-radius:var(--p-r)}
+.wb-sl-boutique .wb-prod-body{padding:14px 2px 4px;gap:6px;text-align:center;align-items:center}
+.wb-sl-boutique .wb-prod-top{flex-direction:column;align-items:center;gap:4px}
+.wb-sl-boutique .wb-prod-name{font-weight:500;font-size:19px;letter-spacing:.2px}
+.wb-sl-boutique .wb-prod-price{color:var(--p-fg);opacity:.8;font-weight:500;font-size:15px}
+.wb-sl-boutique .wb-prod-opt,.wb-sl-boutique .wb-prod-msg{max-width:260px}
+.wb-prod-line{background:transparent!important;color:var(--p-fg)!important;border:1px solid color-mix(in srgb,var(--p-fg) 35%,transparent)!important;height:40px;max-width:220px;border-radius:999px!important;font-size:13px;letter-spacing:.8px;text-transform:uppercase;transition:.25s}
+.wb-live .wb-prod-line:hover:not([disabled]){background:var(--b-bg)!important;color:var(--b-fg)!important;border-color:var(--b-bg)!important}
+/* feature + grid */
+.wb-sl-feature .wb-shop{grid-auto-flow:dense}
+.wb-sl-feature .wb-prod-hero{grid-column:span 2;grid-row:span 2}
+.wb-sl-feature .wb-prod-hero .wb-prod-img{aspect-ratio:auto;flex:1;min-height:320px}
+.wb-sl-feature .wb-prod-hero .wb-prod-name{font-size:28px}.wb-sl-feature .wb-prod-hero .wb-prod-price{font-size:22px}
+.wb-sl-feature .wb-prod-hero .wb-prod-body{padding:22px 24px 24px;flex:none}.wb-sl-feature .wb-prod-hero .wb-prod-desc{flex:none;font-size:15.5px}
+.wb-sl-feature .wb-prod:not(.wb-prod-hero) .wb-prod-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* shelf */
+.wb-sl-shelf .wb-shop{display:flex;gap:var(--p-gap);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:6px 2px 22px;margin:-6px -2px -22px;overscroll-behavior-x:contain}
+.wb-sl-shelf .wb-shop::-webkit-scrollbar{display:none}
+.wb-sl-shelf .wb-prod{flex:0 0 calc((100% - var(--p-gap) * var(--p-cols)) / (var(--p-cols) + .35));scroll-snap-align:start}
+.wb-m .wb-sl-shelf .wb-prod,.wb-sl-shelf.wb-mob .wb-prod{flex-basis:78%}
+.wb-shelf-nav{display:flex;justify-content:flex-end;gap:10px}
+.wb-shelf-nav button{width:44px;height:44px;border-radius:50%;border:1px solid color-mix(in srgb,var(--p-fg) 25%,transparent);background:var(--p-card);color:var(--p-fg);font:400 26px/1 var(--f-body);cursor:pointer;display:flex;align-items:center;justify-content:center;padding-bottom:3px;transition:.25s}
+.wb-shelf-nav button:hover:not([disabled]){background:var(--b-bg);color:var(--b-fg);border-color:var(--b-bg)}
+.wb-shelf-nav button[disabled]{opacity:.35;cursor:default}
+/* spotlight */
+.wb-sl-spotlight .wb-shop{gap:calc(var(--p-gap) * 2.4)!important}
+.wb-sl-spotlight .wb-prod{display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:clamp(20px,4%,56px);background:transparent;box-shadow:none;overflow:visible}
+.wb-live .wb-sl-spotlight .wb-prod:hover{transform:none;box-shadow:none}
+.wb-sl-spotlight .wb-prod-flip .wb-prod-img{order:2}
+.wb-sl-spotlight .wb-prod-img{aspect-ratio:5/4;border-radius:var(--p-r);box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
+.wb-sl-spotlight .wb-prod-body{padding:0;gap:12px;max-width:480px}
+.wb-sl-spotlight .wb-prod-kick{font:700 12px var(--f-body);letter-spacing:2px;text-transform:uppercase;color:var(--b-bg)}
+.wb-sl-spotlight .wb-prod-name{font-size:clamp(26px,3.2vw,38px);line-height:1.1}
+.wb-sl-spotlight .wb-prod-price{font-size:22px}
+.wb-sl-spotlight .wb-prod-desc{font-size:16px;flex:none}
+.wb-sl-spotlight .wb-prod-add{max-width:260px}
+.wb-sl-spotlight .wb-prod-flags .b-new,.wb-sl-spotlight .wb-prod-flags .b-best,.wb-sl-spotlight .wb-prod-flags .b-limited,.wb-sl-spotlight .wb-prod-flags .b-sale{display:none}
+.wb-m .wb-sl-spotlight .wb-prod,.wb-sl-spotlight.wb-mob .wb-prod{grid-template-columns:1fr}
+.wb-m .wb-sl-spotlight .wb-prod-flip .wb-prod-img,.wb-sl-spotlight.wb-mob .wb-prod-flip .wb-prod-img{order:0}
+/* menu list */
+.wb-sl-list .wb-shop{column-gap:calc(var(--p-gap) * 2)!important;row-gap:0!important}
+.wb-sl-list .wb-prod{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:16px;background:transparent;box-shadow:none;border-radius:0;overflow:visible;padding:18px 0;border-bottom:1px solid color-mix(in srgb,var(--p-fg) 14%,transparent)}
+.wb-live .wb-sl-list .wb-prod:hover{transform:none;box-shadow:none}
+.wb-sl-list .wb-prod-img{width:72px;height:72px;aspect-ratio:1;border-radius:50%;flex:none}
+.wb-sl-list .wb-prod-body{padding:0;gap:6px}
+.wb-sl-list .wb-prod-top{align-items:baseline;gap:8px}
+.wb-sl-list .wb-prod-name{font-size:17.5px;flex:none;max-width:70%}
+.wb-prod-dots{flex:1;border-bottom:2px dotted color-mix(in srgb,var(--p-fg) 30%,transparent);transform:translateY(-4px);min-width:16px}
+.wb-sl-list .wb-prod-price{font-size:16px}
+.wb-sl-list .wb-prod-desc{font-size:13.5px;flex:none}
+.wb-sl-list .wb-prod-opt,.wb-sl-list .wb-prod-msg{max-width:240px;padding:7px 10px;font-size:13px}
+.wb-prod-mini{justify-self:start;width:max-content;font:700 10.5px/1 var(--f-body);letter-spacing:.6px;text-transform:uppercase;padding:5px 8px;border-radius:999px;background:color-mix(in srgb,var(--b-bg) 15%,transparent);color:var(--b-bg)}
+.wb-prod-mini.so{background:#111;color:#fff}
+.wb-prod-plus{width:42px;height:42px;border-radius:50%!important;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:4px;padding:0;transition:transform .2s}
+.wb-live .wb-prod-plus:hover:not([disabled]){transform:scale(1.1)}
+.wb-prod-plus[disabled]{opacity:.4;cursor:default}
+.wb-prod-plus.ok{background:#16a34a;color:#fff}.wb-prod-plus.ok svg{transform:rotate(45deg) scale(0);transition:.2s}.wb-prod-plus.ok::after{content:'✓';position:absolute;font:700 19px var(--f-body)}.wb-prod-plus{position:relative}.wb-prod-plus.no{background:#111;color:#fff}
+.wb-sl-list.wb-mob .wb-prod{gap:12px;padding:14px 0}.wb-sl-list.wb-mob .wb-prod-img{width:56px;height:56px}.wb-sl-list.wb-mob .wb-prod-plus{width:36px;height:36px}.wb-sl-list.wb-mob .wb-prod-top{flex-wrap:wrap}.wb-sl-list.wb-mob .wb-prod-name{max-width:100%;font-size:16.5px}.wb-sl-list.wb-mob .wb-prod-dots{display:none}
+.wb-sl-boutique.wb-mob .wb-prod-name{font-size:16.5px}
+/* quick view */
+.wb-x-qv{--b-bg:var(--c-accent);--b-fg:var(--c-onaccent,#fff);position:absolute;inset:0;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity .25s}
+.wb-x-qv.on{opacity:1}
+.wb-x-qv-bg{position:absolute;inset:0;background:rgba(10,10,14,.55);backdrop-filter:blur(4px)}
+.wb-x-qv-card{position:relative;background:var(--c-surface);color:var(--c-text);border-radius:22px;width:min(880px,100%);max-height:calc(100% - 20px);overflow:auto;display:grid;grid-template-columns:1.05fr 1fr;box-shadow:0 40px 90px -20px rgba(0,0,0,.5);transform:translateY(14px) scale(.98);transition:transform .3s}
+.wb-x-qv.on .wb-x-qv-card{transform:none}
+.wb-x-qv-pics{position:relative;background:color-mix(in srgb,var(--c-muted) 12%,transparent);min-height:300px}
+.wb-x-qv-pics>img{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0}
+.wb-x-qv-th{position:absolute;left:12px;bottom:12px;display:flex;gap:8px}
+.wb-x-qv-th button{width:54px;height:54px;border-radius:10px;border:2px solid #fff;padding:0;overflow:hidden;cursor:pointer;opacity:.7;background:#fff}
+.wb-x-qv-th button.on{opacity:1;box-shadow:0 0 0 2px var(--c-accent)}
+.wb-x-qv-th img{width:100%;height:100%;object-fit:cover;display:block}
+.wb-x-qv-b{padding:30px 28px 28px;display:flex;flex-direction:column;gap:12px}
+.wb-x-qv-b .wb-prod{background:none;box-shadow:none;display:flex;flex-direction:column;gap:12px}
+.wb-x-qv-b h3{margin:0;font:600 26px/1.15 var(--f-head)}
+.wb-x-qv-b .wb-prod-price{font-size:21px}
+.wb-x-qv-b p{margin:0;line-height:1.6;color:color-mix(in srgb,var(--c-text) 75%,transparent);white-space:pre-line}
+.wb-x-qv-x{position:absolute;right:12px;top:12px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#111;font-size:18px;cursor:pointer;z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.wb-x-qv-b .wb-prod-add{height:48px;font-size:15.5px;border-radius:calc(var(--radius) * .7);border:0;cursor:pointer}
+@media (max-width:700px){.wb-x-qv{align-items:flex-end;padding:0}.wb-x-qv-card{grid-template-columns:1fr;border-radius:22px 22px 0 0;max-height:92%}.wb-x-qv-pics{min-height:0;aspect-ratio:1}.wb-x-qv-b{padding:22px 20px 26px}}
 .wb-cartbtn{gap:8px;position:relative;width:100%;height:100%}
 .wb-cart-count{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--c-text);color:var(--c-bg);font:700 11.5px/20px var(--f-body);text-align:center}
 .wb-x-cartfab{position:absolute;left:20px;bottom:66px;width:58px;height:58px;border-radius:50%;border:0;background:var(--c-text);color:var(--c-bg);display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.3)}
