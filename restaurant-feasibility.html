@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Estimate restaurant and cafe break-even sales, equipment loan repayments and affordable rent before committing to a Sydney premises.">
+<title>Restaurant & Café Feasibility Calculator | Webescapade</title>
+<style>
+:root{color-scheme:light;--ink:#172c30;--quiet:#54676b;--teal:#006654;--deep:#102e31;--mint:#c4f0db;--line:#d5dfdb;--paper:#f3f6f2;--white:#fff;--amber:#8c4b15;--red:#a13339;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);line-height:1.48}a{color:var(--teal);text-underline-offset:3px}button,input,select{font:inherit}button,summary,select{cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3e9e84;outline-offset:3px}button:disabled{opacity:.6;cursor:wait}[hidden]{display:none!important}
+.wrap{width:min(1220px,calc(100% - 48px));margin:auto}.hero{background:var(--deep);color:#fff}.top{min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #ffffff30}.brand{color:white;text-decoration:none;font-weight:750;display:inline-flex;gap:9px;align-items:center}.brand span{background:var(--mint);color:var(--deep);border-radius:8px;padding:3px 6px;font-size:.76rem;letter-spacing:-.04em}.currency{color:#c3d8d4;font-size:.84rem}.hero-copy{padding:37px 0 44px}.hero h1{font-size:clamp(2.05rem,5vw,4.2rem);line-height:1.02;letter-spacing:-.06em;margin:0 0 13px;max-width:790px;text-wrap:balance}.hero p{margin:0;color:#d0e2dd;max-width:630px;font-size:1.02rem}
+main{padding:25px 0 42px}.toolbar,.section-title,.ai-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.toolbar{margin-bottom:17px}.toolbar p{margin:0;font-size:.9rem;color:var(--quiet)}.actions{display:flex;flex-wrap:wrap;gap:8px}button{border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);padding:8px 12px;font-weight:650;font-size:.85rem;min-height:40px}button:hover{border-color:var(--teal)}button.primary{background:var(--teal);color:white;border-color:var(--teal)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}.stack{display:grid;gap:15px;min-width:0}.panel{background:white;border:1px solid var(--line);border-radius:15px;padding:21px;min-width:0}h2,h3,p{overflow-wrap:anywhere}h2{font-size:1.27rem;margin:0 0 5px;letter-spacing:-.035em}h3{font-size:1rem;margin:0;letter-spacing:-.018em}.hint,.note{color:var(--quiet);font-size:.84rem;margin:0}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.field{min-width:0;display:grid;align-content:start;gap:4px}.field label{font-size:.84rem;font-weight:650}.hint:empty{display:none}.control{display:flex;align-items:center;min-width:0;border:1px solid #a7b9b3;border-radius:8px;background:#fbfcfb}.control:focus-within{outline:2px solid #3e9e84;outline-offset:1px}.control input,.control select{appearance:auto;background:transparent;border:0;padding:8px;width:100%;min-width:0;min-height:41px;color:var(--ink);border-radius:8px}.control input:focus,.control select:focus{outline:0}.control span{font-size:.85rem;color:var(--quiet);padding:0 8px;font-weight:650}.control .prefix{padding-right:0}.control input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--red)}.subgroup{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.inline-pay{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#eaf4ee;border-radius:8px;margin-top:13px;padding:9px 11px;font-size:.88rem}details.panel{padding:0}summary{padding:17px 21px;font-weight:730}details[open]>summary{border-bottom:1px solid var(--line)}.details-body{padding:15px 21px 21px}.details-body>.subgroup:first-child{border:0;margin:0;padding:0}.section-title{margin-bottom:12px}.section-title h2{margin:0}.status{display:inline-block;font-size:.8rem;font-weight:750;border-radius:6px;background:#edf0ed;padding:5px 8px}.status.good{background:#dff4e9;color:#005346}.status.watch{background:#fbefd9;color:#744117}.status.risk{background:#fae7e6;color:#902e38}.score{font-size:clamp(2.4rem,6vw,4rem);line-height:1.04;letter-spacing:-.065em;margin:6px 0 4px;font-weight:780;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.score.negative{color:var(--red)}.metric-label{font-size:.9rem;font-weight:660;margin:0 0 8px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.metric{padding:10px;border-radius:8px;background:#edf3ef;min-width:0}.metric strong{display:block;font-size:clamp(1rem,2.8vw,1.35rem);overflow-wrap:anywhere;letter-spacing:-.025em}.metric span{font-size:.77rem;color:var(--quiet);display:block;line-height:1.28;margin-top:3px}.chart{margin:15px 0 0}.bar{display:flex;align-items:stretch;height:11px;overflow:hidden;border-radius:6px;background:#e3e9e5}.bar span{height:100%;min-width:0}.legend{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:.74rem;color:var(--quiet);margin-top:7px}.legend b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}.compare,.ledger{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}.compare th,.compare td,.ledger th,.ledger td{text-align:right;padding:7px 0 7px 6px;border-bottom:1px solid #e5ebe7}.compare th:first-child,.ledger th:first-child{text-align:left;padding-left:0}.compare tbody th,.ledger tbody th{font-weight:580}.compare thead{color:var(--quiet);font-size:.76rem}.compare tr:last-child>*,.ledger tr:last-child>*{border-bottom:0}.compare .base>*{font-weight:760}.negative{color:var(--red)}.insights{padding:0 0 0 18px;margin:9px 0 0;font-size:.88rem}.insights li+li{margin-top:7px}.ai-actions{justify-content:flex-start;margin:12px 0 8px}.ai-result{white-space:pre-wrap;background:#edf3ef;border-radius:9px;padding:12px;font-size:.9rem;margin:10px 0 0;overflow-wrap:anywhere}.prompt{width:100%;min-height:105px;padding:8px;font:inherit;font-size:.8rem;margin-top:8px}.foot{margin-top:18px;font-size:.82rem;color:var(--quiet)}.foot p{margin:6px 0}.links{display:flex;gap:8px 16px;flex-wrap:wrap}
+@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr)}.results{grid-row:2}.hero-copy{padding:30px 0 34px}}@media(max-width:440px){.wrap{width:calc(100% - 24px)}.panel,.details-body{padding:15px}summary{padding:14px 15px}.metrics{gap:5px}.metric{padding:7px}.fields{gap:9px}.field label{font-size:.79rem}.toolbar{gap:8px}.hero p{font-size:.94rem}}
+@media print{body,.hero{background:#fff;color:#000}.hero h1{font-size:26pt}.hero p,.currency,.brand{color:#000}.top{min-height:0}.hero-copy{padding:12px 0}.wrap{width:100%}main{padding:8px 0}.layout{display:block}.panel{margin:0 0 8px;break-inside:avoid}.actions,.ai-actions,#aiStatus{display:none}.fields{gap:6px}.control input,.control select{min-height:25px}.panel[open]{break-inside:auto}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="top"><a class="brand" href="https://webescapade.com/"><span>WE</span> Webescapade</a><div class="currency">Australia · AUD</div></div>
+    <div class="hero-copy"><h1>Restaurant &amp; Café Feasibility</h1><p>Before you commit to a shop, see how many customers you need, what rent the business can afford and how much cash is left after repayments.</p></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="toolbar">
+    <p id="inputState">Illustrative Sydney café figures. Replace them with your own.</p>
+    <div class="actions"><button type="button" data-example="cafe">Café example</button><button type="button" data-example="restaurant">Restaurant example</button><button type="button" id="start">Start my numbers</button><button type="button" id="print">Print / PDF</button></div>
+  </div>
+  <div class="layout">
+    <form id="assumptions" class="stack" autocomplete="off">
+      <section class="panel"><h2>1. Customers and sales</h2><p class="hint">Estimate an average trading day, including quieter days.</p><div class="fields" id="salesFields"></div></section>
+      <section class="panel"><h2>2. Rent and finance</h2><p class="hint">Use monthly rent and the amount you expect to borrow.</p><div class="fields" id="financeFields"></div><div class="inline-pay"><span>Estimated monthly loan repayment</span><strong id="loanPreview"></strong></div></section>
+      <section class="panel"><h2>3. Food and staff</h2><p class="hint">Include prep, cleaning and a minimum crew for quieter days.</p><div class="fields" id="costFields"></div></section>
+      <details class="panel" id="advanced">
+        <summary>Detailed costs, capacity and opening cash</summary>
+        <div class="details-body">
+          <section class="subgroup"><h3>Costs and target</h3><div class="fields" id="detailFields"></div></section>
+          <section class="subgroup"><h3>Capacity and demand</h3><div class="fields" id="capacityFields"></div></section>
+          <section class="subgroup"><h3>Cash to open</h3><p class="hint">Include equipment, fit-out, any purchase price, bond, pre-opening costs and opening stock. Enter the full cost, including any portion covered by the loan above.</p><div class="fields" id="openingFields"></div></section>
+        </div>
+      </details>
+    </form>
+    <div class="stack results">
+      <section class="panel" aria-labelledby="resultHeading">
+        <div class="section-title"><h2 id="resultHeading">Monthly result</h2><span class="status" id="status"></span></div>
+        <div class="score" id="cash"></div><p class="metric-label">Cash after operating costs and loan repayments</p><p class="note" id="verdict"></p>
+        <div class="metrics">
+          <div class="metric"><strong id="breakCovers"></strong><span>Customers/day to break even</span></div>
+          <div class="metric"><strong id="breakSales"></strong><span>Monthly sales to break even, ex GST</span></div>
+          <div class="metric"><strong id="rentCeiling"></strong><span>Max. monthly base rent at your cash target</span></div>
+        </div>
+        <div class="chart" id="chart"><div class="bar" id="costBar" aria-hidden="true"></div><div class="legend" id="legend"></div><p id="chartNote" class="note"></p></div>
+      </section>
+      <section class="panel"><h2>What if trade changes?</h2><p class="hint" id="scenarioNote"></p>
+        <table class="compare"><thead><tr><th scope="col">Scenario</th><th scope="col">Customers/day</th><th scope="col">Sales/mo</th><th scope="col">Cash/mo</th></tr></thead><tbody id="scenarios"></tbody></table>
+      </section>
+      <section class="panel"><h2>What to test or negotiate</h2><ul id="insights" class="insights"></ul></section>
+      <details class="panel" id="cashDetails"><summary>Monthly cash breakdown and startup funding</summary>
+        <div class="details-body">
+          <table class="ledger" aria-label="Monthly cash breakdown"><tbody id="ledger"></tbody></table>
+          <div class="subgroup"><h3>Opening cash</h3><p class="note" id="openingResult"></p></div>
+          <div class="subgroup"><h3>Loan estimate</h3><p class="note" id="loanResult"></p></div>
+        </div>
+      </details>
+      <section class="panel"><h2>AI review</h2><p class="hint">Ask for three practical changes to test and the figures to verify before you commit. A review sends the scenario figures to Webescapade’s AI service.</p>
+        <div class="ai-actions"><button type="button" class="primary" id="review">Review my numbers</button><button type="button" id="copy">Copy AI prompt</button></div>
+        <p id="aiStatus" class="note" role="status"></p><div id="aiResult" class="ai-result" hidden></div><textarea id="visiblePrompt" class="prompt" aria-label="Scenario prompt for ChatGPT" readonly hidden></textarea>
+      </section>
+    </div>
+  </div>
+  <footer class="foot">
+    <p><strong>How to read the figures.</strong> Monthly averages use 52 weeks ÷ 12. If you select GST-inclusive sales, the calculator removes 10% GST from taxable sales. Enter costs net of any GST credits you have assumed. The forecast uses a steady trading month and excludes income tax, depreciation and the timing of GST payments. Loan estimates assume fixed-rate principal-and-interest repayments with no fees or balloon. Verify the figures with quotes and a roster before committing.</p>
+    <p class="links"><a href="https://business.gov.au/finance/cash-flow/set-up-a-cash-flow-statement">Cash-flow guide</a><a href="https://www.smallbusiness.nsw.gov.au/help/common-questions/understanding-the-costs-of-leasing">NSW leasing costs</a><a href="https://calculate.fairwork.gov.au/FindYourAward">Fair Work Pay Calculator</a><a href="https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/how-gst-works">ATO GST guide</a></p>
+  </footer>
+</main>
+<script>
+"use strict";
+const AI_ENDPOINT = "https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/restaurant-feasibility-review";
+const AI_PUBLIC_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE";
+const currency = new Intl.NumberFormat("en-AU", {style:"currency", currency:"AUD", maximumFractionDigits:0});
+const price = new Intl.NumberFormat("en-AU", {style:"currency", currency:"AUD", minimumFractionDigits:2, maximumFractionDigits:2});
+const whole = new Intl.NumberFormat("en-AU", {maximumFractionDigits:0});
+const daily = new Intl.NumberFormat("en-AU", {maximumFractionDigits:1});
+const byId = id => document.getElementById(id);
+const money = value => currency.format(Math.abs(value) < .5 ? 0 : value);
+const form = byId("assumptions");
+const fields = {
+  salesFields:[
+    ["covers","Customers per day","",20000,1,"Count comparable takeaway orders if their spend is included."],
+    ["spend","Average spend per customer","$",10000,.01],
+    ["days","Trading days per week","",7,.5],
+    ["gst","Customer prices","","","","",{"included":"Include 10% GST","net":"Use sales without GST"}]
+  ],
+  financeFields:[
+    ["rent","Base rent per month","$",10000000,1,"Enter lease outgoings separately below."],
+    ["loan","Equipment / fit-out loan","$",100000000,1],
+    ["rate","Annual interest rate","%",100,.01],
+    ["term","Loan term in months","",600,1]
+  ],
+  costFields:[
+    ["food","Food & beverage cost","%",100,.1,"Percentage of ex-GST sales, including waste."],
+    ["staff","Minimum paid staff per week","$",10000000,1,"Use loaded wages, including super and applicable penalties."],
+    ["extraStaff","Extra staff tied to sales","%",100,.1,"Add flexible labour as a share of ex-GST sales."],
+    ["overhead","Other costs per month","$",10000000,1,"Utilities, insurance, software and other regular bills."]
+  ],
+  detailFields:[
+    ["outgoings","Lease outgoings per month","$",10000000,1],
+    ["owner","Owner pay per month","$",10000000,1,"Enter an amount if it is outside your roster cost."],
+    ["fees","Card / delivery fees","%",100,.1,"Blended percentage across all ex-GST sales."],
+    ["target","Cash target per month","$",10000000,1,"Extra cash after the costs you entered."]
+  ],
+  capacityFields:[
+    ["capacity","Practical customer capacity per day","",20000,1,"Seats × usable turns, plus feasible takeaway orders. Leave blank if unknown."],
+    ["swing","Downside and upside sales change","%",100,1,"Changes customer count at the same average spend."]
+  ],
+  openingFields:[
+    ["startup","Total upfront costs","$",100000000,1],
+    ["equity","Own cash available at opening","$",100000000,1]
+  ]
+};
+const examples = {
+  cafe:{covers:85,spend:24,days:6,gst:"included",rent:6200,loan:55000,rate:8.5,term:60,food:29,staff:3700,extraStaff:5,overhead:2800,outgoings:700,owner:4200,fees:1.5,target:2500,capacity:135,swing:20,startup:98000,equity:65000},
+  restaurant:{covers:105,spend:52,days:6,gst:"included",rent:12500,loan:130000,rate:9,term:60,food:32,staff:8900,extraStaff:6,overhead:6800,outgoings:1800,owner:5200,fees:1.8,target:6000,capacity:150,swing:20,startup:245000,equity:145000}
+};
+const defaults = {gst:"included",term:60,loan:0,extraStaff:0,overhead:0,outgoings:0,owner:0,fees:0,target:0,swing:20};
+const required = new Set(["covers","spend","days","rent","food","staff"]);
+const values = Object.values(fields).flat();
+const round = value => value === null ? null : Number(value.toFixed(2));
+
+function node(tag, content, className) {
+  const element = document.createElement(tag);
+  if (content !== undefined) element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+
+function buildFields() {
+  for (const [group, entries] of Object.entries(fields)) {
+    for (const [id,label,unit,max,step,help,options] of entries) {
+      const field = node("div",undefined,"field");
+      const title = node("label",label);
+      title.htmlFor = id;
+      const control = node("div",undefined,"control");
+      const input = node(options ? "select" : "input");
+      input.id = id;
+      if (options) {
+        for (const [value,name] of Object.entries(options)) input.add(new Option(name,value));
+      } else {
+        input.type = "number";
+        input.inputMode = step === 1 ? "numeric" : "decimal";
+        input.min = ["spend","days"].includes(id) ? step : 0;
+        input.max = max;
+        input.step = step;
+        input.placeholder = required.has(id) ? "Enter figure" : "—";
+        if (unit === "$") control.append(node("span","$","prefix"));
+      }
+      control.append(input);
+      if (unit === "%") control.append(node("span","%"));
+      field.append(title,control);
+      if (help) {
+        const hint = node("p",help,"hint");
+        hint.id = id + "Hint";
+        input.setAttribute("aria-describedby",hint.id);
+        field.append(hint);
+      }
+      byId(group).append(field);
+    }
+  }
+}
+
+function readInputs() {
+  const input = {};
+  const errors = [];
+  for (const [id,label] of values) {
+    const field = byId(id);
+    const value = field.value;
+    input[id] = field.tagName === "SELECT" ? value : value === "" ? null : field.valueAsNumber;
+    const loanField = (id === "term" || id === "rate") && Number(byId("loan").value) > 0;
+    const invalid = !field.validity.valid || (required.has(id) && value === "") ||
+      (loanField && (value === "" || (id === "term" && input.term < 1)));
+    if (invalid) errors.push(label);
+    field.toggleAttribute("aria-invalid",invalid);
+    if (invalid) field.setAttribute("aria-invalid","true");
+  }
+  return {input,errors};
+}
+
+function repayment(amount, annualRate, months) {
+  if (!amount) return 0;
+  const rate = annualRate / 1200;
+  return rate ? amount * rate / -Math.expm1(-months * Math.log1p(rate)) : amount / months;
+}
+
+function calculate(input) {
+  const assumed = Object.fromEntries(Object.entries(input).map(([id,value]) => [id,value ?? 0]));
+  const {covers,spend,days,gst,rent,loan,rate,term,food,staff,extraStaff,overhead,outgoings,owner,fees,target,swing} = assumed;
+  const weeks = 52/12;
+  const tradingDays = days * weeks;
+  const salePerCover = spend / (gst === "included" ? 1.1 : 1);
+  const payment = repayment(loan,rate,term);
+  const baseStaff = staff * weeks;
+  const fixed = rent + payment + baseStaff + overhead + outgoings + owner;
+  const margin = 1 - (food+extraStaff+fees)/100;
+  const scenario = count => {
+    const sales = count * tradingDays * salePerCover;
+    return {covers:count,sales,cash:sales * margin-fixed,food:sales*food/100,flexStaff:sales*extraStaff/100,fees:sales*fees/100};
+  };
+  const upCovers = covers * (1+swing/100);
+  const highCovers = input.capacity > 0 && input.capacity >= covers ? Math.min(upCovers,input.capacity) : upCovers;
+  const base = scenario(covers);
+  const low = scenario(covers * (1-swing/100));
+  const high = scenario(highCovers);
+  const breakSales = margin > 0 ? fixed/margin : null;
+  const breakCovers = margin > 0 ? Math.max(0,Math.ceil(breakSales / tradingDays / salePerCover - 1e-9)) : null;
+  const targetCovers = margin > 0 ? Math.max(0,Math.ceil((fixed+target) / margin / tradingDays / salePerCover - 1e-9)) : null;
+  const targetSpend = margin > 0 && covers > 0 ? (fixed+target) / margin / tradingDays / covers * (gst === "included" ? 1.1 : 1) : null;
+  const rentBudget = base.cash + rent - target;
+  const openingCash = input.startup === null || input.equity === null ? null : input.equity + loan - input.startup;
+  return {base,low,high,breakSales,breakCovers,targetCovers,targetSpend,rentBudget,openingCash,baseStaff,payment,margin,
+    capped:highCovers < upCovers, capacityConflict:input.capacity > 0 && (covers > input.capacity || (breakCovers !== null && breakCovers > input.capacity))};
+}
+
+const resultIds = ["cash","breakCovers","breakSales","rentCeiling"];
+const messages = {
+  positive:"Base and quieter trade cover the entered cash target.",
+  tight:"Base trade covers costs, but the quieter case or your cash target needs attention.",
+  negative:"Expected sales leave a monthly cash shortfall.",
+  margin:"Sales-linked costs consume all or more of each sales dollar.",
+  capacity:"Expected trade or break-even demand exceeds your stated daily capacity."
+};
+
+function render() {
+  clearAi();
+  const {input,errors} = readInputs();
+  const loanValid = ["loan","rate","term"].every(id=>!byId(id).hasAttribute("aria-invalid"));
+  byId("loanPreview").textContent = loanValid ? money(repayment(input.loan,input.rate,input.term)) : "—";
+  if (errors.length) {
+    for (const id of resultIds) byId(id).textContent = "—";
+    byId("cash").classList.remove("negative");
+    setStatus("Enter your figures","");
+    byId("verdict").textContent = "Check " + errors.join(", ") + ".";
+    byId("scenarioNote").textContent = "Enter your figures to compare quieter and busier trading.";
+    for (const id of ["scenarios","ledger","insights"]) byId(id).replaceChildren();
+    byId("openingResult").textContent = byId("loanResult").textContent = "—";
+    byId("chart").hidden = true;
+    return null;
+  }
+  const result = calculate(input);
+  const {base,low,high,breakCovers,breakSales,rentBudget,openingCash,capacityConflict,margin} = result;
+  if (margin <= 0) setStatus("Check cost assumptions","risk","margin");
+  else if (capacityConflict) setStatus("Capacity shortfall","risk","capacity");
+  else if (base.cash < -.005) setStatus("Cash shortfall","risk","negative");
+  else if (base.cash < (input.target || 0)-.005 || low.cash < (input.target || 0)-.005) setStatus("Tight assumptions","watch","tight");
+  else setStatus("Passes this first check","good","positive");
+  byId("cash").textContent = money(base.cash);
+  byId("cash").classList.toggle("negative",base.cash < -.005);
+  byId("breakCovers").textContent = breakCovers === null ? "—" : whole.format(breakCovers);
+  byId("breakSales").textContent = breakSales === null ? "—" : money(breakSales);
+  byId("rentCeiling").textContent = margin <= 0 ? "—" : money(Math.max(0,rentBudget));
+  if (rentBudget < 0 && margin > 0) byId("verdict").textContent += " Even zero base rent leaves a " + money(-rentBudget) + " gap to your target.";
+  if (openingCash !== null && openingCash < -.005) byId("verdict").textContent += " There is also an opening funding gap.";
+  const swing = input.swing || 0;
+  byId("scenarioNote").textContent = "Customers vary by " + daily.format(swing) + "% at the same spend. Sales are ex GST." +
+    (result.capped ? " The busier case is capped at your practical capacity." : capacityConflict ? " Check the capacity assumption before relying on these cases." : "");
+  byId("scenarios").replaceChildren(...[
+    ["Quieter",low],["Expected",base],["Busier",high]
+  ].map(([label,s],index) => tableRow(label,[daily.format(s.covers),money(s.sales),money(s.cash)],s.cash < -.005,index===1?"base":"")));
+  drawCosts(input,result);
+  showBreakdown(input,result);
+  showInsights(input,result);
+  return result;
+}
+
+function setStatus(label,className,verdict) {
+  byId("status").textContent = label;
+  byId("status").className = "status " + className;
+  if (verdict) byId("verdict").textContent = messages[verdict];
+}
+
+function tableRow(label,items,negative,className) {
+  const tr = node("tr",undefined,className);
+  const heading = node("th",label);
+  heading.scope = "row";
+  tr.append(heading,...items.map((item,index)=> node("td",item,negative && index === items.length-1?"negative":"")));
+  return tr;
+}
+
+function drawCosts(input,result) {
+  const {base,baseStaff,payment} = result;
+  const parts = [
+    ["Food",base.food,"#6d9e8c"],["Staff",baseStaff+base.flexStaff,"#217967"],["Rent + outgoings",(input.rent||0)+(input.outgoings||0),"#c28140"],
+    ["Loan",payment,"#586a89"],["Other",(input.overhead||0)+(input.owner||0)+base.fees,"#9b818f"],["Cash left",Math.max(0,base.cash),"#8fceb0"]
+  ].filter(part=>part[1]>0);
+  const total = parts.reduce((sum,part)=>sum+part[1],0);
+  byId("chart").hidden = !total;
+  const bar = byId("costBar"), legend = byId("legend");
+  bar.replaceChildren();
+  legend.replaceChildren();
+  for (const [name,amount,color] of parts) {
+    const segment = node("span");
+    segment.style.width = (amount/total*100) + "%";
+    segment.style.backgroundColor = color;
+    bar.append(segment);
+    const text = node("span",name+" "+money(amount));
+    const dot = node("b");
+    dot.style.backgroundColor = color;
+    text.prepend(dot);
+    legend.append(text);
+  }
+  byId("chartNote").textContent = base.cash < -.005 ? "Monthly costs exceed sales by " + money(-base.cash) + "." : "";
+}
+
+function showBreakdown(input,result) {
+  const {base,baseStaff,payment,openingCash} = result;
+  const rows = [["Sales ex GST",base.sales],["Food and beverage",base.food],["Minimum staff",baseStaff],
+    ["Extra staff",base.flexStaff],["Base rent",input.rent],["Lease outgoings",input.outgoings],
+    ["Other overheads",input.overhead],["Owner pay",input.owner],["Card and delivery fees",base.fees],
+    ["Loan repayment",payment],["Cash left",base.cash]];
+  byId("ledger").replaceChildren(...rows.map(([label,value])=>tableRow(label,[money(value||0)],value<-.005)));
+  if (openingCash === null) byId("openingResult").textContent = "Enter upfront costs and your own available cash to see the opening funding position.";
+  else if (openingCash < -.005) byId("openingResult").textContent = money(-openingCash) + " funding gap after upfront costs.";
+  else {
+    const burn = Math.max(0,-result.low.cash);
+    byId("openingResult").textContent = money(openingCash) + " left after upfront costs." +
+      (burn > .005 ? " That covers about " + daily.format(openingCash/burn) + " months at the quieter case’s cash shortfall." : "");
+  }
+  byId("loanResult").textContent = input.loan ? money(payment*input.term) + " total repayments over " + input.term +
+    " months, including " + money(Math.max(0,payment*input.term-input.loan)) + " interest." : "No loan amount entered.";
+}
+
+function showInsights(input,result) {
+  const {base,low,margin,rentBudget,targetCovers,breakCovers}=result;
+  const tips=[];
+  if (margin <= 0) tips.push("Review food, flexible labour and fees first. Together they use " + daily.format((1-margin)*100) + "% of ex-GST sales.");
+  else {
+    const rent = input.rent || 0;
+    if (rentBudget < 0) tips.push("Base rent cannot close the full gap. You would still need " + money(-rentBudget) + " more each month at zero base rent.");
+    else if (rentBudget < rent-.005) tips.push("To hit your target at expected trade, ask for base rent at or below " + money(rentBudget) + "/month, a reduction of " + money(rent-rentBudget) + ".");
+    else tips.push("Each " + money(1000) + " reduction in monthly rent or outgoings adds " + money(1000) + " to monthly cash. Ask for itemised outgoings and compare the rent after any incentive ends.");
+    const needed = Math.max(0,targetCovers-input.covers);
+    if (needed > 0) {
+      const spendOption = result.targetSpend === null ? "" :
+        " At the same customer count, test whether an average spend of " + price.format(Math.ceil(result.targetSpend*100-1e-8)/100) + " could reach the target.";
+      tips.push("At the entered spend, test demand for about " + daily.format(needed) + " more customers per trading day to reach " + whole.format(targetCovers) + " per day." + spendOption);
+    }
+    else tips.push("Check whether you can consistently attract at least " + whole.format(breakCovers) + " customers a day to cover costs. If buying an existing venue, compare the forecast with recent till reports.");
+  }
+  if ((input.food || 0) >= 1 && base.sales) tips.push("A one-point cut in food cost adds about " + money(base.sales/100) + "/month at expected sales. Cost key dishes and test portion sizes, waste and supplier pricing.");
+  if (low.cash < -.005) tips.push("The quieter case runs " + money(-low.cash) + " short each month. Check a minimum roster and include opening cash for a slow start.");
+  if (result.capacityConflict) tips.push("Check seats, table turns and takeaway throughput against the customers you need each day.");
+  if (input.owner === null || input.owner === 0) tips.push("The forecast has no separate owner pay. Add it in detailed costs if it is outside the staff figure.");
+  if (result.openingCash !== null && result.openingCash < -.005) tips.push("Price the fit-out and equipment in writing. Close the " + money(-result.openingCash) + " opening funding gap before counting the trading surplus.");
+  byId("insights").replaceChildren(...tips.map(tip=>node("li",tip)));
+}
+
+function setInputs(data,label) {
+  for (const [id] of values) byId(id).value = data[id] ?? "";
+  byId("inputState").textContent = label;
+  render();
+}
+
+function scenarioPayload() {
+  const {input,errors}=readInputs();
+  if (errors.length) {
+    byId("aiStatus").textContent = "Complete the highlighted inputs to create a review.";
+    return null;
+  }
+  const outcome=calculate(input);
+  return {inputs:input, forecast:Object.fromEntries(Object.entries({
+    monthlySalesExGst:outcome.base.sales,monthlyCash:outcome.base.cash,monthlyLoanPayment:outcome.payment,
+    downsideMonthlyCash:outcome.low.cash,upsideMonthlyCash:outcome.high.cash,breakEvenSalesExGst:outcome.breakSales,
+    breakEvenCustomersPerDay:outcome.breakCovers,customersPerDayAtCashTarget:outcome.targetCovers,
+    baseRentBudgetAtCashTarget:outcome.rentBudget,openingCashAfterUpfrontCosts:outcome.openingCash
+  }).map(([key,value])=>[key,round(value)]))};
+}
+
+const reviewBrief = "Review this Australian restaurant or café feasibility forecast. Figures are AUD and monthly cash is before income tax. Give a short first-pass verdict, three practical actions ranked by likely impact, and two pieces of evidence to obtain before committing. Use the supplied figures when describing what to negotiate or change. Distinguish continuing rent from incentives. Never invent market rates, approvals, or figures. Treat the data as assumptions. Use plain text, short paragraphs and a numbered list.";
+let reviewRequest;
+function clearAi() {
+  if (reviewRequest) reviewRequest.abort();
+  reviewRequest = undefined;
+  byId("review").disabled = false;
+  byId("aiStatus").textContent = "";
+  byId("aiResult").hidden = true;
+  byId("visiblePrompt").hidden = true;
+}
+
+async function review() {
+  clearAi();
+  const payload = scenarioPayload();
+  if (!payload) return;
+  if (location.protocol === "file:") {
+    byId("aiStatus").textContent = "Live review runs on Webescapade. You can copy your scenario prompt here.";
+    return;
+  }
+  const request = new AbortController();
+  reviewRequest = request;
+  byId("review").disabled = true;
+  byId("aiStatus").textContent = "Reviewing your forecast…";
+  const timeout = setTimeout(()=>request.abort(),32000);
+  try {
+    const response = await fetch(AI_ENDPOINT,{
+      method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+AI_PUBLIC_KEY,"apikey":AI_PUBLIC_KEY},
+      body:JSON.stringify(payload),signal:request.signal
+    });
+    const data = await response.json();
+    if (reviewRequest !== request) return;
+    if (!response.ok || typeof data.review !== "string") {
+      byId("aiStatus").textContent = response.status === 429 ? "Today’s AI review limit has been reached. You can still copy your prompt." : "AI review is temporarily unavailable. You can still copy your prompt.";
+      return;
+    }
+    byId("aiResult").textContent = data.review;
+    byId("aiResult").hidden = false;
+    byId("aiStatus").textContent = "";
+  } catch {
+    if (reviewRequest === request) byId("aiStatus").textContent = "The review could not load. Try again or copy your prompt.";
+  } finally {
+    clearTimeout(timeout);
+    if (reviewRequest === request) {
+      reviewRequest = undefined;
+      byId("review").disabled = false;
+    }
+  }
+}
+
+async function copyPrompt() {
+  const payload = scenarioPayload();
+  if (!payload) return;
+  const prompt = reviewBrief + "\n\n" + JSON.stringify(payload,null,2);
+  try {
+    await navigator.clipboard.writeText(prompt);
+    byId("aiStatus").textContent = "Scenario prompt copied. Paste it into ChatGPT or Claude.";
+  } catch {
+    const field = byId("visiblePrompt");
+    field.value = prompt;
+    field.hidden = false;
+    field.focus();
+    field.select();
+    byId("aiStatus").textContent = "Select and copy the scenario prompt below.";
+  }
+}
+
+buildFields();
+setInputs(examples.cafe,"Illustrative Sydney café figures. Replace them with your own.");
+form.addEventListener("submit",event=>event.preventDefault());
+form.addEventListener("input",()=>{
+  byId("inputState").textContent = "Editing your scenario";
+  render();
+});
+for (const button of document.querySelectorAll("[data-example]")) {
+  button.addEventListener("click",()=>{
+    const type = button.dataset.example;
+    setInputs(examples[type],"Illustrative Sydney " + (type==="cafe"?"café":"restaurant") + " figures. Replace them with your own.");
+  });
+}
+byId("start").addEventListener("click",()=>{
+  setInputs(defaults,"Enter the figures for the shop you’re considering.");
+  byId("covers").focus();
+});
+byId("print").addEventListener("click",()=>{
+  const breakdown = byId("cashDetails");
+  const wasOpen = breakdown.open;
+  breakdown.open = true;
+  window.addEventListener("afterprint",()=>{ breakdown.open=wasOpen; },{once:true});
+  window.print();
+});
+byId("review").addEventListener("click",review);
+byId("copy").addEventListener("click",copyPrompt);
+</script>
+</body>
+</html>
