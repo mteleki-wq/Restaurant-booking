@@ -761,29 +761,60 @@ async function changeStation(disable=false) {
   finally{control.disabled=false;}
 }
 
-function drawBadge(content) {
+const sampleBadge = "RDR1."+"0".repeat(48);
+
+function badgeLink(code) {
+  const url=new URL(location.href);
+  if(url.protocol!=="https:"&&url.protocol!=="http:")return code;
+  url.search="";
+  url.hash="badge="+code;
+  return url.href;
+}
+
+function rosterHash(text) {
+  try{
+    const url=new URL(text);
+    const samePage=url.origin===location.origin&&url.pathname===location.pathname;
+    const site=["https://webescapade.com","https://www.webescapade.com"].includes(url.origin)&&url.pathname==="/restaurant-roster.html";
+    const pages=url.origin==="https://mteleki-wq.github.io"&&url.pathname==="/Restaurant-booking/restaurant-roster.html";
+    return samePage||site||pages ? url.hash.slice(1) : "";
+  }catch{return "";}
+}
+
+function badgeCode(text) {
+  const value=String(text||"").trim();
+  const fromLink=new URLSearchParams(rosterHash(value)).get("badge");
+  const match=(fromLink||value).match(/^RDR1\.([a-f0-9]{48})$/i);
+  return match?"RDR1."+match[1].toLowerCase():null;
+}
+
+function drawBadge(content,canvas) {
   const qr=window.qrcode(0,"M");
-  qr.addData(content,"Byte");
+  qr.addData(badgeLink(content),"Byte");
   qr.make();
-  const canvas=$("badgeCanvas"),context=canvas.getContext("2d");
+  const context=canvas.getContext("2d");
   const count=qr.getModuleCount(),scale=Math.floor(300/(count+8));
   canvas.width=canvas.height=(count+8)*scale;
   context.fillStyle="white";
   context.fillRect(0,0,canvas.width,canvas.height);
   context.fillStyle="#111";
   for(let y=0;y<count;y++)for(let x=0;x<count;x++)if(qr.isDark(y,x))context.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
+}
+
+function showBadge(code,name,help) {
+  const canvas=$("badgeCanvas");
+  $("badgeName").textContent=name;
+  $("badgeCode").value=code;
+  $("badgeHelp").textContent=help;
+  drawBadge(code,canvas);
   $("saveBadge").href=canvas.toDataURL("image/png");
+  $("badgeDialog").showModal();
 }
 
 async function issueBadge(staff) {
   if(typeof window.qrcode!=="function"){notice("The QR renderer is unavailable. Reload and try again.",true);return;}
   if(!state.user){
-    const code="RDR1."+"0".repeat(48);
-    $("badgeName").textContent=staff.display_name+" · Example";
-    $("badgeCode").value=code;
-    $("badgeHelp").textContent="Use this sample with the demo station. Sign in to issue live staff badges.";
-    drawBadge(code);
-    $("badgeDialog").showModal();
+    showBadge(sampleBadge,staff.display_name+" · Example","Show this QR on a second screen or save it for Scan badge photo in the demo station.");
     return;
   }
   if(staff.badge_hash&&!window.confirm("Replace this staff badge? The old QR will stop working."))return;
@@ -792,11 +823,7 @@ async function issueBadge(staff) {
     const hash=await tokenHash(secret);
     ensure(await state.db.from("rd_roster_staff").update({badge_hash:hash}).eq("owner_id",state.user.id).eq("id",staff.id).select().single());
     staff.badge_hash=hash;
-    const code="RDR1."+secret;
-    $("badgeName").textContent=staff.display_name;
-    $("badgeCode").value=code;
-    drawBadge(code);
-    $("badgeDialog").showModal();
+    showBadge("RDR1."+secret,staff.display_name,"Save or print this QR and show it to the venue clock station. A replacement invalidates the previous code.");
     renderStaff();
   }catch(error){notice(showError(error),true);}
 }
@@ -807,6 +834,7 @@ async function copyField(id,report) {
     await navigator.clipboard.writeText(field.value);
     report("Copied.");
   }catch{
+    field.hidden=false;
     field.focus();
     field.select();
     report("Select and copy the code shown.");
@@ -818,43 +846,56 @@ function initKiosk(secret,demo=false) {
   $("managerActions").hidden=true;
   $("hero").hidden=true;
   $("kiosk").hidden=false;
-  $("demoSwipe").hidden=!demo;
-  if(demo)$("kioskIntro").textContent="Demo station · Practise with a sample badge.";
+  $("demoActions").hidden=!demo;
+  if(demo)$("kioskIntro").textContent="Demo station. Choose Clock in or Clock out and tap Try sample badge. To practise scanning, show the sample QR on a second screen or use a saved badge photo.";
   document.title="Restaurant Deluxe Staff Clock";
   const canvas=document.createElement("canvas"),context=canvas.getContext("2d",{willReadFrequently:true});
   const video=$("camera");
-  let direction="in",stream,frameTimer,busy=false,lastScan="",lastAt=0,pending=null,demoOpen=false;
+  let direction="in",stream,frameTimer,busy=false,pending=null,demoOpen=false,visibleCode="",blankFrames=0;
   const output=(text,error=false)=>{
     $("punchResult").textContent=text;
     $("punchResult").classList.toggle("error",error);
   };
+  const cameraHint=text=>{
+    $("cameraStatus").textContent=text;
+    $("cameraStatus").hidden=!text;
+  };
+  const punchControls=["clockIn","clockOut","manualSubmit","demoSwipe","selectBadgeImage"];
+  if(!demo&&!/^[a-f0-9]{64}$/.test(secret||"")){
+    for(const id of [...punchControls,"cameraButton"])$(id).disabled=true;
+    output("Open the current private station link from QR clock station in your manager roster.",true);
+    return;
+  }
   const setDirection=next=>{
     direction=next;
     $("clockIn").setAttribute("aria-pressed",String(next==="in"));
     $("clockOut").setAttribute("aria-pressed",String(next==="out"));
     $("manualSubmit").textContent="Record clock "+next;
     output("Ready to clock "+next+".");
+    if(stream)cameraHint(visibleCode?"Move the current badge out of view before scanning again.":"Hold the staff badge inside the camera preview.");
   };
   $("clockIn").onclick=()=>setDirection("in");
   $("clockOut").onclick=()=>setDirection("out");
 
-  async function punch(text) {
+  async function punch(text,source="badge") {
     if(busy)return;
-    const match=text.trim().match(/^RDR1\.([a-f0-9]{48})$/i);
-    if(!match){
-      output("Use a personal Restaurant Deluxe staff badge.",true);
+    const code=badgeCode(text);
+    if(!code){
+      output(rosterHash(text).startsWith("kiosk=")?"That is the station link. Show the personal QR badge from Team & pay.":"QR read. Use a personal staff badge from Team & pay.",true);
       return;
     }
-    const badge=match[1].toLowerCase(),key=direction+badge;
-    if(key===lastScan&&Date.now()-lastAt<3200)return;
-    lastScan=key;
-    lastAt=Date.now();
+    if(demo&&code!==sampleBadge){
+      output("This is the demo station. Try the sample badge here, or open your venue’s private station to use a staff badge.",true);
+      return;
+    }
+    const badge=code.slice(5),key=direction+badge;
     busy=true;
-    for(const id of ["clockIn","clockOut","manualSubmit","demoSwipe"])$(id).disabled=true;
+    for(const id of punchControls)$(id).disabled=true;
+    output("Recording clock "+direction+"…");
     const messages={invalid:"This badge or station link is inactive. Check with your manager.",
       not_clocked_in:"There is no open clock-in for this staff member.",
       already_clocked_in:"This staff member is already clocked in. Choose Clock out when the shift finishes.",
-      no_shift:"There is no eligible assigned shift. Ask your manager to check the roster."};
+      no_shift:"There is no eligible shift for this badge. Check for an unclocked shift in progress or due to start within 90 minutes."};
     try{
       if(pending?.key!==key)pending={key,id:crypto.randomUUID()};
       let result;
@@ -868,11 +909,15 @@ function initKiosk(secret,demo=false) {
         const stamp=new Intl.DateTimeFormat("en-AU",{hour:"numeric",minute:"2-digit",second:"2-digit"}).format(new Date(result.at));
         output(result.staff+" · Clocked "+direction+" at "+stamp);
         $("badgeInput").value="";
+        if(source==="camera"&&stream)cameraHint("Badge read. Move it out of view before the next scan.");
       }else output(messages[result.code]||"The scan could not be recorded.",true);
-    }catch(error){output(showError(error)+" Try scanning the same badge again.",true);}
+    }catch(error){
+      output(showError(error)+" Try the same badge again.",true);
+      if(source==="camera"&&stream)cameraHint("Move the badge out of view, then show it to the camera again.");
+    }
     finally{
       busy=false;
-      for(const id of ["clockIn","clockOut","manualSubmit","demoSwipe"])$(id).disabled=false;
+      for(const id of punchControls)$(id).disabled=false;
     }
   }
 
@@ -881,48 +926,138 @@ function initKiosk(secret,demo=false) {
     frameTimer=null;
     if(stream)for(const track of stream.getTracks())track.stop();
     stream=null;
+    visibleCode="";
+    blankFrames=0;
     video.srcObject=null;
     video.hidden=true;
     $("cameraButton").textContent="Start camera";
+    cameraHint("");
+  }
+
+  function decodeImage(image,width,height,maxEdge,inversionAttempts) {
+    const scale=Math.min(1,maxEdge/Math.max(width,height));
+    canvas.width=Math.max(1,Math.round(width*scale));
+    canvas.height=Math.max(1,Math.round(height*scale));
+    context.fillStyle="#fff";
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    const pixels=context.getImageData(0,0,canvas.width,canvas.height);
+    return window.jsQR(pixels.data,pixels.width,pixels.height,{inversionAttempts})?.data?.trim();
   }
 
   function scanFrame() {
     if(!stream)return;
-    if(!busy&&video.readyState>=2&&video.videoWidth){
-      const scale=Math.min(1,640/video.videoWidth);
-      canvas.width=Math.round(video.videoWidth*scale);
-      canvas.height=Math.round(video.videoHeight*scale);
-      context.drawImage(video,0,0,canvas.width,canvas.height);
-      const pixels=context.getImageData(0,0,canvas.width,canvas.height);
-      const badge=window.jsQR(pixels.data,pixels.width,pixels.height,{inversionAttempts:"dontInvert"});
-      if(badge?.data?.startsWith("RDR1."))void punch(badge.data);
+    try{
+      if(!busy&&video.readyState>=2&&video.videoWidth){
+        const text=decodeImage(video,video.videoWidth,video.videoHeight,800,blankFrames%4===3?"attemptBoth":"dontInvert");
+        if(text){
+          blankFrames=0;
+          const identity=badgeCode(text)||text;
+          if(identity!==visibleCode){
+            visibleCode=identity;
+            void punch(text,"camera");
+          }
+        }else if(++blankFrames>=5&&visibleCode){
+          visibleCode="";
+          cameraHint("Hold the next staff badge inside the camera preview.");
+        }
+      }
+    }catch{
+      stopCamera();
+      showCameraFallback("The camera preview could not be read.");
+      return;
     }
-    frameTimer=setTimeout(scanFrame,145);
+    frameTimer=setTimeout(scanFrame,160);
+  }
+
+  function showCameraFallback(text) {
+    cameraHint(text+" Use a badge photo or paste the personal badge code below.");
+    $("badgeAlternatives").open=true;
   }
 
   $("cameraButton").onclick=async ()=>{
     if(stream){stopCamera();return;}
     if(!navigator.mediaDevices?.getUserMedia||typeof window.jsQR!=="function"){
-      output("Camera scanning is unavailable here. Paste the badge code below.",true);
+      showCameraFallback("Open the station in Safari or Chrome to use its camera.");
       return;
     }
     $("cameraButton").disabled=true;
+    cameraHint("Starting the camera…");
     try{
       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:960}},audio:false});
       video.srcObject=stream;
       video.hidden=false;
       await video.play();
       $("cameraButton").textContent="Stop camera";
-      output("Point the camera at the staff QR badge.");
+      cameraHint("Hold the staff badge steady inside the camera preview.");
       scanFrame();
-    }catch{
+    }catch(error){
       stopCamera();
-      output("Camera access is unavailable. Check device permissions or paste the badge code below.",true);
+      showCameraFallback(error?.name==="NotAllowedError"?"Allow camera access for the station tab in your browser.":"Camera access is unavailable on this device.");
     }finally{$("cameraButton").disabled=false;}
   };
   $("manualBadge").onsubmit=event=>{event.preventDefault();void punch($("badgeInput").value);};
-  $("demoSwipe").onclick=()=>void punch("RDR1."+"0".repeat(48));
+  $("demoSwipe").onclick=()=>void punch(sampleBadge);
+  $("showSampleBadge").onclick=()=>{
+    if(typeof window.qrcode!=="function"){output("The sample QR could not load. Use Try sample badge.",true);return;}
+    showBadge(sampleBadge,"Sample staff","Show this QR on another screen, or save it and choose Scan badge photo here.");
+  };
+  $("selectBadgeImage").onclick=()=>$("badgeImage").click();
+  $("badgeImage").onchange=async ()=>{
+    const file=$("badgeImage").files?.[0];
+    $("badgeImage").value="";
+    if(!file||busy)return;
+    if(typeof window.jsQR!=="function"){output("The photo scanner could not load. Paste the personal badge code below.",true);return;}
+    if(file.size>20*1024*1024){output("Choose a badge photo under 20 MB.",true);return;}
+    const url=URL.createObjectURL(file), image=new Image();
+    try{
+      image.src=url;
+      await image.decode();
+      const data=decodeImage(image,image.naturalWidth,image.naturalHeight,1600,"attemptBoth");
+      if(data)await punch(data,"photo");
+      else output("No QR was found in the photo. Crop it around the badge or choose a clearer image.",true);
+    }catch{output("The badge photo could not be opened. Try a PNG or JPEG.",true);}
+    finally{URL.revokeObjectURL(url);}
+  };
   window.addEventListener("pagehide",stopCamera);
+}
+
+function initBadgeLanding(fragment) {
+  $("manager").hidden=true;
+  $("managerActions").hidden=true;
+  $("hero").hidden=true;
+  $("badgeLanding").hidden=false;
+  document.title="Restaurant Deluxe Staff Badge";
+  const code=badgeCode(new URLSearchParams(fragment).get("badge"));
+  if(!code){
+    $("badgeLandingIntro").textContent="Ask your manager for the current staff badge from Team & pay.";
+    $("badgeLandingCanvas").hidden=true;
+    $("copyLandingBadge").hidden=true;
+    return;
+  }
+  const demo=code===sampleBadge;
+  if(demo)$("badgeLandingIntro").textContent="This is the sample QR. Open the demo station and use Try sample badge to practise on this device.";
+  $("badgeDemoLink").hidden=!demo;
+  $("badgeLandingCode").value=code;
+  $("copyLandingBadge").onclick=()=>copyField("badgeLandingCode",text=>$("badgeLandingStatus").textContent=text);
+  if(typeof window.qrcode==="function")drawBadge(code,$("badgeLandingCanvas"));
+  else $("badgeLandingCanvas").hidden=true;
+}
+
+function bindBadgeDialog() {
+  $("badgeDialog").querySelector("[data-close]").onclick=()=>$("badgeDialog").close();
+  $("copyBadge").onclick=()=>copyField("badgeCode",text=>$("badgeHelp").textContent=text);
+  $("badgeDialog").addEventListener("close",()=>{
+    $("badgeCode").value="";
+    $("saveBadge").removeAttribute("href");
+    const canvas=$("badgeCanvas");
+    canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
+  });
+  $("printBadge").onclick=()=>{
+    document.body.classList.add("print-badge");
+    window.addEventListener("afterprint",()=>document.body.classList.remove("print-badge"),{once:true});
+    window.print();
+  };
 }
 
 async function openAccount(user) {
@@ -1004,19 +1139,6 @@ function initManager() {
   $("disableStation").onclick=()=>changeStation(true);
   $("tryStation").onclick=()=>window.open(rosterUrl("demo-clock"),"_blank","noopener,noreferrer");
   $("copyStation").onclick=()=>copyField("stationLink",notice);
-  $("copyBadge").onclick=()=>copyField("badgeCode",text=>$("badgeHelp").textContent=text);
-  $("badgeDialog").addEventListener("close",()=>{
-    $("badgeCode").value="";
-    $("saveBadge").removeAttribute("href");
-    const canvas=$("badgeCanvas");
-    canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
-    $("badgeHelp").textContent="Print or save the badge now. A replacement invalidates the previous code.";
-  });
-  $("printBadge").onclick=()=>{
-    document.body.classList.add("print-badge");
-    window.addEventListener("afterprint",()=>document.body.classList.remove("print-badge"),{once:true});
-    window.print();
-  };
   $("authButton").onclick=async ()=>{
     if(!state.db){notice("Sign-in is unavailable. Reload the page to try again.",true);return;}
     if(!state.user){
@@ -1086,9 +1208,11 @@ function initManager() {
 }
 
 const fragment=location.hash.slice(1);
-const stationFragment=value=>value==="demo-clock"||value.startsWith("kiosk=");
+const stationFragment=value=>value==="demo-clock"||value.startsWith("kiosk=")||value.startsWith("badge=");
+bindBadgeDialog();
 if(fragment==="demo-clock")initKiosk(null,true);
 else if(fragment.startsWith("kiosk="))initKiosk(new URLSearchParams(fragment).get("kiosk"),false);
+else if(fragment.startsWith("badge="))initBadgeLanding(fragment);
 else initManager();
 window.addEventListener("hashchange",()=>{
   const next=location.hash.slice(1);

@@ -23,7 +23,7 @@ dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);bor
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous"></script>
-<script defer src="assets/restaurant-roster.js?v=1"></script>
+<script defer src="assets/restaurant-roster.js?v=2"></script>
 </head>
 <body>
 <header class="header"><div class="shell">
@@ -78,7 +78,7 @@ dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);bor
     <p class="hint">Blank break entries show elapsed time. Verify breaks and overtime before using a timesheet for payroll.</p>
   </div></section>
   <section class="page" id="stationPage" hidden><div class="panel">
-    <div class="section-head"><div><h2>QR clock station</h2><p class="hint">Open a private station link on the venue tablet. Staff choose Clock in or Clock out and scan their badge.</p></div><button id="tryStation">Try demo station</button></div>
+    <div class="section-head"><div><h2>QR clock station</h2><p class="hint">Open the private station link in Safari or Chrome on the venue tablet. Staff choose Clock in or Clock out, tap Start camera, then hold their badge up to that device.</p></div><button id="tryStation">Try demo station</button></div>
     <div class="subpanel"><h3>Live station</h3><p class="hint" id="stationState"></p><div class="actions"><button id="newStation" class="primary">Create station link</button><button id="disableStation" class="danger" hidden>Disable station</button></div>
       <div class="field" id="stationResult" hidden><label for="stationLink">Private device link</label><input id="stationLink" readonly class="secret" autocomplete="off">
         <div class="actions"><button id="copyStation">Copy link</button><a class="button" id="openStation" target="_blank" rel="noopener noreferrer">Open station</a></div></div></div>
@@ -87,11 +87,23 @@ dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);bor
   <footer class="footer"><p>Wage estimates use the saved ordinary rates for the shift. Check minimum engagements, overtime, paid breaks, allowances, public-holiday dates and super separately.</p><p class="links"><a href="https://awards.fairwork.gov.au/MA000119.html" target="_blank" rel="noopener">Restaurant Industry Award</a><a href="https://calculate.fairwork.gov.au/FindYourAward" target="_blank" rel="noopener">Fair Work Pay and Conditions</a><a href="https://www.fairwork.gov.au/pay-and-wages/paying-wages/record-keeping" target="_blank" rel="noopener">Time and wage records</a></p></footer>
 </main>
 <main class="shell" id="kiosk" hidden><section class="panel punch">
-  <h1>Staff clock station</h1><p class="hint" id="kioskIntro">Choose an action and scan your personal badge.</p>
+  <h1>Staff clock station</h1><p class="hint" id="kioskIntro">Choose Clock in or Clock out, then tap Start camera and hold your staff badge in front of this device.</p>
   <div class="actions" aria-label="Clock action"><button id="clockIn" aria-pressed="true">Clock in</button><button id="clockOut" aria-pressed="false">Clock out</button><button type="button" id="cameraButton" class="primary">Start camera</button></div>
-  <video id="camera" playsinline muted hidden></video>
-  <form id="manualBadge" class="subpanel"><div class="field"><label for="badgeInput">Badge code</label><input type="password" id="badgeInput" autocomplete="off" placeholder="Scan, or paste the code"></div><div class="actions"><button id="manualSubmit" type="submit">Record clock in</button><button id="demoSwipe" type="button" hidden>Try sample badge</button></div></form>
+  <video id="camera" playsinline muted autoplay hidden></video>
+  <p id="cameraStatus" class="hint" role="status" hidden></p>
   <p class="punch-result" id="punchResult" role="status">Ready to clock in.</p>
+  <div class="actions" id="demoActions" hidden><button id="demoSwipe" type="button" class="primary">Try sample badge</button><button id="showSampleBadge" type="button">Show sample QR</button></div>
+  <details class="subpanel" id="badgeAlternatives"><summary>Use a badge photo or code</summary>
+    <div class="actions"><button type="button" id="selectBadgeImage">Scan badge photo</button><input type="file" id="badgeImage" accept="image/*" hidden></div>
+    <form id="manualBadge"><div class="field"><label for="badgeInput">Badge code or link</label><input type="password" id="badgeInput" autocomplete="off" placeholder="Paste the staff badge code or link"></div><div class="actions"><button id="manualSubmit" type="submit">Record clock in</button></div></form>
+  </details>
+</section></main>
+<main class="shell" id="badgeLanding" hidden><section class="panel punch">
+  <h1>Staff badge</h1><p id="badgeLandingIntro" class="hint">Show this badge to the camera inside your venue’s clock station. Clock in or out on the station device.</p>
+  <div class="badge"><canvas id="badgeLandingCanvas" width="300" height="300" aria-label="Staff QR badge"></canvas>
+    <input readonly class="code-input secret" id="badgeLandingCode" aria-label="Staff badge code" hidden></div>
+  <div class="actions"><button id="copyLandingBadge" type="button">Copy badge code</button><a class="button" id="badgeDemoLink" href="#demo-clock" hidden>Open demo clock station</a></div>
+  <p id="badgeLandingStatus" class="hint" role="status"></p>
 </section></main>
 <dialog id="authDialog"><form id="authForm" class="dialog-body">
   <div class="dialog-title"><h2>Manager sign-in</h2><button type="button" data-close aria-label="Close">×</button></div>
