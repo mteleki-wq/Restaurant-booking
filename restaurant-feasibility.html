@@ -257,7 +257,7 @@ function render() {
   byId("cash").classList.toggle("negative",base.cash < -.005);
   byId("breakCovers").textContent = breakCovers === null ? "—" : whole.format(breakCovers);
   byId("breakSales").textContent = breakSales === null ? "—" : money(breakSales);
-  byId("rentCeiling").textContent = margin <= 0 ? "—" : money(Math.max(0,rentBudget));
+  byId("rentCeiling").textContent = margin <= 0 ? "—" : money(Math.max(0,Math.floor(rentBudget)));
   if (rentBudget < 0 && margin > 0) byId("verdict").textContent += " Even zero base rent leaves a " + money(-rentBudget) + " gap to your target.";
   if (openingCash !== null && openingCash < -.005) byId("verdict").textContent += " There is also an opening funding gap.";
   const swing = input.swing || 0;
@@ -336,7 +336,7 @@ function showInsights(input,result) {
   else {
     const rent = input.rent || 0;
     if (rentBudget < 0) tips.push("Base rent cannot close the full gap. You would still need " + money(-rentBudget) + " more each month at zero base rent.");
-    else if (rentBudget < rent-.005) tips.push("To hit your target at expected trade, ask for base rent at or below " + money(rentBudget) + "/month, a reduction of " + money(rent-rentBudget) + ".");
+    else if (rentBudget < rent-.005) tips.push("To hit your target at expected trade, ask for base rent at or below " + money(Math.floor(rentBudget)) + "/month, a reduction of " + money(rent-Math.floor(rentBudget)) + ".");
     else tips.push("Each " + money(1000) + " reduction in monthly rent or outgoings adds " + money(1000) + " to monthly cash. Ask for itemised outgoings and compare the rent after any incentive ends.");
     const needed = Math.max(0,targetCovers-input.covers);
     if (needed > 0) {
