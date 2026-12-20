@@ -165,6 +165,97 @@ async function readBody(request: Request): Promise<unknown> {
   }
 }
 
+const operatingInputKeys = [
+  "sales","stock","labour","occupancy","overheads","otherIncome","fees","depreciation","interest",
+  "customers","priorSales","priorProfit","receipts","payments","debt","taxPaid","equipment","drawings","otherCash",
+] as const;
+type OperatingKey = typeof operatingInputKeys[number];
+type ActualInputs = Record<OperatingKey,number|null> & {period:string};
+const actualRequired = new Set(["sales","stock","labour","occupancy","overheads"]);
+
+function validateActual(body: Record<string,unknown>) {
+  const inputs = record(body.inputs);
+  if (!inputs || typeof inputs.period !== "string" || !["week","month","quarter","year"].includes(inputs.period)) return null;
+  const clean = {} as Record<OperatingKey,number|null>;
+  for (const key of operatingInputKeys) {
+    const value = inputs[key];
+    const max = key === "customers" ? 1e8 : 1e9;
+    const min = key === "priorProfit" ? -1e9 : 0;
+    if (value === null && !actualRequired.has(key)) clean[key] = null;
+    else if (typeof value === "number" && Number.isFinite(value) && value >= min && value <= max &&
+      (key !== "customers" || Number.isInteger(value))) clean[key] = value;
+    else return null;
+  }
+  return {mode:"existing" as const, inputs:{...clean,period:inputs.period}};
+}
+
+const currentInstructions = [
+  "Prioritise improvements for an operating Australian restaurant or café for one completed period. All values are AUD.",
+  "Operating profit and bank cash movement measure different things. A null means no figure was entered.",
+  "Choose exactly three distinct action IDs and two distinct evidence IDs from the supplied lists. Return IDs only.",
+  "Lead with cash timing if there is a cash outflow and look for real operating cost or sales changes. Prioritise actions in proportion to the result.",
+  "Consider a targeted, measurable Venue CRM or Email Studio campaign when there is a reasonable sales opportunity and positive contribution per sale.",
+  "Use food costing, stock receiving or roster review when those costs are the more immediate problem. Avoid redundant actions.",
+].join(" ");
+const percent = new Intl.NumberFormat("en-AU",{maximumFractionDigits:1});
+const expenseShare = (amount:number,sales:number)=>percent.format(amount/sales*100)+"%";
+
+function currentReview(inputs: ActualInputs) {
+  const n = (key:OperatingKey) => inputs[key] ?? 0;
+  const sales = n("sales");
+  const revenue = sales + n("otherIncome");
+  const op = revenue - n("stock") - n("labour") - n("occupancy") - n("overheads") - n("fees") - n("depreciation");
+  const beforeTax = op - n("interest");
+  const cash = inputs.receipts === null || inputs.payments === null ? null :
+    inputs.receipts + n("otherCash") - inputs.payments - n("debt") - n("taxPaid") - n("equipment") - n("drawings");
+  const salesChange = inputs.priorSales === null ? null : sales - inputs.priorSales;
+  const profitChange = inputs.priorProfit === null ? null : op - inputs.priorProfit;
+  const contributionPositive = sales > n("stock") + n("fees");
+  const leeway = 0.005;
+  const verdict = ["The " + inputs.period + " shows " + (Math.abs(op) < leeway ? "operating break-even before interest and income tax."
+    : "an operating " + (op < 0 ? "loss" : "profit") + " of " + formatMoney(op) + " before interest and income tax.")];
+  if (inputs.interest !== null && n("interest") > 0) verdict.push("The result after loan interest is " +
+    (beforeTax < -leeway ? "a " + formatMoney(beforeTax) + " loss." : formatMoney(beforeTax) + "."));
+  if (cash !== null) {
+    if (Math.abs(cash) < leeway) verdict.push("Cash in and cash out balance on the amounts entered.");
+    else verdict.push("Cash " + (cash < 0 ? "fell" : "rose") + " by " + formatMoney(cash) + " on the amounts entered.");
+  }
+  if (salesChange !== null && Math.abs(salesChange) >= leeway) verdict.push("Sales were " + formatMoney(salesChange) +
+    (salesChange < 0 ? " lower" : " higher") + " than the previous period.");
+
+  const actions: Choice[] = [
+    {id:"food",text:(sales > 0 ? "Food and beverage used " + expenseShare(n("stock"),sales) + " of net sales. "
+      : "") + "Use Food Cost Calculator to re-cost the best-selling dishes from current supplier prices and actual yields. Compare dish contribution and waste next period."},
+    {id:"receiving",text:"Check quantities and unit prices when stock arrives. Record credits, shortages and waste, then reconcile opening stock, purchases and the closing count."},
+    {id:"roster",text:(sales > 0 ? "Labour used " + expenseShare(n("labour"),sales) + " of net sales. "
+      : "") + "Match the roster and paid prep time to sales by service. Track sales per paid labour hour and check coverage and applicable pay rates before changing shifts."},
+    {id:"occupancy",text:"Review rent, outgoings and recurring bills against the lease and supplier invoices. Identify one-off costs and compare the recurring total over an equivalent period."},
+  ];
+  if (cash === null || cash < -leeway) actions.unshift({id:"cash",text:cash === null
+    ? "Complete the cash section from the bank and settlement reports. Compare receipts, supplier payments and loan payments with the bank balance change."
+    : "Reconcile the " + formatMoney(cash) + " cash decline against settlement dates, supplier bills, debt, tax and one-off equipment spend. List the amounts due over the next four weeks."});
+  if (contributionPositive) {
+    actions.push({id:"crm",text:"Use Venue CRM to identify a lapsed or repeat-guest segment for an underbooked service. Test one Email Studio campaign for opted-in guests, include an unsubscribe link, and track bookings and contribution after offer costs."});
+    actions.push({id:"sales",text:"Compare covers or orders and average spend by service. Test a menu pairing or booking offer for the quietest service and measure revenue and contribution per guest."});
+  }
+  if (n("fees") > 0) actions.push({id:"channel",text:"Compare direct and delivery sales after platform fees, food and packaging. Check contribution per order before shifting more trade to a channel."});
+  if (beforeTax < -leeway && n("interest") > 0) actions.push({id:"debt",text:"Reconcile interest and principal against loan statements and check upcoming repayment dates. Compare any revised terms using total cost and cash payment timing."});
+
+  const evidence: Choice[] = [
+    {id:"bank",text:"Bank statements, settlement reports and upcoming payments for the same period."},
+    {id:"sales",text:"POS or bookings reports by day and service, with customer counts and average spend."},
+    {id:"stock",text:"Supplier invoices, stock counts and waste records for the period."},
+    {id:"roster",text:"A paid roster showing hours, penalties and on-costs for each service."},
+    {id:"crm",text:"Current consent records and a baseline for repeat visits, bookings and contribution from past campaigns."},
+    {id:"bills",text:"Lease outgoings, finance statements and invoices for larger operating costs."},
+  ];
+  return {
+    verdict,actions,evidence,
+    results:{operatingProfit:op,resultBeforeTax:beforeTax,netCashMovement:cash,salesChange,operatingProfitChange:profitChange,
+      stockShare:sales > 0 ? n("stock")/sales : null,labourShare:sales > 0 ? n("labour")/sales : null},
+  };
+}
+
 Deno.serve(async request => {
   const origin = request.headers.get("origin") ?? "";
   const allowedOrigin = origins.has(origin);
@@ -181,8 +272,10 @@ Deno.serve(async request => {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return json({error:"JSON required"},415);
   }
-  const payload = validate(await readBody(request));
-  if (!payload) return json({error:"Invalid scenario"},400);
+  const body = record(await readBody(request));
+  const actual = body?.mode === "existing" ? validateActual(body) : null;
+  const scenario = body && body.mode === undefined ? validate(body) : null;
+  if (!actual && !scenario) return json({error:"Invalid scenario"},400);
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const providerKey = Deno.env.get("ANTHROPIC_API_KEY");
@@ -190,7 +283,9 @@ Deno.serve(async request => {
     console.error("Feasibility review configuration incomplete");
     return json({error:"Review unavailable"},503);
   }
-  const candidates = candidateReview(payload);
+  const operating = actual ? currentReview(actual.inputs) : null;
+  const candidates = operating ?? candidateReview(scenario!);
+  const payload = actual ? {...actual, results:operating?.results} : scenario;
   try {
     const quota = await fetch(url+"/rest/v1/rpc/restaurant_feasibility_claim_ai",{
       method:"POST",
@@ -207,7 +302,7 @@ Deno.serve(async request => {
       method:"POST",
       headers:{"content-type":"application/json","x-api-key":providerKey,"anthropic-version":"2023-06-01"},
       body:JSON.stringify({
-        model:"claude-haiku-4-5-20251001",max_tokens:300,system:instructions,
+        model:"claude-haiku-4-5-20251001",max_tokens:300,system:actual ? currentInstructions : instructions,
         tools:[selectionTool],tool_choice:{type:"tool",name:"prioritise_checks"},
         messages:[{role:"user",content:JSON.stringify({...payload,actions:candidates.actions,evidence:candidates.evidence})}]
       }),
@@ -226,8 +321,8 @@ Deno.serve(async request => {
     if (!actions || !evidence) return json({error:"Review unavailable"},502);
     const review = [
       candidates.verdict.join(" "),
-      "Changes to test", ...actions.map((text,index)=>(index+1)+". "+text),
-      "Evidence to request", ...evidence.map(text=>"• "+text),
+      actual ? "Actions to try" : "Changes to test", ...actions.map((text,index)=>(index+1)+". "+text),
+      actual ? "Figures to check" : "Evidence to request", ...evidence.map(text=>"• "+text),
     ].join("\n\n");
     return json({review});
   } catch {
