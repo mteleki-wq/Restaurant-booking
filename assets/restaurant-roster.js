@@ -12,7 +12,28 @@ const deptNames = {kitchen:"Kitchen",floor:"Floor",both:"Kitchen & floor"};
 const defaultRoles = ["Chef","Cook","Kitchen hand","Barista","Waitstaff","Supervisor"];
 const rateIds = {weekday:"rateWeekday",saturday:"rateSaturday",sunday:"rateSunday",holiday:"rateHoliday",evening_add:"rateEvening",early_add:"rateEarly"};
 const blankVenue = {venue_name:"Example café",time_zone:"Australia/Sydney",public_holidays:[],kiosk_hash:null};
-const state = {db:null,user:null,venue:{...blankVenue},staff:[],shifts:[],entries:[],corrections:[],week:"",area:"all",view:"roster",generation:0};
+const AWARDS = {
+  MA000119:{name:"Restaurant Industry Award",short:"Restaurant Award",eveningFrom:22,earlyTo:6,url:"https://awards.fairwork.gov.au/MA000119.html"},
+  MA000009:{name:"Hospitality Industry (General) Award",short:"Hospitality Award",eveningFrom:19,earlyTo:7,url:"https://awards.fairwork.gov.au/MA000009.html"}
+};
+const levelNames = ["Introductory level","Level 1","Level 2","Level 3","Level 4","Level 5","Level 6"];
+const bandLabels = {weekday:"weekday",saturday:"Saturday",sunday:"Sunday",holiday:"public holiday",evening_add:"evening add-on",early_add:"early-morning add-on"};
+// Sample roster only: adult rates copied from Schedule B of the Hospitality Industry (General) Award [MA000009],
+// first full pay period on or after 1 July 2026. Signed-in managers always get live figures from Fair Work.
+const sampleHospitality = {award:"MA000009",effectiveFrom:"2026-07-01",evening_add:2.95,early_add:4.42,evening_from:19,early_to:7,
+  permanent:{"Introductory level":{weekday:25.74,saturday:32.18,sunday:38.61,holiday:57.92},"Level 1":{weekday:26.44,saturday:33.05,sunday:39.66,holiday:59.49},
+    "Level 2":{weekday:27.08,saturday:33.85,sunday:40.62,holiday:60.93},"Level 3":{weekday:27.97,saturday:34.96,sunday:41.96,holiday:62.93},
+    "Level 4":{weekday:29.45,saturday:36.81,sunday:44.18,holiday:66.26},"Level 5":{weekday:31.30,saturday:39.13,sunday:46.95,holiday:70.43},
+    "Level 6":{weekday:32.13,saturday:40.16,sunday:48.20,holiday:72.29}},
+  casual:{"Introductory level":{weekday:32.18,saturday:38.61,sunday:45.05,holiday:64.35},"Level 1":{weekday:33.05,saturday:39.66,sunday:46.27,holiday:66.10},
+    "Level 2":{weekday:33.85,saturday:40.62,sunday:47.39,holiday:67.70},"Level 3":{weekday:34.96,saturday:41.96,sunday:48.95,holiday:69.93},
+    "Level 4":{weekday:36.81,saturday:44.18,sunday:51.54,holiday:73.63},"Level 5":{weekday:39.13,saturday:46.95,sunday:54.78,holiday:78.25},
+    "Level 6":{weekday:40.16,saturday:48.20,sunday:56.23,holiday:80.33}}};
+// NSW public holidays (nsw.gov.au) used by the sample roster only.
+const sampleHolidays = ["2026-12-25","2026-12-26","2026-12-28","2027-01-01","2027-01-26"];
+const requestKinds = {time_off:"Time off",swap:"Can’t work a shift",pickup:"Wants an open shift",availability:"New available days"};
+const state = {db:null,user:null,venue:{...blankVenue},staff:[],shifts:[],entries:[],corrections:[],week:"",area:"all",view:"roster",generation:0,
+  awards:{},published:new Set(),requests:[],requestShifts:new Map()};
 let editedShift = null;
 let editedStaff = null;
 let editedTime = null;
@@ -176,6 +197,61 @@ function plannedFor(staffId,shifts=getWeek()) {
   return shifts.reduce((sum,shift)=>sum+(shift.staff_id===staffId?qty(shift):0),0);
 }
 
+function awardCode(staff) {
+  if(!staff)return null;
+  if(staff.fair_work_award&&AWARDS[staff.fair_work_award])return staff.fair_work_award;
+  if(staff.rate_source==="ma000119")return "MA000119";
+  const found=String(staff.award||"").toUpperCase().match(/MA000(?:009|119)/);
+  return found?found[0]:null;
+}
+
+function lateWindow(staff) {
+  return AWARDS[awardCode(staff)]||{eveningFrom:22,earlyTo:6};
+}
+
+function lateLabels(code) {
+  const w=AWARDS[code]||{eveningFrom:22,earlyTo:6};
+  const clock=h=>h===0?"midnight":h<12?h+" am":h===12?"noon":(h-12)+" pm";
+  return ["Weekday "+clock(w.eveningFrom)+"–midnight add-on","Weekday midnight–"+clock(w.earlyTo)+" add-on"];
+}
+
+function awardData(code) {
+  return state.awards[code]||(!state.user&&code==="MA000009"?sampleHospitality:null);
+}
+
+// Compares a person's saved rates with the adult minimum for their award and level.
+function awardCheck(staff) {
+  const code=awardCode(staff);
+  if(!code)return {state:"none",text:"No Fair Work award chosen"};
+  const level=levelNames.find(l=>l.toLowerCase()===String(staff.classification||"").trim().toLowerCase());
+  if(!level)return {state:"none",text:"Choose the award level to check pay",code};
+  const data=awardData(code);
+  if(!data)return {state:"none",text:"Fair Work rates not loaded yet",code,level};
+  const base=(staff.employment==="casual"?data.casual:data.permanent)?.[level];
+  if(!base)return {state:"none",text:"Award level not found",code,level};
+  const minimum={...base,evening_add:data.evening_add,early_add:data.early_add};
+  const gaps=[];
+  for(const key of Object.keys(bandLabels)){
+    const have=staff[key];
+    if(have===null||have===undefined||have==="")continue;
+    if(Number(have)+0.004<minimum[key])gaps.push({key,have:Number(have),min:minimum[key]});
+  }
+  const name=AWARDS[code].short+" "+level+(staff.employment==="casual"?" casual":"");
+  if(!gaps.length)return {state:"ok",text:"Meets the "+name+" minimum",code,level,minimum};
+  const detail=gaps.map(g=>bandLabels[g.key]+" "+money(g.have)+" (minimum "+money(g.min)+")").join(", ");
+  return {state:staff.below_award_ok?"confirmed":"below",gaps,code,level,minimum,
+    text:(staff.below_award_ok?"Lower rate confirmed by manager. ":"Below the "+name+" minimum: ")+detail};
+}
+
+async function loadAwards() {
+  await Promise.allSettled(Object.keys(AWARDS).map(async code=>{
+    const data=await api({action:"rates",award:code});
+    if(data&&data.award===code&&data.permanent&&data.casual)state.awards[code]=data;
+  }));
+  if(state.view==="staff"||state.view==="roster")render();
+  if($("staffDialog").open)updateAwardCheck();
+}
+
 function wageEstimate(staff,shift) {
   if(!staff)return {cost_estimate:null,cost_note:"Open shift"};
   const from=Date.parse(shift.start_at),to=Date.parse(shift.end_at);
@@ -193,8 +269,9 @@ function wageEstimate(staff,shift) {
     if(staff[band]===null || staff[band]===undefined || !(Number(staff[band])>0))return {cost_estimate:null,cost_note:"Missing "+band+" hourly rate"};
     const milliseconds=Math.min(60000,to-at);
     wageCentMilliseconds+=Math.round(Number(staff[band])*100)*milliseconds;
-    if(band==="weekday" && (local.hour>=22||local.hour<6)){
-      const option=local.hour>=22?"evening_add":"early_add";
+    const late=lateWindow(staff);
+    if(band==="weekday" && (local.hour>=late.eveningFrom||local.hour<late.earlyTo)){
+      const option=local.hour>=late.eveningFrom?"evening_add":"early_add";
       if(staff[option]===null || staff[option]===undefined)return {cost_estimate:null,cost_note:"Verify the weekday late-hours rate"};
       const key=local.date+option;
       const previous=supplements.get(key)||[0,Math.round(Number(staff[option])*100)];
@@ -205,24 +282,30 @@ function wageEstimate(staff,shift) {
   for(const [milliseconds,cents] of supplements.values())supplementCents+=Math.ceil(milliseconds/3600000)*cents;
   const extraCents=Math.round(Number(shift.extra_estimate||0)*100);
   return {cost_estimate:(Math.round(wageCentMilliseconds/3600000)+supplementCents+extraCents)/100,
-    cost_note:staff.rate_source==="ma000119"?"MA000119 adult ordinary rate snapshot":"Entered ordinary rate snapshot"};
+    cost_note:(staff.fair_work_award||staff.rate_source==="ma000119")?awardCode(staff)+" adult rate snapshot":"Entered rate snapshot"};
 }
 
 function seedDemo() {
-  state.venue={...blankVenue,public_holidays:[]};
+  state.venue={...blankVenue,public_holidays:[...sampleHolidays]};
+  // Example team. Pay comes from the Hospitality Award sample table, except Riley, who is entered
+  // below the casual Level 2 minimum to show the award check.
   const people=[
-    ["Alex Chen","Chef","kitchen","full-time",33,41.25,49.5,74.25,38],
-    ["Mia Patel","Chef","kitchen","part-time",32,40,48,72,24],
-    ["Sam Taylor","Kitchen hand","kitchen","casual",34,40.8,40.8,68,30],
-    ["Jamie Lee","Barista","floor","part-time",30,37.5,45,67.5,32],
-    ["Erin Brown","Barista","floor","casual",35,42,42,70,28],
-    ["Riley Nguyen","Waitstaff","floor","casual",35,42,42,70,28]
+    ["Alex Chen","Chef","kitchen","full-time","Level 4",38],
+    ["Mia Patel","Cook","kitchen","part-time","Level 3",24],
+    ["Sam Taylor","Kitchen hand","kitchen","casual","Level 1",30],
+    ["Jamie Lee","Barista","floor","part-time","Level 2",32],
+    ["Erin Brown","Barista","floor","casual","Level 2",28],
+    ["Riley Nguyen","Waitstaff","floor","casual","Level 2",28]
   ];
-  state.staff=people.map(([name,job,area,employment,weekdayRate,saturday,sunday,holiday,weekly_hours],idx)=>({
-    id:"demo-staff-"+idx,display_name:name,job,area,employment,award:"Example rates",classification:"",
-    available_days:idx===1?[2,3,4,5,6,0]:[1,2,3,4,5,6,0],weekly_hours,weekday:weekdayRate,saturday,sunday,holiday,
-    evening_add:3,early_add:4.5,rate_source:"manual",effective_from:null,active:true,badge_hash:null
-  }));
+  state.staff=people.map(([name,job,area,employment,level,weekly_hours],idx)=>{
+    const award=sampleHospitality[employment==="casual"?"casual":"permanent"][level];
+    const manual=idx===5?{weekday:30,saturday:36,sunday:42,holiday:60}:award;
+    return {id:"demo-staff-"+idx,display_name:name,job,area,employment,award:"MA000009",classification:level,
+      available_days:idx===1?[2,3,4,5,6,0]:[1,2,3,4,5,6,0],weekly_hours,...manual,
+      evening_add:sampleHospitality.evening_add,early_add:sampleHospitality.early_add,
+      rate_source:"manual",fair_work_award:idx===5?null:"MA000009",below_award_ok:false,
+      effective_from:idx===5?null:sampleHospitality.effectiveFrom,active:true,badge_hash:null,portal_hash:null};
+  });
   const week=monday(getParts(Date.now()).date);
   const schedule=[
     [0,0,"Breakfast","08:00","13:00"],[0,3,"Breakfast","07:00","12:00"],[0,5,"Lunch","12:00","16:00"],
@@ -240,6 +323,17 @@ function seedDemo() {
     return {...item,...wageEstimate(staff,item)};
   });
   state.demoShifts=state.shifts;
+  state.published=new Set([week]);
+  const now=Date.now(),later=state.shifts.filter(x=>Date.parse(x.start_at)>now+3600000);
+  const jamie=later.find(x=>x.staff_id==="demo-staff-3"),open=later.find(x=>!x.staff_id&&x.department==="floor");
+  const sent=hoursAgo=>new Date(now-hoursAgo*3600000).toISOString();
+  state.requests=[
+    {id:"demo-req-1",staff_id:"demo-staff-4",kind:"time_off",start_date:offsetDay(week,8),end_date:offsetDay(week,9),note:"Family wedding",status:"pending",reply:"",created_at:sent(3)},
+    jamie&&{id:"demo-req-2",staff_id:"demo-staff-3",kind:"swap",shift_id:jamie.id,note:"Doctor’s appointment",status:"pending",reply:"",created_at:sent(5)},
+    open&&{id:"demo-req-3",staff_id:"demo-staff-5",kind:"pickup",shift_id:open.id,note:"Happy to do this one",status:"pending",reply:"",created_at:sent(7)},
+    {id:"demo-req-4",staff_id:"demo-staff-2",kind:"availability",days:[1,2,3,4,5],note:"Weekends off from February",status:"pending",reply:"",created_at:sent(26)}
+  ].filter(Boolean);
+  state.requestShifts=new Map();
   const first=state.shifts[0];
   state.entries=[{id:"demo-entry-1",shift_id:first.id,staff_id:first.staff_id,clock_in:first.start_at,clock_out:first.end_at,source:"scan"}];
   state.corrections=[];
@@ -270,7 +364,15 @@ async function refresh() {
   if(call!==state.generation||state.user?.id!==user)return;
   const corrections=await listRelated("rd_roster_time_corrections","entry_id",entries.map(e=>e.id));
   if(call!==state.generation||state.user?.id!==user)return;
-  Object.assign(state,{venue,staff,shifts,entries,corrections});
+  const [weeks,requests]=(await Promise.all([
+    db.from("rd_roster_publications").select("week").eq("owner_id",user).gte("week",offsetDay(startingWeek,-56)).lte("week",offsetDay(startingWeek,56)),
+    db.from("rd_roster_requests").select("*").eq("owner_id",user).order("created_at",{ascending:false}).limit(120)
+  ])).map(ensure);
+  const wanted=[...new Set(requests.filter(r=>r.shift_id).map(r=>r.shift_id))];
+  const linked=wanted.length?ensure(await db.from("rd_roster_shifts").select("*").eq("owner_id",user).in("id",wanted.slice(0,150))):[];
+  if(call!==state.generation||state.user?.id!==user)return;
+  Object.assign(state,{venue,staff,shifts,entries,corrections,published:new Set(weeks.map(w=>w.week)),requests,
+    requestShifts:new Map(linked.map(x=>[x.id,x]))});
   render();
 }
 
@@ -296,7 +398,7 @@ async function persist(table,value) {
 
 function setView(view) {
   state.view=view;
-  const panels={roster:"rosterPage",staff:"staffPage",times:"timesPage",station:"stationPage"};
+  const panels={roster:"rosterPage",staff:"staffPage",requests:"requestsPage",times:"timesPage",station:"stationPage"};
   for(const [key,id] of Object.entries(panels))$(id).hidden=key!==view;
   for(const button of document.querySelectorAll("[data-view]"))button.setAttribute("aria-current",String(button.dataset.view===view));
   notice();
@@ -310,6 +412,10 @@ function render() {
   $("weekZone").textContent=state.venue.time_zone.replace("_"," ");
   if(state.view==="roster")renderRoster();
   if(state.view==="staff")renderStaff();
+  if(state.view==="requests")renderRequests();
+  const waiting=state.requests.filter(r=>r.status==="pending").length;
+  $("requestCount").textContent=waiting;
+  $("requestCount").hidden=!waiting;
   if(state.view==="times")renderTimes();
   if(state.view==="station")renderStation();
 }
@@ -322,7 +428,12 @@ function weekLabel() {
 
 function shiftAlert(shift) {
   const staff=listing(shift.staff_id);
-  if(!staff)return "";
+  const asked=state.requests.find(r=>r.status==="pending"&&r.shift_id===shift.id&&(r.kind==="swap"||r.kind==="pickup"));
+  if(!staff)return asked?"Pick-up requested":"";
+  if(awardCheck(staff).state==="below")return "Pay below award";
+  const day=getParts(shift.start_at).date;
+  if(state.requests.some(r=>r.kind==="time_off"&&r.status==="approved"&&r.staff_id===staff.id&&day>=r.start_date&&day<=r.end_date))return "On approved time off";
+  if(asked)return "Swap requested";
   if(!staff.active||!allowedDays(staff,shift))return "Check availability";
   if(conflicts(staff.id,shift,state.shifts,10))return "Check rest between shifts";
   return "";
@@ -331,6 +442,7 @@ function shiftAlert(shift) {
 function renderRoster() {
   $("weekHeading").textContent=weekLabel();
   $("weekPicker").value=state.week;
+  renderPublish();
   const shifts=getWeek().filter(shift=>state.area==="all"||shift.department===state.area);
   $("shiftCount").textContent=shifts.length;
   $("openCount").textContent=shifts.filter(shift=>!shift.staff_id).length;
@@ -361,7 +473,7 @@ function renderRoster() {
         element("span",employee?.display_name||"Open shift"));
       if(shift.cost_estimate!==null&&shift.cost_estimate!==undefined)operator.append(element("span",money(shift.cost_estimate),"money"));
       const alert=shiftAlert(shift);
-      if(alert)operator.append(element("span",alert,"alert"));
+      if(alert)operator.append(element("span",alert,"alert"+(alert==="Pay below award"||alert==="On approved time off"?" bad":"")));
       cards.append(operator);
     }
     if(!scheduled.length)cards.append(element("p","No shifts","empty"));
@@ -375,15 +487,21 @@ function renderStaff() {
   $("staffRows").replaceChildren(...state.staff.map(staff=>{
     const buttons=element("div",undefined,"actions");
     buttons.append(action("Edit",()=>openStaff(staff),"small"));
+    if(staff.active)buttons.append(action(state.user?(staff.portal_hash?"New app link":"Staff app link"):"Staff app",()=>issuePortal(staff),"small"));
     if(staff.active)buttons.append(action(state.user?(staff.badge_hash?"Replace QR":"Issue QR"):"Demo QR",()=>issueBadge(staff),"small"));
+    const check=awardCheck(staff);
+    const pill=element("span",{ok:"Meets award",below:"Below award",confirmed:"Lower rate OK’d",none:"Not checked"}[check.state],
+      "pill "+{ok:"ok",below:"bad",confirmed:"note",none:"none"}[check.state]);
+    pill.title=check.text;
+    const code=awardCode(staff);
     return row([
       staff.display_name+(staff.active?"":" (inactive)"),deptNames[staff.area],
       staff.employment,money(staff.weekday),
-      staff.rate_source==="ma000119"?"Fair Work · "+staff.classification:
-        (staff.award||"Manual entry")+(staff.classification?" · "+staff.classification:""),buttons
+      (staff.fair_work_award||staff.rate_source==="ma000119")?"Fair Work · "+AWARDS[code].short+" · "+staff.classification:
+        (code?AWARDS[code].short+" · entered rates":staff.award||"Manual entry")+(staff.classification&&!code?" · "+staff.classification:code?" · "+staff.classification:""),pill,buttons
     ]);
   }));
-  if(!state.staff.length)$("staffRows").append(row(["No staff added yet.","","","","",""]));
+  if(!state.staff.length)$("staffRows").append(row(["No staff added yet.","","","","","",""]));
 }
 
 function openShift(shift=null,day=state.week) {
@@ -459,7 +577,8 @@ async function saveShift(shift) {
 
 function openStaff(staff=null) {
   editedStaff=staff;
-  importedRate=staff?.rate_source==="ma000119"?{effectiveFrom:staff.effective_from}:null;
+  const savedCode=awardCode(staff);
+  importedRate=staff&&(staff.fair_work_award||staff.rate_source==="ma000119")?{effectiveFrom:staff.effective_from,code:savedCode}:null;
   $("staffTitle").textContent=staff?"Edit staff":"Add staff";
   $("staffName").value=staff?.display_name||"";
   $("staffJob").value=staff?.job||"";
@@ -468,7 +587,9 @@ function openStaff(staff=null) {
   $("staffHours").value=staff?.weekly_hours||38;
   $("staffAward").value=staff?.award||"";
   $("staffClass").value=staff?.classification||"";
-  $("awardLevel").value=staff?.award==="MA000119"?staff.classification:"";
+  $("awardPick").value=savedCode||"";
+  $("awardLevel").value=savedCode&&levelNames.includes(staff?.classification)?staff.classification:"";
+  $("belowOk").checked=Boolean(staff?.below_award_ok);
   $("staffActive").value=staff?.active===false?"no":"yes";
   $("rateEffective").value=staff?.effective_from||"";
   for(const [key,id] of Object.entries(rateIds))$(id).value=staff?.[key]??"";
@@ -481,15 +602,39 @@ function openStaff(staff=null) {
     label.append(check,dayNames[day]);
     return label;
   }));
-  $("staffRates").open=!staff||Boolean(staff.weekday);
-  $("rateStatus").textContent=importedRate?"Fair Work adult rate snapshot saved for this staff member.":rateHelp;
+  $("staffRates").open=true;
+  $("rateStatus").textContent=importedRate?"Fair Work adult rates saved for this staff member.":rateHelp;
+  updateAwardCheck();
   $("staffStatus").textContent="";
   $("staffDialog").showModal();
 }
 
-const rateHelp="Verify award coverage and level before importing. The import uses adult rates and includes casual loading where applicable.";
+const rateHelp="Choose the award and level that match this person’s duties, then import the adult rates from Fair Work, or type your own (you can pay more than the award). Casual rates include the 25% loading.";
+
+function formStaff() {
+  const code=$("awardPick").value;
+  const values={employment:$("staffEmployment").value,award:code||$("staffAward").value.trim(),
+    classification:code?$("awardLevel").value:$("staffClass").value.trim(),fair_work_award:null,rate_source:"manual",below_award_ok:$("belowOk").checked};
+  for(const [key,id] of Object.entries(rateIds))values[key]=$(id).value===""?null:Number($(id).value);
+  return values;
+}
+
+function updateAwardCheck() {
+  const code=$("awardPick").value;
+  const [evening,early]=lateLabels(code||awardCode({award:$("staffAward").value}));
+  $("rateEveningLabel").textContent=evening;
+  $("rateEarlyLabel").textContent=early;
+  const check=awardCheck(formStaff());
+  const box=$("awardCheckBox");
+  box.hidden=check.state==="none"&&!code;
+  box.classList.toggle("ok",check.state==="ok");
+  $("awardCheckNote").textContent=(check.state==="ok"?"✓ ":check.state==="none"?"":"⚠ ")+check.text+(check.state==="ok"?". You can pay more than this.":"");
+  $("belowOkLine").hidden=!(check.state==="below"||check.state==="confirmed");
+  if(check.state!=="below"||$("belowOk").checked)$("staffStatus").textContent="";
+}
 
 function resetImportedRate() {
+  updateAwardCheck();
   if(!importedRate)return;
   for(const id of Object.values(rateIds))$(id).value="";
   $("rateEffective").value="";
@@ -498,27 +643,30 @@ function resetImportedRate() {
 }
 
 async function importRates() {
-  const level=$("awardLevel").value,employment=$("staffEmployment").value;
-  if(!level){
-    $("rateStatus").textContent="Choose the verified adult classification first.";
+  const code=$("awardPick").value,level=$("awardLevel").value,employment=$("staffEmployment").value;
+  if(!code||!level){
+    $("rateStatus").textContent="Choose the Fair Work award and the adult level first.";
     return;
   }
   const control=$("importRates");
   control.disabled=true;
   $("rateStatus").textContent="Loading Schedule B from Fair Work…";
   try {
-    const data=await api({action:"rates"});
+    const data=await api({action:"rates",award:code});
     const table=employment==="casual"?data.casual:data.permanent;
     const rates=table?.[level];
-    demand(rates&&data.award==="MA000119","The selected rate could not be verified.");
-    if(!$("staffDialog").open||level!==$("awardLevel").value||employment!==$("staffEmployment").value)return;
+    demand(rates&&data.award===code,"The selected rate could not be verified.");
+    state.awards[code]=data;
+    if(!$("staffDialog").open||code!==$("awardPick").value||level!==$("awardLevel").value||employment!==$("staffEmployment").value)return;
     for(const [key,id] of Object.entries(rateIds))$(id).value=rates[key]??data[key]??"";
     $("staffAward").value=data.award;
     $("staffClass").value=level;
     $("rateEffective").value=data.effectiveFrom;
-    importedRate={effectiveFrom:data.effectiveFrom};
-    $("rateStatus").textContent="Imported Schedule B adult rates and Table 8 late-hour amounts. Check the first full pay period on or after "+
-      dateText(data.effectiveFrom,{day:"numeric",month:"long",year:"numeric"})+".";
+    importedRate={effectiveFrom:data.effectiveFrom,code};
+    $("belowOk").checked=false;
+    updateAwardCheck();
+    $("rateStatus").textContent="Imported the adult "+(employment==="casual"?"casual ":"")+"rates for "+level+" from Schedule B of the "+AWARDS[code].name+
+      ", from the first full pay period on or after "+dateText(data.effectiveFrom,{day:"numeric",month:"long",year:"numeric"})+".";
   }catch{
     $("rateStatus").textContent="Fair Work rates could not be verified just now. Check Pay and Conditions and enter your verified rates.";
   }finally{control.disabled=false;}
@@ -530,12 +678,21 @@ async function saveStaff() {
     employment:$("staffEmployment").value,weekly_hours:Number($("staffHours").value),active:$("staffActive").value==="yes",
     award:$("staffAward").value.trim(),classification:$("staffClass").value.trim(),
     available_days:[...$("staffDays").querySelectorAll("input:checked")].map(input=>Number(input.value)),
-    effective_from:$("rateEffective").value||null, rate_source:importedRate?"ma000119":"manual"
+    effective_from:$("rateEffective").value||null,
+    rate_source:importedRate?.code==="MA000119"?"ma000119":"manual",fair_work_award:importedRate?.code||null,below_award_ok:false
   };
+  if($("awardPick").value){
+    values.award=$("awardPick").value;
+    values.classification=$("awardLevel").value||values.classification;
+  }
   demand(values.display_name&&values.job,"Enter the staff name and position.");
   if(importedRate)demand(values.effective_from&&values.effective_from>=importedRate.effectiveFrom,
     "Set the rate start on or after the effective date shown by Fair Work.");
   for(const [key,id] of Object.entries(rateIds))values[key]=$(id).value===""?null:Number($(id).value);
+  const check=awardCheck({...values,below_award_ok:$("belowOk").checked});
+  demand(check.state!=="below"||$("belowOk").checked,
+    "These rates are below the award minimum. Raise them, or tick the box if a lower rate is allowed for this person.");
+  values.below_award_ok=check.state==="confirmed";
   await persist("rd_roster_staff",values);
   await refresh();
   notice(state.user?"Staff profile saved. Saved roster estimates can be refreshed by reopening and saving a future shift.":"Example staff profile saved for this session.");
@@ -1068,6 +1225,7 @@ async function openAccount(user) {
   },{onConflict:"owner_id",ignoreDuplicates:true}));
   state.user=user;
   state.shifts=[];state.staff=[];state.entries=[];state.corrections=[];
+  state.requests=[];state.published=new Set();state.requestShifts=new Map();
   $("stationResult").hidden=true;
   await refresh();
   setView("roster");
@@ -1105,6 +1263,172 @@ function bindSubmit(formId,errorId,callback) {
   });
 }
 
+
+/* ---------- publishing ---------- */
+function renderPublish() {
+  const live=state.published.has(state.week);
+  $("publishBar").classList.toggle("live",live);
+  $("publishState").textContent=live?"Published to staff":"Draft";
+  $("publishHint").textContent=live?"Staff can see this week in their app. Changes you make show to them straight away.":
+    "Staff can’t see this week yet. Publish it when it’s ready.";
+  $("publishButton").textContent=live?"Hide from staff":"Publish to staff";
+}
+
+async function togglePublish() {
+  const week=state.week,live=state.published.has(week);
+  if(live&&!window.confirm("Hide the week of "+weekLabel()+" from staff?"))return;
+  const control=$("publishButton");
+  control.disabled=true;
+  try{
+    if(state.user){
+      const table=state.db.from("rd_roster_publications");
+      ensure(live?await table.delete().eq("owner_id",state.user.id).eq("week",week):
+        await table.upsert({owner_id:state.user.id,week},{onConflict:"owner_id,week",ignoreDuplicates:true}));
+    }
+    if(live)state.published.delete(week);else state.published.add(week);
+    renderPublish();
+    const withoutLink=state.staff.filter(x=>x.active&&!x.portal_hash).length;
+    notice(live?"This week is hidden from staff.":"Published. Staff with an app link can now see the week of "+weekLabel()+"."+
+      (state.user&&withoutLink?" "+withoutLink+" active staff still need their app link (Team & pay).":""));
+  }catch(error){notice(showError(error),true);}
+  finally{control.disabled=false;}
+}
+
+/* ---------- staff requests ---------- */
+function requestShift(r) {
+  return state.requestShifts.get(r.shift_id)||state.shifts.find(x=>x.id===r.shift_id)||state.demoShifts?.find(x=>x.id===r.shift_id)||null;
+}
+
+function shiftWords(shift) {
+  if(!shift)return "a shift that has since been removed";
+  const a=getParts(shift.start_at),b=getParts(shift.end_at);
+  return dayNames[weekday(a.date)]+" "+dateText(a.date,{day:"numeric",month:"short"})+", "+a.time+"–"+b.time+" ("+shift.service+" · "+shift.job+")";
+}
+
+function requestWords(r) {
+  if(r.kind==="time_off"){
+    const span=r.start_date===r.end_date?dateText(r.start_date,{weekday:"short",day:"numeric",month:"short"}):
+      dateText(r.start_date,{weekday:"short",day:"numeric",month:"short"})+" to "+dateText(r.end_date,{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+    const clash=state.shifts.filter(x=>x.staff_id===r.staff_id&&getParts(x.start_at).date>=r.start_date&&getParts(x.start_at).date<=r.end_date).length;
+    return "Off "+span+"."+(clash?" They’re rostered on "+clash+(clash===1?" shift":" shifts")+" in that time, so reassign them after approving.":"");
+  }
+  if(r.kind==="swap")return "Can’t work "+shiftWords(requestShift(r))+". Approving makes it an open shift.";
+  if(r.kind==="pickup")return "Would like to work "+shiftWords(requestShift(r))+". Approving puts them on it.";
+  return "Can now work: "+([1,2,3,4,5,6,0].filter(d=>r.days?.includes(d)).map(d=>dayNames[d]).join(", ")||"no days")+".";
+}
+
+function sentAgo(at) {
+  const minutes=Math.max(1,Math.round((Date.now()-Date.parse(at))/60000));
+  return minutes<60?minutes+" min ago":minutes<1440?Math.round(minutes/60)+" h ago":(n=>n+(n===1?" day ago":" days ago"))(Math.round(minutes/1440));
+}
+
+function requestRow(r,canDecide) {
+  const box=element("div",undefined,"req"),info=element("div"),side=element("div",undefined,"actions");
+  info.append(element("b",(listing(r.staff_id)?.display_name||"Staff member")+" · "+requestKinds[r.kind]),element("p",requestWords(r),"hint"));
+  if(r.note)info.append(element("p","“"+r.note+"”","hint quote"));
+  info.append(element("p","Sent "+sentAgo(r.created_at)+(r.reply?" · Reply: "+r.reply:""),"hint"));
+  if(canDecide)side.append(action("Decline",()=>decideRequest(r,false)),action("Approve",()=>decideRequest(r,true),"primary"));
+  else side.append(element("span",{approved:"Approved",declined:"Declined",cancelled:"Withdrawn"}[r.status]||r.status,"pill "+r.status));
+  box.append(info,side);
+  return box;
+}
+
+function renderRequests() {
+  const pending=state.requests.filter(r=>r.status==="pending").sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+  const decided=state.requests.filter(r=>r.status!=="pending").slice(0,20);
+  $("pendingRows").replaceChildren(...(pending.length?pending.map(r=>requestRow(r,true)):
+    [element("p","No requests waiting. Staff send them from their app link.","empty-state")]));
+  $("decidedRows").replaceChildren(...(decided.length?decided.map(r=>requestRow(r,false)):[element("p","Nothing decided yet.","empty-state")]));
+}
+
+const decideMessages={changed:"The roster changed since this was asked, so nothing was updated. Check the shift and decline the request.",
+  overlap:"They already work at that time, so they can’t take this shift.",clocked:"This shift already has clock times, so it can’t be changed.",
+  not_pending:"This request was already answered or withdrawn.",not_found:"This request no longer exists."};
+
+async function decideRequest(r,approve) {
+  try{
+    if(state.user){
+      const result=ensure(await state.db.rpc("rd_roster_decide",{request_id:r.id,approve,answer:""}));
+      if(result?.code!=="ok"){notice(decideMessages[result?.code]||"The request could not be updated.",true);await refresh();return;}
+      if(approve&&r.shift_id&&(r.kind==="swap"||r.kind==="pickup")){
+        const shift=ensure(await state.db.from("rd_roster_shifts").select("*").eq("owner_id",state.user.id).eq("id",r.shift_id).maybeSingle());
+        if(shift){
+          const estimate=wageEstimate(listing(shift.staff_id),shift);
+          ensure(await state.db.from("rd_roster_shifts").update(estimate).eq("owner_id",state.user.id).eq("id",shift.id));
+        }
+      }
+      await refresh();
+    }else{
+      const shift=requestShift(r);
+      if(approve&&r.kind==="pickup"&&shift){
+        demand(!shift.staff_id,decideMessages.changed);
+        demand(!conflicts(r.staff_id,shift),decideMessages.overlap);
+        Object.assign(shift,{staff_id:r.staff_id},wageEstimate(listing(r.staff_id),{...shift,staff_id:r.staff_id}));
+        for(const other of state.requests)if(other!==r&&other.kind==="pickup"&&other.shift_id===r.shift_id&&other.status==="pending")
+          Object.assign(other,{status:"declined",reply:"Shift given to another team member."});
+      }
+      if(approve&&r.kind==="swap"&&shift)Object.assign(shift,{staff_id:null,cost_estimate:null,cost_note:"Open shift"});
+      if(approve&&r.kind==="availability"){const who=listing(r.staff_id);if(who)who.available_days=[...r.days];}
+      Object.assign(r,{status:approve?"approved":"declined",decided_at:new Date().toISOString()});
+      render();
+    }
+    const who=listing(r.staff_id)?.display_name||"The staff member";
+    notice(approve?{time_off:"Time off approved. ",swap:"Swap approved. The shift is now open. ",pickup:"Shift given to "+who+". ",availability:"Available days updated. "}[r.kind]+
+      who+" will see this in their app.":"Request declined. "+who+" will see this in their app.");
+  }catch(error){notice(showError(error),true);}
+}
+
+/* ---------- staff app links ---------- */
+function staffLink(fragment) {
+  const url=new URL(location.href);
+  url.search="";
+  url.hash=fragment;
+  return url.href;
+}
+
+function drawQr(text,canvas,size=240) {
+  const qr=window.qrcode(0,"M");
+  qr.addData(text,"Byte");
+  qr.make();
+  const context=canvas.getContext("2d");
+  const count=qr.getModuleCount(),scale=Math.max(2,Math.floor(size/(count+8)));
+  canvas.width=canvas.height=(count+8)*scale;
+  context.fillStyle="white";
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.fillStyle="#11101A";
+  for(let y=0;y<count;y++)for(let x=0;x<count;x++)if(qr.isDark(y,x))context.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
+}
+
+function showPortal(link,staff,help) {
+  $("portalTitle").textContent=staff.display_name+" · staff app";
+  $("portalHelp").textContent=help;
+  $("portalLink").value=link;
+  $("portalStatus").textContent="";
+  $("openPortal").href=link;
+  const first=staff.display_name.split(" ")[0];
+  $("smsPortal").href="sms:?&body="+encodeURIComponent("Hi "+first+", here’s your private roster link for "+state.venue.venue_name+": "+link);
+  if(typeof window.qrcode==="function")drawQr(link,$("portalCanvas"));
+  $("portalCanvas").hidden=typeof window.qrcode!=="function";
+  $("portalDialog").showModal();
+}
+
+async function issuePortal(staff) {
+  if(!state.user){
+    showPortal(staffLink("me=demo-"+state.staff.indexOf(staff)),staff,
+      "This opens the sample staff app for "+staff.display_name+". With your own roster, each person gets a private link like this one.");
+    return;
+  }
+  if(staff.portal_hash&&!window.confirm("Make a new app link for "+staff.display_name+"? Their old link will stop working."))return;
+  try{
+    const secret=secureHex(24);
+    const hash=await tokenHash(secret);
+    ensure(await state.db.from("rd_roster_staff").update({portal_hash:hash}).eq("owner_id",state.user.id).eq("id",staff.id).select().single());
+    staff.portal_hash=hash;
+    showPortal(staffLink("me="+secret),staff,"Send this private link to "+staff.display_name+". They’ll see their published shifts and can ask for time off, swaps and open shifts. Making a new link stops this one working.");
+    renderStaff();
+  }catch(error){notice(showError(error),true);}
+}
+
 function initManager() {
   seedDemo();
   $("positions").replaceChildren(...defaultRoles.map(role=>new Option(role,role)));
@@ -1124,8 +1448,21 @@ function initManager() {
   $("shiftForm").oninput=previewCost;
   $("newStaff").onclick=()=>openStaff();
   $("importRates").onclick=importRates;
+  $("publishButton").onclick=togglePublish;
+  $("copyPortal").onclick=()=>copyField("portalLink",text=>$("portalStatus").textContent=text);
+  $("awardPick").addEventListener("change",()=>{
+    const code=$("awardPick").value;
+    if(code)$("staffAward").value=code;
+    resetImportedRate();
+  });
+  $("awardLevel").addEventListener("change",()=>{
+    if($("awardPick").value&&$("awardLevel").value)$("staffClass").value=$("awardLevel").value;
+    resetImportedRate();
+  });
+  $("belowOk").addEventListener("change",updateAwardCheck);
   for(const id of ["staffEmployment","staffAward","staffClass"])$(id).addEventListener("change",resetImportedRate);
   for(const id of Object.values(rateIds))$(id).addEventListener("input",()=>{
+    updateAwardCheck();
     if(importedRate){
       importedRate=null;
       $("rateStatus").textContent="Edited rate saved as a manual entry. Verify the final figures before using them.";
@@ -1196,6 +1533,7 @@ function initManager() {
       notice("Shift removed.");
     }catch(error){$("shiftStatus").textContent=showError(error);}
   };
+  loadAwards();
   if(window.supabase){
     state.db=window.supabase.createClient(project,publicKey,{auth:{storageKey:"we-restaurant-roster-auth"}});
     state.db.auth.getSession().then(async result=>{
@@ -1207,12 +1545,211 @@ function initManager() {
   }
 }
 
+
+/* ---------- staff app (opened from a private link) ---------- */
+const staffApp={token:null,demo:null,data:null,asking:null};
+const staffMessages={ok:"Sent to your manager.",already_asked:"You’ve already asked about this shift.",shift_unavailable:"That shift isn’t available any more.",
+  overlap:"You already work at that time.",bad_dates:"Check the dates: time off must start today or later and cover 60 days or less.",
+  bad_days:"Choose the days you can work.",too_many:"You have 15 requests waiting. Wait for your manager to answer, or withdraw one.",
+  too_long:"Keep the note under 240 characters.",invalid:"This link no longer works. Ask your manager for a new one.",
+  not_pending:"That request has already been answered."};
+
+function demoStaffData() {
+  const me=state.staff[staffApp.demo],now=Date.now();
+  const mine=state.demoShifts.filter(x=>x.staff_id===me.id&&Date.parse(x.end_at)>now-43200000&&state.published.has(monday(getParts(x.start_at).date)));
+  const open=state.demoShifts.filter(x=>!x.staff_id&&Date.parse(x.start_at)>now&&(me.area==="both"||x.department===me.area)&&
+    state.published.has(monday(getParts(x.start_at).date))&&!conflicts(me.id,x,state.demoShifts));
+  const requests=state.requests.filter(r=>r.staff_id===me.id).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))
+    .map(r=>({...r,shift:r.shift_id?state.demoShifts.find(x=>x.id===r.shift_id)||null:null}));
+  return {code:"ok",staff:{name:me.display_name,job:me.job,area:me.area,available_days:me.available_days},
+    venue:{name:"Example café",time_zone:state.venue.time_zone,public_holidays:state.venue.public_holidays},
+    published:[...state.published],shifts:mine,open,requests};
+}
+
+function demoStaffCall(body) {
+  const me=state.staff[staffApp.demo];
+  if(body.action==="me")return demoStaffData();
+  if(body.action==="cancel"){
+    const r=state.requests.find(x=>x.id===body.id&&x.staff_id===me.id&&x.status==="pending");
+    if(!r)return {code:"not_pending"};
+    r.status="cancelled";
+    return {code:"ok"};
+  }
+  if(state.requests.filter(r=>r.staff_id===me.id&&r.status==="pending").length>=15)return {code:"too_many"};
+  if(body.shift&&state.requests.some(r=>r.staff_id===me.id&&r.shift_id===body.shift&&r.status==="pending"))return {code:"already_asked"};
+  const today=getParts(Date.now()).date;
+  if(body.kind==="time_off"&&(!body.from||!body.to||body.from<today||body.to<body.from))return {code:"bad_dates"};
+  if(body.kind==="availability"&&!body.days?.length)return {code:"bad_days"};
+  if(body.kind==="availability")for(const r of state.requests)if(r.staff_id===me.id&&r.kind==="availability"&&r.status==="pending")r.status="cancelled";
+  state.requests.push({id:"demo-req-"+crypto.randomUUID(),staff_id:me.id,kind:body.kind,shift_id:body.shift||null,start_date:body.from||null,
+    end_date:body.to||null,days:body.days||null,note:body.note||"",status:"pending",reply:"",created_at:new Date().toISOString()});
+  return {code:"ok"};
+}
+
+async function staffCall(body) {
+  if(staffApp.demo!==null)return demoStaffCall(body);
+  return api({...body,token:staffApp.token});
+}
+
+function staffNotice(text,error=false) {
+  $("saMessage").textContent=text;
+  $("saMessage").classList.toggle("error",error);
+  $("saMessage").hidden=!text;
+}
+
+async function loadStaffApp() {
+  try{
+    const data=await staffCall({action:"me"});
+    if(data.code!=="ok"){
+      $("saHello").textContent="This link isn’t working";
+      $("saSub").textContent=staffMessages.invalid;
+      for(const id of ["sa-shifts","sa-open","sa-off","sa-days","sa-requests"])$(id).hidden=true;
+      document.querySelector(".sa-nav").hidden=true;
+      return;
+    }
+    staffApp.data=data;
+    state.venue={...state.venue,time_zone:data.venue.time_zone,venue_name:data.venue.name};
+    renderStaffApp();
+  }catch(error){staffNotice("Your roster couldn’t load. Check your connection and try again.",true);}
+}
+
+function shiftTimes(shift) {
+  const a=getParts(shift.start_at),b=getParts(shift.end_at);
+  return a.time+"–"+b.time+(a.date!==b.date?" (+1 day)":"");
+}
+
+async function sendStaffRequest(body,statusId) {
+  const result=await staffCall({action:"request",...body});
+  const text=staffMessages[result.code]||"That didn’t go through. Try again.";
+  if(statusId){$(statusId).textContent=text;$(statusId).classList.toggle("error",result.code!=="ok");}
+  if(!statusId)$("saMessage").scrollIntoView({block:"nearest",behavior:"smooth"});
+  staffNotice(text,result.code!=="ok");
+  staffApp.asking=null;
+  if(result.code==="ok"||result.code==="shift_unavailable"||result.code==="already_asked")await loadStaffApp();
+  return result.code==="ok";
+}
+
+function renderStaffApp() {
+  const data=staffApp.data,now=Date.now();
+  const first=data.staff.name.split(" ")[0];
+  document.title=data.venue.name+" · My roster";
+  $("saVenue").textContent=data.venue.name;
+  $("saHello").textContent="Hi "+first;
+  $("saSub").textContent=data.staff.job+" · "+deptNames[data.staff.area];
+  const pending=new Map(data.requests.filter(r=>r.status==="pending"&&r.shift_id).map(r=>[r.shift_id,r]));
+  const upcoming=data.shifts.filter(x=>Date.parse(x.end_at)>now);
+  const next=upcoming[0];
+  $("saNext").hidden=!next;
+  if(next){
+    const a=getParts(next.start_at),hoursAway=(Date.parse(next.start_at)-now)/3600000;
+    const when=hoursAway<=0?"On now":hoursAway<24?"In "+Math.max(1,Math.round(hoursAway))+" h":"In "+Math.round(hoursAway/24)+" days";
+    $("saNext").replaceChildren(element("small","Next shift · "+when),
+      element("b",dayNames[weekday(a.date)]+" "+dateText(a.date,{day:"numeric",month:"short"})+" · "+shiftTimes(next)),
+      element("span",next.service+" · "+next.job+" · "+deptNames[next.department]+(next.break_minutes?" · "+next.break_minutes+" min unpaid break":"")));
+  }
+  const byDay=new Map();
+  for(const shift of data.shifts){
+    const day=getParts(shift.start_at).date;
+    if(!byDay.has(day))byDay.set(day,[]);
+    byDay.get(day).push(shift);
+  }
+  const days=[...byDay.entries()].map(([day,list])=>{
+    const box=element("div",undefined,"sa-day");
+    const holiday=data.venue.public_holidays?.includes(day)?" · Public holiday":"";
+    box.append(element("h3",dayNames[weekday(day)]+" "+dateText(day,{day:"numeric",month:"short"})+holiday));
+    for(const shift of list){
+      const row=element("div",undefined,"sa-shift"),what=element("div",undefined,"sa-what"),side=element("div",undefined,"actions");
+      what.append(document.createTextNode(shift.service+" · "+shift.job),element("small",deptNames[shift.department]+(shift.break_minutes?" · "+shift.break_minutes+" min unpaid break":"")));
+      const started=Date.parse(shift.start_at)<=now;
+      if(pending.has(shift.id))side.append(element("span","Swap asked","pill pending"));
+      else if(!started)side.append(action("Can’t make it",()=>{staffApp.asking=shift.id;renderStaffApp();},"small"));
+      row.append(element("div",shiftTimes(shift),"sa-when"),what,side);
+      if(staffApp.asking===shift.id){
+        const ask=element("form",undefined,"sa-ask"),note=element("input");
+        note.maxLength=240;note.placeholder="Reason (optional)";note.setAttribute("aria-label","Reason for your manager");
+        const send=element("button","Ask my manager","primary small");send.type="submit";
+        ask.append(note,send,action("Cancel",()=>{staffApp.asking=null;renderStaffApp();},"small"));
+        ask.onsubmit=async event=>{event.preventDefault();send.disabled=true;await sendStaffRequest({kind:"swap",shift:shift.id,note:note.value.trim()});};
+        row.append(ask);
+      }
+      box.append(row);
+    }
+    return box;
+  });
+  $("saShifts").replaceChildren(...(days.length?days:[element("p","No published shifts for you in the next five weeks.","empty-state")]));
+  const thisWeek=monday(getParts(now).date),nextWeek=offsetDay(thisWeek,7);
+  const missing=[thisWeek,nextWeek].filter(w=>!data.published.includes(w));
+  $("saWeeksNote").textContent=missing.length?"The roster for the week of "+missing.map(w=>dateText(w,{day:"numeric",month:"short"})).join(" and ")+
+    (missing.length>1?" isn’t":" isn’t")+" published yet. Check back later.":"";
+  $("saOpen").replaceChildren(...(data.open.length?data.open.map(shift=>{
+    const row=element("div",undefined,"sa-shift"),what=element("div",undefined,"sa-what"),side=element("div",undefined,"actions");
+    const a=getParts(shift.start_at);
+    what.append(document.createTextNode(shift.service+" · "+shift.job),element("small",dayNames[weekday(a.date)]+" "+dateText(a.date,{day:"numeric",month:"short"})+" · "+deptNames[shift.department]));
+    if(pending.has(shift.id))side.append(element("span","Asked","pill pending"));
+    else side.append(action("I can work this",async event=>{event.currentTarget.disabled=true;await sendStaffRequest({kind:"pickup",shift:shift.id});},"small primary"));
+    row.append(element("div",shiftTimes(shift),"sa-when"),what,side);
+    return row;
+  }):[element("p","No open shifts right now.","empty-state")]));
+  const today=getParts(now).date;
+  for(const id of ["saOffFrom","saOffTo"]){$(id).min=today;if(!$(id).value)$(id).value=today;}
+  $("saDays").replaceChildren(...[1,2,3,4,5,6,0].map(day=>{
+    const label=element("label"),check=element("input");
+    check.type="checkbox";check.value=String(day);check.checked=data.staff.available_days.includes(day);
+    label.append(check,dayNames[day]);
+    return label;
+  }));
+  $("saRequests").replaceChildren(...(data.requests.length?data.requests.map(r=>{
+    const box=element("div",undefined,"req"),info=element("div"),side=element("div",undefined,"actions");
+    let words=r.kind==="time_off"?"Time off "+dateText(r.start_date,{day:"numeric",month:"short"})+(r.end_date!==r.start_date?" to "+dateText(r.end_date,{day:"numeric",month:"short"}):""):
+      r.kind==="availability"?"Available days: "+[1,2,3,4,5,6,0].filter(d=>r.days?.includes(d)).map(d=>dayNames[d]).join(", "):
+      (r.kind==="swap"?"Can’t work ":"Pick up ")+(r.shift?dayNames[weekday(getParts(r.shift.start_at).date)]+" "+dateText(getParts(r.shift.start_at).date,{day:"numeric",month:"short"})+" "+shiftTimes(r.shift):"a shift");
+    info.append(element("b",words));
+    if(r.note)info.append(element("p","“"+r.note+"”","hint quote"));
+    if(r.reply)info.append(element("p","Manager: "+r.reply,"hint"));
+    side.append(element("span",{pending:"Waiting",approved:"Approved",declined:"Declined",cancelled:"Withdrawn"}[r.status],"pill "+r.status));
+    if(r.status==="pending")side.append(action("Withdraw",async()=>{
+      const result=await staffCall({action:"cancel",id:r.id});
+      staffNotice(result.code==="ok"?"Request withdrawn.":staffMessages[result.code]||"That didn’t go through.",result.code!=="ok");
+      await loadStaffApp();
+    },"small"));
+    box.append(info,side);
+    return box;
+  }):[element("p","You haven’t sent any requests.","empty-state")]));
+}
+
+function initStaffApp(token) {
+  $("manager").hidden=true;
+  document.querySelector("body > header.header").hidden=true;
+  $("staffApp").hidden=false;
+  const demo=/^demo-([0-5])$/.exec(token||"");
+  if(demo){
+    seedDemo();
+    staffApp.demo=Number(demo[1]);
+  }else if(/^[a-f0-9]{48}$/.test(token||""))staffApp.token=token;
+  else{
+    $("saHello").textContent="This link isn’t working";
+    $("saSub").textContent=staffMessages.invalid;
+    return;
+  }
+  bindSubmit("saOffForm","saOffStatus",async()=>{
+    const ok=await sendStaffRequest({kind:"time_off",from:$("saOffFrom").value,to:$("saOffTo").value,note:$("saOffNote").value.trim()},"saOffStatus");
+    if(ok)$("saOffNote").value="";
+  });
+  bindSubmit("saDaysForm","saDaysStatus",async()=>{
+    const days=[...$("saDays").querySelectorAll("input:checked")].map(x=>Number(x.value));
+    const ok=await sendStaffRequest({kind:"availability",days,note:$("saDaysNote").value.trim()},"saDaysStatus");
+    if(ok)$("saDaysNote").value="";
+  });
+  loadStaffApp();
+}
+
 const fragment=location.hash.slice(1);
-const stationFragment=value=>value==="demo-clock"||value.startsWith("kiosk=")||value.startsWith("badge=");
+const stationFragment=value=>value==="demo-clock"||value.startsWith("kiosk=")||value.startsWith("badge=")||value.startsWith("me=");
 bindBadgeDialog();
 if(fragment==="demo-clock")initKiosk(null,true);
 else if(fragment.startsWith("kiosk="))initKiosk(new URLSearchParams(fragment).get("kiosk"),false);
 else if(fragment.startsWith("badge="))initBadgeLanding(fragment);
+else if(fragment.startsWith("me="))initStaffApp(new URLSearchParams(fragment).get("me"));
 else initManager();
 window.addEventListener("hashchange",()=>{
   const next=location.hash.slice(1);
