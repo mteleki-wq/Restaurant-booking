@@ -624,11 +624,12 @@ body{min-height:100vh}
         c.className = 'wb-c wb-nav' + (ctx.device === 'mobile' ? ' wb-nav-m' : '');
         c.style.cssText = 'color:' + color(s.color, 'var(--c-text)') + ';font-family:' + fontVar(s.font) + ';font-size:' + num(s.size, 10, 30, 15) + 'px;font-weight:' + num(s.weight, 100, 900, 500) +
           ';--n-drop:' + color(s.dropBg, 'var(--c-surface)') + ';--n-acc:' + color(s.accent, 'var(--c-accent)') + (s.upper ? ';text-transform:uppercase;letter-spacing:1.5px' : '');
-        const links = [];
-        if (Array.isArray(cn.items) && WB.navItems) WB.navItems(cn, ctx).forEach((it) => { links.push(it); it.kids.forEach((k) => links.push(k)); });
+        const links = [], mobNav = ctx.device === 'mobile';
+        // Top-level links keep their sub-items: on computers they open in a drop-down, on phones they list under the parent.
+        if (Array.isArray(cn.items) && WB.navItems) WB.navItems(cn, ctx).forEach((it) => { links.push(it); if (mobNav) it.kids.forEach((k) => links.push({ ...k, sub: true })); });
         else {
-          if (cn.pages !== false) (ctx.site.pages || []).forEach((p) => links.push({ label: p.name, href: 'page:' + p.slug, cur: ctx.page && p.id === ctx.page.id }));
-          (Array.isArray(cn.links) ? cn.links : []).forEach((l) => l && l.label && links.push({ label: l.label, href: l.href }));
+          if (cn.pages !== false) (ctx.site.pages || []).forEach((p) => links.push({ label: p.name, href: 'page:' + p.slug, cur: ctx.page && p.id === ctx.page.id, kids: [] }));
+          (Array.isArray(cn.links) ? cn.links : []).forEach((l) => l && l.label && links.push({ label: l.label, href: l.href, kids: [] }));
         }
         const logo = document.createElement('a');
         logo.className = 'wb-nav-logo';
@@ -639,14 +640,23 @@ body{min-height:100vh}
         c.appendChild(logo);
         const ul = document.createElement('div');
         ul.className = 'wb-nav-links';
-        links.forEach((l) => {
+        const linkTag = (l) => {
           const a = document.createElement('a');
           a.textContent = l.label;
           const h = resolveHref(l.href, ctx);
           a.href = ctx.editor ? '#' : (h || '#');
           if (!ctx.editor && /^https?:/i.test(h)) { a.target = '_blank'; a.rel = 'noopener'; }
           if (l.cur) a.className = 'cur';
-          ul.appendChild(a);
+          if (l.sub) a.classList.add('wb-nav-kid');
+          return a;
+        };
+        links.forEach((l) => {
+          if (mobNav || !l.kids || !l.kids.length) { ul.appendChild(linkTag(l)); return; }
+          const it = document.createElement('span'); it.className = 'wb-nav-it';
+          const top = linkTag(l); top.insertAdjacentHTML('beforeend', '<i class="wb-caret" aria-hidden="true">▾</i>');
+          const sub = document.createElement('div'); sub.className = 'wb-nav-sub';
+          l.kids.forEach((k) => sub.appendChild(linkTag(k)));
+          it.appendChild(top); it.appendChild(sub); ul.appendChild(it);
         });
         if (cn.cta && cn.cta.label) {
           const a = document.createElement('a');
@@ -666,6 +676,12 @@ body{min-height:100vh}
           ul.classList.add('wb-navdrop');
         }
         c.appendChild(ul);
+        if (!mobNav) {
+          const fit = () => WB.fitNav && WB.fitNav(c);
+          requestAnimationFrame(fit);
+          if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+          if (!ctx.editor && window.ResizeObserver) new ResizeObserver(() => fit()).observe(c);
+        }
         break;
       }
       case 'product':
@@ -1613,6 +1629,23 @@ body{min-height:100vh}
   WB.money = (c) => '$' + (Number(c || 0) / 100).toFixed(2);
   // food & order-ahead options for shop products
   // product display styles (Product grid → Display style)
+  // Classic bar: links that don't fit on one line move into a "More" drop-down (and come back when there is room).
+  WB.fitNav = function (nav) {
+    const ul = nav && nav.querySelector(':scope > .wb-nav-links');
+    if (!ul || nav.classList.contains('wb-nav-m') || !nav.isConnected) return;
+    let more = ul.querySelector(':scope > .wb-nav-more');
+    if (more) { [...more.querySelector('.wb-nav-sub').children].forEach((x) => ul.insertBefore(x, more)); more.remove(); }
+    const over = () => ul.scrollWidth > ul.clientWidth + 1 || nav.scrollWidth > nav.clientWidth + 1;
+    if (!over()) return;
+    more = document.createElement('span'); more.className = 'wb-nav-it wb-nav-more';
+    more.innerHTML = '<a href="#" role="button" aria-haspopup="true">More<i class="wb-caret" aria-hidden="true">▾</i></a><div class="wb-nav-sub"></div>';
+    more.firstChild.addEventListener('click', (e) => { e.preventDefault(); more.classList.toggle('open'); });
+    const box = more.lastChild, cta = ul.querySelector(':scope > .wb-nav-cta');
+    ul.insertBefore(more, cta || null);
+    const items = [...ul.children].filter((x) => x !== more && x !== cta);
+    while (over() && items.length > 1) box.insertBefore(items.pop(), box.firstChild);
+  };
+
   WB.SHOP_LAYOUTS = {
     classic: ['Classic cards', 'Tidy cards with a photo, description and button. Works for anything.'],
     boutique: ['Boutique', 'Tall photos, no boxes, the name and price underneath. Fashion, candles, homewares, gifts.'],
@@ -2020,11 +2053,24 @@ body{min-height:100vh}
 .wb-nav-logo{display:flex;align-items:center;white-space:nowrap;line-height:1}
 .wb-nav-logo img{max-height:52px;max-width:200px;display:block}
 .wb-nav-links{display:flex;align-items:center;gap:30px}
-.wb-nav-links a{position:relative;padding:6px 0;opacity:.9;transition:opacity .2s}
+.wb-nav-links{min-width:0;flex:0 1 auto}.wb-nav-logo{flex:none;white-space:nowrap}
+.wb-nav-links a{position:relative;padding:6px 0;opacity:.9;transition:opacity .2s;white-space:nowrap}
+.wb-nav-it{position:relative;display:inline-flex;align-items:center}
+.wb-caret{font-style:normal;font-size:.7em;margin-left:5px;opacity:.75}
+.wb-nav-sub{position:absolute;top:100%;left:-14px;margin-top:8px;min-width:210px;padding:8px;display:none;flex-direction:column;background:var(--n-drop);color:var(--c-text);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.22);z-index:90;text-transform:none;letter-spacing:0}
+.wb-nav-sub:before{content:"";position:absolute;left:0;right:0;top:-12px;height:12px}
+.wb-nav-it:hover>.wb-nav-sub,.wb-nav-it:focus-within>.wb-nav-sub,.wb-nav-it.open>.wb-nav-sub{display:flex}
+.wb-nav-links .wb-nav-sub a{padding:9px 12px;border-radius:8px;opacity:1}
+.wb-nav-links .wb-nav-sub a::after{display:none}
+.wb-nav-sub a:hover{background:color-mix(in srgb,var(--n-acc) 12%,transparent)}
+.wb-nav-more>.wb-nav-sub{left:auto;right:-14px}
+.wb-nav-sub .wb-nav-it{display:flex;flex-direction:column;align-items:stretch}.wb-nav-sub .wb-nav-it .wb-caret{display:none}
+.wb-nav-sub .wb-nav-sub{position:static;display:flex;box-shadow:none;margin:0;padding:0 0 0 12px;min-width:0;background:none}
+.wb-nav-m .wb-navdrop a.wb-nav-kid{padding-left:28px!important;opacity:.8}
 .wb-nav-links a:hover,.wb-nav-links a.cur{opacity:1}
 .wb-nav-links a:not(.wb-nav-cta)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--n-acc);transform:scaleX(0);transform-origin:left;transition:transform .3s}
 .wb-live .wb-nav-links a:not(.wb-nav-cta):hover::after,.wb-nav-links a.cur::after{transform:scaleX(1)}
-.wb-nav-cta{background:var(--n-acc);color:var(--c-onaccent)!important;padding:10px 20px!important;border-radius:999px;opacity:1!important}
+.wb-nav-cta{background:var(--n-acc);color:var(--c-onaccent)!important;padding:10px 20px!important;border-radius:999px;opacity:1!important;white-space:nowrap;flex:none}
 .wb-burger{display:none;width:42px;height:42px;border:0;background:none;color:inherit;cursor:pointer;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:0}
 .wb-burger i{display:block;width:24px;height:2px;background:currentColor;border-radius:2px;transition:transform .3s,opacity .3s}
 .wb-nav-m .wb-burger{display:flex}
