@@ -712,6 +712,7 @@ body{min-height:100vh}
           const desc = s.desc !== false && p.description ? '<p class="wb-prod-desc">' + esc(p.description) + '</p>' : '';
           const name = '<h3 class="wb-prod-name"' + (quick ? ' data-wb-qv="' + esc(p.id) + '"' : '') + '>' + esc(p.name) + '</h3>';
           const price = '<span class="wb-prod-price">' + WB.money(p.price_cents) + '</span>';
+          const left = !soldOut && p.stock != null && p.low_stock != null && p.stock <= p.low_stock && p.stock > 0 ? '<span class="wb-prod-left">Only ' + p.stock + ' left</span>' : '';
           const btn = (cls) => '<button type="button" class="wb-btn wb-bs-solid wb-hv-lift wb-prod-add' + (cls || '') + '" data-wb-add="' + esc(p.id) + '"' + (soldOut || !open ? ' disabled' : '') + '>' + esc(label) + '</button>';
           const card = document.createElement('div');
           card.className = 'wb-prod' + (lay === 'feature' && idx === 0 && list.length > 2 && !mob && cols >= 2 ? ' wb-prod-hero' : '') + (lay === 'spotlight' && idx % 2 ? ' wb-prod-flip' : '');
@@ -720,14 +721,14 @@ body{min-height:100vh}
           if (lay === 'list') {
             card.innerHTML = '<div class="wb-prod-img"' + qv + '>' + (img ? '<img alt="' + esc(p.name) + '" src="' + esc(img) + '"' + (ctx.lazy ? ' loading="lazy"' : '') + '>' : '<div class="wb-ph"></div>') + '</div>' +
               '<div class="wb-prod-body"><div class="wb-prod-top">' + name + '<i class="wb-prod-dots"></i>' + price + '</div>' +
-              (showBadge && BADGE[p.badge] ? '<span class="wb-prod-mini b-' + esc(p.badge) + '">' + BADGE[p.badge] + '</span>' : '') + (soldOut ? '<span class="wb-prod-mini so">Sold out</span>' : '') + desc + tags + opt + msg + '</div>' +
+              (showBadge && BADGE[p.badge] ? '<span class="wb-prod-mini b-' + esc(p.badge) + '">' + BADGE[p.badge] + '</span>' : '') + (soldOut ? '<span class="wb-prod-mini so">Sold out</span>' : '') + left + desc + tags + opt + msg + '</div>' +
               '<button type="button" class="wb-prod-add wb-prod-plus" data-wb-add="' + esc(p.id) + '" aria-label="' + esc(label + ': ' + p.name) + '" title="' + esc(label) + '"' + (soldOut || !open ? ' disabled' : '') + '><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>';
           } else if (lay === 'spotlight') {
-            card.innerHTML = pic + '<div class="wb-prod-body">' + (showBadge && BADGE[p.badge] ? '<span class="wb-prod-kick">' + BADGE[p.badge] + '</span>' : '') + name + price + desc + tags + opt + msg + btn() + '</div>';
+            card.innerHTML = pic + '<div class="wb-prod-body">' + (showBadge && BADGE[p.badge] ? '<span class="wb-prod-kick">' + BADGE[p.badge] + '</span>' : '') + name + price + left + desc + tags + opt + msg + btn() + '</div>';
           } else if (lay === 'boutique') {
-            card.innerHTML = pic + '<div class="wb-prod-body"><div class="wb-prod-top">' + name + price + '</div>' + tags + opt + msg + btn(' wb-prod-line') + '</div>';
+            card.innerHTML = pic + '<div class="wb-prod-body"><div class="wb-prod-top">' + name + price + '</div>' + left + tags + opt + msg + btn(' wb-prod-line') + '</div>';
           } else {
-            card.innerHTML = pic + '<div class="wb-prod-body"><div class="wb-prod-top">' + name + price + '</div>' + desc + tags + opt + msg + btn() + '</div>';
+            card.innerHTML = pic + '<div class="wb-prod-body"><div class="wb-prod-top">' + name + price + '</div>' + left + desc + tags + opt + msg + btn() + '</div>';
           }
           grid.appendChild(card);
         });
@@ -1836,7 +1837,7 @@ body{min-height:100vh}
     }
     body.addEventListener('click', async (e) => {
       const q = e.target.closest('[data-q]');
-      if (q) { const i = cart[+q.dataset.n]; i.qty += +q.dataset.q; if (i.qty < 1) cart.splice(+q.dataset.n, 1); else { const p = prods.get(i.id); if (p.stock != null && i.qty > p.stock) i.qty = p.stock; if (i.qty > 99) i.qty = 99; } save(); draw(); return; }
+      if (q) { const i = cart[+q.dataset.n]; i.qty += +q.dataset.q; if (i.qty < 1) cart.splice(+q.dataset.n, 1); else { const p = prods.get(i.id); if (p.stock != null && i.qty > p.stock) i.qty = p.stock; if (p.max_qty) { const other = cart.filter((x) => x !== i && x.id === i.id).reduce((t, x) => t + x.qty, 0); if (i.qty + other > p.max_qty) i.qty = Math.max(1, p.max_qty - other); } if (i.qty > 99) i.qty = 99; } save(); draw(); return; }
       const pay = e.target.closest('.wb-x-pay');
       if (pay) {
         if (o.preview) { draw('Preview only — on your live website this opens Stripe’s secure checkout.'); return; }
@@ -1860,6 +1861,7 @@ body{min-height:100vh}
         const label = add.dataset.label || (add.dataset.label = add.textContent);
         const flash = (txt) => { if (add.classList.contains('wb-prod-plus')) { add.classList.add(txt === '✓ Added' ? 'ok' : 'no'); clearTimeout(add._t); add._t = setTimeout(() => add.classList.remove('ok', 'no'), 1600); if (txt !== '✓ Added') add.title = txt; return; } add.textContent = txt; clearTimeout(add._t); add._t = setTimeout(() => { add.textContent = label; }, 1800); };
         if (p.stock != null && inCart >= p.stock) { flash(p.stock > 0 ? 'Only ' + p.stock + ' in stock' : 'No more in stock'); return false; }
+        if (p.max_qty && inCart >= p.max_qty) { flash('Max ' + p.max_qty + ' per order'); return false; }
         if (ex) ex.qty++; else cart.push(message ? { id, qty: 1, option, message } : { id, qty: 1, option });
         if (msgIn) msgIn.value = '';
         save();
@@ -1885,6 +1887,7 @@ body{min-height:100vh}
       n.innerHTML = '<div class="wb-x-qv-bg"></div><div class="wb-x-qv-card"><button type="button" class="wb-x-qv-x" aria-label="Close">✕</button>' +
         '<div class="wb-x-qv-pics">' + (pics[0] ? '<img alt="' + esc(p.name) + '" src="' + esc(pics[0]) + '">' : '') + (pics.length > 1 ? '<div class="wb-x-qv-th">' + pics.map((u, i) => '<button type="button" aria-label="Photo ' + (i + 1) + '"' + (i ? '' : ' class="on"') + ' data-src="' + esc(u) + '"><img alt="" src="' + esc(u) + '"></button>').join('') + '</div>' : '') + '</div>' +
         '<div class="wb-x-qv-b"><div class="wb-prod">' + (BADGE[p.badge] ? '<span class="wb-prod-mini">' + BADGE[p.badge] + '</span>' : '') + '<h3>' + esc(p.name) + '</h3><span class="wb-prod-price">' + WB.money(p.price_cents) + '</span>' +
+        (!soldOut && p.stock != null && p.low_stock != null && p.stock > 0 && p.stock <= p.low_stock ? '<span class="wb-prod-left">Only ' + p.stock + ' left</span>' : '') + (p.max_qty ? '<small style="opacity:.7">Up to ' + p.max_qty + ' per order</small>' : '') +
         (p.description ? '<p>' + esc(p.description) + '</p>' : '') +
         (p.tags && p.tags.length ? '<div class="wb-prod-tags">' + p.tags.filter((t) => TAGN[t]).map((t) => '<span class="t-' + t + '">' + TAGN[t] + '</span>').join('') + '</div>' : '') +
         (p.options && p.options.length ? '<select class="wb-prod-opt" aria-label="Option">' + p.options.map((o) => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') +
@@ -2333,6 +2336,7 @@ body{min-height:100vh}
 .wb-sl-list .wb-prod-opt,.wb-sl-list .wb-prod-msg{max-width:240px;padding:7px 10px;font-size:13px}
 .wb-prod-mini{justify-self:start;width:max-content;font:700 10.5px/1 var(--f-body);letter-spacing:.6px;text-transform:uppercase;padding:5px 8px;border-radius:999px;background:color-mix(in srgb,var(--b-bg) 15%,transparent);color:var(--b-bg)}
 .wb-prod-mini.so{background:#111;color:#fff}
+.wb-prod-left{display:inline-flex;align-items:center;gap:6px;width:max-content;font:700 12px/1 var(--f-body);color:#c2410c;letter-spacing:.2px}.wb-prod-left:before{content:'';width:7px;height:7px;border-radius:50%;background:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.2)}
 .wb-prod-plus{width:42px;height:42px;border-radius:50%!important;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:4px;padding:0;transition:transform .2s}
 .wb-live .wb-prod-plus:hover:not([disabled]){transform:scale(1.1)}
 .wb-prod-plus[disabled]{opacity:.4;cursor:default}
