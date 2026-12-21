@@ -712,6 +712,12 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .em-prev{position:sticky;top:0;max-height:74vh}
 @media(max-width:980px){.em-cards{grid-template-columns:1fr}.em-ed .em-form,.em-prev{max-height:none}}
 
+.hub-roster{max-width:760px;margin:26px auto;text-align:center}.hub-roster h3{margin:0 0 8px;font-size:22px}
+.hr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0;text-align:left}.hr-grid .hcard{margin:0}.hr-grid h4{margin:0 0 4px}
+.hr-note{margin-top:16px}
+@media(max-width:640px){.hr-grid{grid-template-columns:1fr}}
+.hub-roster a.btn{text-decoration:none}
+
 </style>
 </head>
 <body>
@@ -9078,7 +9084,7 @@ WB.AI_DEMO_PLAN = function (a) {
       const c = frag('<div class="scard"><div class="thumb"><div class="tpv"></div><span class="tletter">' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</span><small class="' + (r.published_at ? 'live' : '') + '">' + (r.published_at ? '● LIVE' : 'DRAFT') + '</small></div>' +
         '<div class="meta"><b>' + esc(r.name) + '</b><span>/' + esc(r.slug) + ' · edited ' + new Date(r.updated_at).toLocaleDateString() + '</span></div>' +
         '<div class="acts"><button class="btn sm pri" data-a="edit">' + I('edit') + 'Edit</button>' + (r.published_at ? '<button class="btn sm" data-a="view">' + I('ext') + 'View</button>' : '') +
-        '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
+        '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + '<button class="btn sm" data-a="roster" title="Staff roster with a Fair Work pay check">' + I('cal') + 'Staff roster</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
       c.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-a]'); const a = b ? b.dataset.a : (ev.target.closest('.thumb') ? 'edit' : null);
         if (a === 'edit') openEditor(r.id);
@@ -9089,6 +9095,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (a === 'tables') WB.openTables(r);
         if (a === 'domain') WB.openDomain(r);
         if (a === 'hub') WB.openHub(r);
+        if (a === 'roster') WB.openHub(r, 'roster');
         if (a === 'dup') {
           try {
             const full = await Store.get(r.id);
@@ -12766,22 +12773,23 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   WB.openHub = async function (row, tab) {
     const { Store, modal, esc, $ } = D();
     const m = modal('<div class="hub"><div class="hub-h"><div><span class="hub-k">Business hub</span><h2>' + esc(row.name) + '</h2></div>' +
-      '<div class="hub-tabs"><button data-t="insights">' + D().I('chart') + 'Insights</button><button data-t="customers">' + D().I('users') + 'Customers</button><button data-t="email">' + D().I('mail') + 'Email</button></div>' +
+      '<div class="hub-tabs"><button data-t="insights">' + D().I('chart') + 'Insights</button><button data-t="customers">' + D().I('users') + 'Customers</button><button data-t="email">' + D().I('mail') + 'Email</button><button data-t="roster">' + D().I('cal') + 'Staff roster</button></div>' +
       '<button class="btn ghost sm hub-x" data-x>Close</button></div><div class="hub-b"><div class="spin"></div></div></div>', { wide: true });
     m.querySelector('.modal').classList.add('hubm');
     $('[data-x]', m).onclick = () => m.close();
     let acc;
-    try { acc = await Store.hubAccess(row.id); } catch (e) { $('.hub-b', m).innerHTML = '<p class="hub-err">' + esc(e.message) + '</p>'; return; }
+    if (tab === 'roster') { m.querySelectorAll('.hub-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === 'roster')); roster({ body: $('.hub-b', m) }); }
+    try { acc = await Store.hubAccess(row.id); } catch (e) { if (tab !== 'roster') $('.hub-b', m).innerHTML = '<p class="hub-err">' + esc(e.message) + '</p>'; return; }
     let draft = row.draft;
     if (!draft) { try { draft = (await Store.get(row.id)).draft; } catch (e) { draft = null; } }
     const ctx = { row, acc, m, body: $('.hub-b', m), site: draft ? WB.normalizeSite(WB.clone(draft)) : null };
     const show = (t) => {
       m.querySelectorAll('.hub-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
       ctx.body.innerHTML = '<div class="spin"></div>';
-      (t === 'customers' ? customers : t === 'email' ? email : insights)(ctx);
+      (t === 'customers' ? customers : t === 'email' ? email : t === 'roster' ? roster : insights)(ctx);
     };
     m.querySelectorAll('.hub-tabs button').forEach((b) => { b.onclick = () => show(b.dataset.t); });
-    show(tab || 'insights');
+    if (tab !== 'roster') show(tab || 'insights');
   };
 
   function locked(ctx, what) {
@@ -12805,6 +12813,22 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       cta = '<a class="btn ghost" href="mailto:marc@webescapade.com?subject=Link%20my%20Site%20Builder%20to%20my%20booking%20system">Email Marc</a>';
     }
     ctx.body.innerHTML = '<div class="hub-lock"><div class="hub-lock-i">' + D().I(what === 'insights' ? 'chart' : 'users') + '</div><h3>' + h + '</h3><p>' + p + '</p><div class="acts" style="justify-content:center">' + cta + '</div></div>';
+  }
+
+  /* ---------------- Staff roster (opens the roster page; same sign-in) ---------------- */
+  const ROSTER = 'https://webescapade.com/restaurant-roster.html', ROSTER_VIDEO = 'https://youtu.be/1pyluNi9NtU';
+  function roster(ctx) {
+    const pts = [['Weekly roster', 'Kitchen and floor shifts, open shifts, and the wage cost for the week. Weekends, public holidays and late nights costed for you.'],
+      ['Fair Work pay check', 'Choose the Restaurant or Hospitality Award and the level, and the adult minimum rates load from Fair Work. If a rate is under the award, it’s flagged.'],
+      ['A staff app, no download', 'Each person gets a private link: their shifts, open shifts to pick up, “Can’t make it”, time off and the days they can work.'],
+      ['Requests and clock-in', 'Approve swaps and time off in one tap. A tablet at the door records clock in and out with a QR badge.']];
+    ctx.body.innerHTML = '<div class="hub-roster"><div class="hub-lock-i">' + D().I('cal') + '</div><h3>Staff roster</h3>' +
+      '<p class="muted">For cafés, restaurants and function venues. It opens in a new tab and uses your Site Builder sign-in, so you’re signed in already.</p>' +
+      '<div class="hr-grid">' + pts.map((x) => '<div class="hcard"><h4>' + x[0] + '</h4><p class="muted sm">' + x[1] + '</p></div>').join('') + '</div>' +
+      '<div class="acts" style="justify-content:center;flex-wrap:wrap"><a class="btn pri" target="_blank" rel="noopener" href="' + ROSTER + '">' + D().I('ext') + 'Open my staff roster</a>' +
+      '<a class="btn ghost" target="_blank" rel="noopener" href="' + ROSTER_VIDEO + '">▶ Watch it in 2 minutes</a>' +
+      '<a class="btn ghost" target="_blank" rel="noopener" href="' + ROSTER + '#me=demo-5">See the staff app</a></div>' +
+      '<p class="muted sm hr-note">The pay check helps you avoid underpaying. Juniors, apprentices, agreements, overtime and allowances still need checking, and it doesn’t run payroll.</p></div>';
   }
 
   /* ---------------- Insights ---------------- */

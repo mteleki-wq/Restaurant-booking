@@ -1218,6 +1218,13 @@ function bindBadgeDialog() {
 }
 
 async function openAccount(user) {
+  if(state.user?.id===user.id)return;
+  if(state.opening)return state.opening;
+  state.opening=openAccountNow(user).finally(()=>{state.opening=null;});
+  return state.opening;
+}
+
+async function openAccountNow(user) {
   const id=user.id;
   const workspace=ensure(await state.db.from("rd_roster_workspaces").select("owner_id").eq("owner_id",id).maybeSingle());
   if(!workspace)ensure(await state.db.from("rd_roster_workspaces").upsert({
@@ -1497,6 +1504,17 @@ function initManager() {
       setView("roster");
     }catch(error){notice(showError(error),true);}
   };
+  $("authLink").onclick=async()=>{
+    const email=$("email").value.trim();
+    if(!/^\S+@\S+\.\S+$/.test(email)){$("authStatus").textContent="Enter your email first.";return;}
+    $("authLink").disabled=true;
+    try{
+      const redirect=new URL(location.href);redirect.hash="";
+      ensure(await state.db.auth.signInWithOtp({email,options:{emailRedirectTo:redirect.href,shouldCreateUser:false}}));
+      $("authStatus").textContent="Sign-in link sent. Check your email and open the link on this device.";
+    }catch(error){$("authStatus").textContent=error?.message||"The link couldn’t be sent.";}
+    finally{$("authLink").disabled=false;}
+  };
   bindSubmit("authForm","authStatus",async event=>{
     const email=$("email").value.trim(),password=$("password").value;
     if(event.submitter?.value==="create"){
@@ -1535,7 +1553,11 @@ function initManager() {
   };
   loadAwards();
   if(window.supabase){
-    state.db=window.supabase.createClient(project,publicKey,{auth:{storageKey:"we-restaurant-roster-auth"}});
+    // Same sign-in as the Webescapade Site Builder (same site, same accounts).
+    state.db=window.supabase.createClient(project,publicKey);
+    state.db.auth.onAuthStateChange((event,session)=>{
+      if(event==="SIGNED_IN"&&session?.user&&!state.user)setTimeout(()=>openAccount(session.user).catch(error=>notice(showError(error),true)),0);
+    });
     state.db.auth.getSession().then(async result=>{
       if(ensure(result).session){
         const {user}=ensure(await state.db.auth.getUser());
