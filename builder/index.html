@@ -1661,6 +1661,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
       w.style.setProperty('--wb-delay', num(a.delay, 0, 6, 0) + 's');
       w.style.setProperty('--wb-dur', num(a.dur, 0.2, 4, 0.9) + 's');
       if (a.ease && a.ease !== 'smooth') WB.setEase(w, a.ease);
+      if (a.out) { w.classList.add('wb-aout'); w.style.setProperty('--wb-eleave', WB.easeCss(a.eout && WB.EASES[a.eout] ? a.eout : 'easeIn')[0]); }
     }
     if (ctx.editor && (el.t === 'video' || el.t === 'map' || el.t === 'form')) {
       const sh = document.createElement('div'); sh.className = 'wb-shield'; w.appendChild(sh);
@@ -1679,6 +1680,9 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
     const L = document.createElement('div');
     L.className = 'wb-bg wb-anim-' + anim;
     L.style.setProperty('--wb-spd', { slow: 1.6, normal: 1, fast: 0.6 }[b.speed] || 1);
+    // photo easing: how each photo comes in and goes out (blank = the standard feel)
+    if (b.ein && WB.EASES[b.ein]) L.style.setProperty('--wb-ein', WB.easeCss(b.ein)[0]);
+    if (b.eout && WB.EASES[b.eout]) L.style.setProperty('--wb-eout', WB.easeCss(b.eout)[0]);
     const transparent = sec.overlay && (!b.type || b.type === 'color') && (!b.color || b.color === 'transparent');
     L.style.background = transparent ? 'transparent' : color(b.color, 'var(--c-bg)');
     if (b.type === 'gradient') {
@@ -1974,8 +1978,18 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
           if (e.isIntersecting && (e.intersectionRatio >= 0.12 || e.intersectionRect.height >= 80)) { e.target.classList.add(e.target.classList.contains('wb-sec') ? 'wb-seen' : 'wb-on'); io.unobserve(e.target); }
         });
       }, { root: opts.scroller || null, threshold: [0, 0.005, 0.01, 0.02, 0.04, 0.08, 0.12], rootMargin: '0px 0px -6% 0px' });
-      targets.forEach((n) => io.observe(n));
+      const leavers = Array.from(root.querySelectorAll('.wb-aout')).filter((n) => !n.closest('.wb-fx'));
+      targets.forEach((n) => { if (leavers.indexOf(n) < 0) io.observe(n); });
       offs.push(() => io.disconnect());
+      // "leave when scrolled past": eases out as it nears the edge of the screen, and back in when it returns
+      if (leavers.length) {
+        const io4 = new IntersectionObserver((ents) => ents.forEach((e) => {
+          const vis = e.isIntersecting && (e.intersectionRatio >= 0.3 || e.intersectionRect.height >= 120);
+          e.target.classList.toggle('wb-on', vis);
+        }), { root: opts.scroller || null, threshold: [0, 0.1, 0.2, 0.3, 0.45, 0.6], rootMargin: '-10% 0px -6% 0px' });
+        leavers.forEach((n) => io4.observe(n));
+        offs.push(() => io4.disconnect());
+      }
     } else targets.forEach((n) => n.classList.add(n.classList.contains('wb-sec') ? 'wb-seen' : 'wb-on'));
 
     root.querySelectorAll('.wb-bg[data-slides]').forEach((bg) => {
@@ -2799,13 +2813,13 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .wb-grad{position:absolute;inset:0}
 .wb-anim-gradient .wb-grad{background-size:300% 300%!important;animation:wbGrad calc(16s * var(--wb-spd)) ease infinite}
 @keyframes wbGrad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-.wb-bgimg{position:absolute;inset:0;background-size:cover;opacity:0;transition:opacity 1.8s ease}
-.wb-bgimg.on{opacity:1}
-.wb-anim-kenburns .wb-bgimg.on,.wb-anim-kenburns .wb-bgimg.prev{animation:wbKen calc(14s * var(--wb-spd)) linear both}
+.wb-bgimg{position:absolute;inset:0;background-size:cover;opacity:0;transition:opacity 1.8s var(--wb-eout,ease)}
+.wb-bgimg.on{opacity:1;transition-timing-function:var(--wb-ein,ease)}
+.wb-anim-kenburns .wb-bgimg.on,.wb-anim-kenburns .wb-bgimg.prev{animation:wbKen calc(14s * var(--wb-spd)) var(--wb-ein,linear) both}
 .wb-anim-kenburns .wb-bgimg:nth-child(even).on,.wb-anim-kenburns .wb-bgimg:nth-child(even).prev{animation-name:wbKen2}
 @keyframes wbKen{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.2) translate(-2.5%,-2%)}}
 @keyframes wbKen2{from{transform:scale(1.2) translate(2%,1.5%)}to{transform:scale(1.04) translate(0,0)}}
-.wb-anim-zoom .wb-bgimg.on{animation:wbZoom calc(3.2s * var(--wb-spd)) cubic-bezier(.2,.7,.2,1) both}
+.wb-anim-zoom .wb-bgimg.on{animation:wbZoom calc(3.2s * var(--wb-spd)) var(--wb-ein,cubic-bezier(.2,.7,.2,1)) both}
 @keyframes wbZoom{from{transform:scale(1.28);filter:blur(4px)}to{transform:scale(1);filter:none}}
 .wb-anim-parallax .wb-bgimg{top:-22%;bottom:-22%;will-change:transform}
 .wb-blob{position:absolute;width:62%;height:85%;border-radius:50%;filter:blur(90px);opacity:.5;animation:wbBlob calc(20s * var(--wb-spd)) ease-in-out infinite alternate}
@@ -2829,6 +2843,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
+.wb-aout:not(.wb-on){transition-delay:0s!important;transition-timing-function:var(--wb-eleave,ease-in)!important}
 .wb-look{position:relative;width:100%;height:100%;border-radius:var(--lk-r);overflow:visible}
 .wb-look-img{width:100%;height:100%;object-fit:cover;border-radius:var(--lk-r);display:block}
 .wb-look>.wb-ph{width:100%;height:100%;border-radius:var(--lk-r);flex-direction:column;gap:8px}
@@ -11702,7 +11717,27 @@ WB.AI_DEMO_PLAN = function (a) {
         node.style.setProperty('--wb-delay', '0s'); node.style.setProperty('--wb-dur', (an.dur || 0.9) + 's'); WB.setEase(node, an.ease || 'smooth');
         node.classList.remove('wb-on'); node.style.transition = 'none'; node.classList.add('wb-anim', 'wb-a-' + ty); void node.offsetWidth; node.style.transition = '';
         requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('wb-on')));
-        clearTimeout(node._try); node._try = setTimeout(() => { node.classList.remove('wb-anim', 'wb-a-' + ty, 'wb-on'); ['--wb-delay', '--wb-dur', '--wb-ease', '--wb-ease-o'].forEach((v) => node.style.removeProperty(v)); }, (an.dur || 0.9) * 1000 + 600);
+        const ms = (an.dur || 0.9) * 1000, done = () => { node.classList.remove('wb-anim', 'wb-a-' + ty, 'wb-on', 'wb-aout'); ['--wb-delay', '--wb-dur', '--wb-ease', '--wb-ease-o', '--wb-eleave'].forEach((v) => node.style.removeProperty(v)); };
+        clearTimeout(node._try);
+        if (an.out) node._try = setTimeout(() => { node.style.setProperty('--wb-eleave', WB.easeCss(an.eout || 'easeIn')[0]); node.classList.add('wb-aout'); node.classList.remove('wb-on'); node._try = setTimeout(() => { node.classList.add('wb-on'); node._try = setTimeout(done, ms + 400); }, ms + 500); }, ms + 900);
+        else node._try = setTimeout(done, ms + 600);
+        return;
+      }
+      if (a === 'bgtry' && sec) {
+        const L = document.querySelector('#cv .wb-sec[data-id="' + sec.id + '"] .wb-bg'); if (!L) return;
+        const bb = sec.bg || {};
+        ['ein', 'eout'].forEach((k) => { if (bb[k]) L.style.setProperty('--wb-' + k, WB.easeCss(bb[k])[0]); else L.style.removeProperty('--wb-' + k); });
+        const sl = L.querySelectorAll('.wb-bgimg'); if (!sl.length) return;
+        let i = Array.from(sl).findIndex((x) => x.classList.contains('on')); if (i < 0) i = 0;
+        const restart = (n) => { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; };
+        if (sl.length > 1) {
+          sl.forEach((x) => x.classList.remove('prev'));
+          sl[i].classList.remove('on'); sl[i].classList.add('prev');
+          const n = sl[(i + 1) % sl.length]; restart(n); n.classList.add('on');
+        } else {
+          const n = sl[0]; n.style.transition = 'none'; n.classList.remove('on'); void n.offsetWidth; n.style.transition = '';
+          requestAnimationFrame(() => requestAnimationFrame(() => { restart(n); n.classList.add('on'); }));
+        }
         return;
       }
       if (a === 'secdel' && sec) return sectionAction('del', sec);
@@ -12186,7 +12221,7 @@ WB.AI_DEMO_PLAN = function (a) {
         (t !== 'button' && t !== 'shape' && t !== 'heading' && t !== 'text' && t !== 'nav' ? row('Shadow', C.sel('el', 's.shadow', s.shadow || 'none', [['none', 'None'], ['soft', 'Soft'], ['strong', 'Strong'], ['glow', 'Glow']])) : '') +
         (t === 'image' || t === 'video' || t === 'map' ? row('Corners', C.range('el', 's.radius', s.radius == null || s.radius === 'theme' ? S.site.theme.radius : s.radius, 0, 300, 1, pxF)) : ''), true);
       const a = el.a || {};
-      h += grp('anim', 'Entrance animation', row('Effect', C.sel('el', 'a.type', a.type || 'none', ANIM_OPTS)) + (a.type && a.type !== 'none' ? row('Delay', C.range('el', 'a.delay', a.delay || 0, 0, 2.5, 0.1, secF)) + row('Duration', C.range('el', 'a.dur', a.dur || 0.9, 0.3, 2.5, 0.1, secF)) + row('Motion feel', C.sel('el', 'a.ease', a.ease || 'smooth', EASE_OPTS)) + '<div class="i-note" style="margin-top:0">' + (EASE_DESC[a.ease || 'smooth'] || '') + '</div><div class="pane" style="padding-top:2px"><button class="btn sm" data-ia="animtry">▶ Try it</button></div>' : '') + '<div class="i-note">Animations play when visitors scroll to this item. Press <b>Preview</b> to watch them.</div>');
+      h += grp('anim', 'Entrance animation', row('Effect', C.sel('el', 'a.type', a.type || 'none', ANIM_OPTS)) + (a.type && a.type !== 'none' ? row('Delay', C.range('el', 'a.delay', a.delay || 0, 0, 2.5, 0.1, secF)) + row('Duration', C.range('el', 'a.dur', a.dur || 0.9, 0.3, 2.5, 0.1, secF)) + row('Motion feel', C.sel('el', 'a.ease', a.ease || 'smooth', EASE_OPTS)) + '<div class="i-note" style="margin-top:0">' + (EASE_DESC[a.ease || 'smooth'] || '') + '</div>' + C.chk('el', 'a.out', a.out, 'Leave when scrolled past') + (a.out ? row('Leaving feel', C.sel('el', 'a.eout', a.eout || 'easeIn', EASE_OPTS)) + '<div class="i-note" style="margin-top:0">It eases out as visitors scroll away, and comes back when they scroll back. Use it on one or two items, not everything.</div>' : '') + '<div class="pane" style="padding-top:2px"><button class="btn sm" data-ia="animtry">▶ Try it</button></div>' : '') + '<div class="i-note">Animations play when visitors scroll to this item. Press <b>Preview</b> to watch them.</div>');
       h += '<div class="pane"><button class="btn sm ghost" data-ia="secsel">Select the whole section</button></div>';
       return h;
     }
@@ -12216,6 +12251,9 @@ WB.AI_DEMO_PLAN = function (a) {
       h += grp('sanim', 'Background animation', row('Effect', C.sel('sec', 'bg.anim', b.anim || 'none', BG_ANIMS)) +
         (b.anim && b.anim !== 'none' ? row('Speed', C.seg('sec', 'bg.speed', b.speed || 'normal', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])) : '') +
         (b.anim === 'curtain' ? row('Curtain colour', C.color('sec', 'bg.curtain', b.curtain || '@text')) : '') +
+        (b.type === 'image' && /^(kenburns|crossfade|zoom)$/.test(b.anim || '') ? row('Coming in', C.sel('sec', 'bg.ein', b.ein || '', [['', 'Standard']].concat(EASE_OPTS))) +
+          ((b.images || []).length > 1 ? row('Going out', C.sel('sec', 'bg.eout', b.eout || '', [['', 'Standard']].concat(EASE_OPTS))) : '<div class="i-note" style="margin-top:0">Add a second photo to set how each photo goes out.</div>') +
+          '<div class="pane" style="padding-top:2px"><button class="btn sm" data-ia="bgtry">▶ Try it</button></div>' : '') +
         '<div class="i-note">Like Restaurant Deluxe heroes: add photos and choose Ken Burns or Slideshow for a moving hero. Curtain and entrance effects show in Preview and on the live site.</div>');
       if (!isHeader && !isFooter) {
         const fx = (sec.fx && sec.fx.type) || 'none', hasImg = !!WB.fxTarget(sec) || WB.fxBg(sec), hasStory = (sec.els || []).some((e) => e.t === 'story');

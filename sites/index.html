@@ -977,6 +977,7 @@ body{min-height:100vh}
       w.style.setProperty('--wb-delay', num(a.delay, 0, 6, 0) + 's');
       w.style.setProperty('--wb-dur', num(a.dur, 0.2, 4, 0.9) + 's');
       if (a.ease && a.ease !== 'smooth') WB.setEase(w, a.ease);
+      if (a.out) { w.classList.add('wb-aout'); w.style.setProperty('--wb-eleave', WB.easeCss(a.eout && WB.EASES[a.eout] ? a.eout : 'easeIn')[0]); }
     }
     if (ctx.editor && (el.t === 'video' || el.t === 'map' || el.t === 'form')) {
       const sh = document.createElement('div'); sh.className = 'wb-shield'; w.appendChild(sh);
@@ -995,6 +996,9 @@ body{min-height:100vh}
     const L = document.createElement('div');
     L.className = 'wb-bg wb-anim-' + anim;
     L.style.setProperty('--wb-spd', { slow: 1.6, normal: 1, fast: 0.6 }[b.speed] || 1);
+    // photo easing: how each photo comes in and goes out (blank = the standard feel)
+    if (b.ein && WB.EASES[b.ein]) L.style.setProperty('--wb-ein', WB.easeCss(b.ein)[0]);
+    if (b.eout && WB.EASES[b.eout]) L.style.setProperty('--wb-eout', WB.easeCss(b.eout)[0]);
     const transparent = sec.overlay && (!b.type || b.type === 'color') && (!b.color || b.color === 'transparent');
     L.style.background = transparent ? 'transparent' : color(b.color, 'var(--c-bg)');
     if (b.type === 'gradient') {
@@ -1290,8 +1294,18 @@ body{min-height:100vh}
           if (e.isIntersecting && (e.intersectionRatio >= 0.12 || e.intersectionRect.height >= 80)) { e.target.classList.add(e.target.classList.contains('wb-sec') ? 'wb-seen' : 'wb-on'); io.unobserve(e.target); }
         });
       }, { root: opts.scroller || null, threshold: [0, 0.005, 0.01, 0.02, 0.04, 0.08, 0.12], rootMargin: '0px 0px -6% 0px' });
-      targets.forEach((n) => io.observe(n));
+      const leavers = Array.from(root.querySelectorAll('.wb-aout')).filter((n) => !n.closest('.wb-fx'));
+      targets.forEach((n) => { if (leavers.indexOf(n) < 0) io.observe(n); });
       offs.push(() => io.disconnect());
+      // "leave when scrolled past": eases out as it nears the edge of the screen, and back in when it returns
+      if (leavers.length) {
+        const io4 = new IntersectionObserver((ents) => ents.forEach((e) => {
+          const vis = e.isIntersecting && (e.intersectionRatio >= 0.3 || e.intersectionRect.height >= 120);
+          e.target.classList.toggle('wb-on', vis);
+        }), { root: opts.scroller || null, threshold: [0, 0.1, 0.2, 0.3, 0.45, 0.6], rootMargin: '-10% 0px -6% 0px' });
+        leavers.forEach((n) => io4.observe(n));
+        offs.push(() => io4.disconnect());
+      }
     } else targets.forEach((n) => n.classList.add(n.classList.contains('wb-sec') ? 'wb-seen' : 'wb-on'));
 
     root.querySelectorAll('.wb-bg[data-slides]').forEach((bg) => {
@@ -2115,13 +2129,13 @@ body{min-height:100vh}
 .wb-grad{position:absolute;inset:0}
 .wb-anim-gradient .wb-grad{background-size:300% 300%!important;animation:wbGrad calc(16s * var(--wb-spd)) ease infinite}
 @keyframes wbGrad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-.wb-bgimg{position:absolute;inset:0;background-size:cover;opacity:0;transition:opacity 1.8s ease}
-.wb-bgimg.on{opacity:1}
-.wb-anim-kenburns .wb-bgimg.on,.wb-anim-kenburns .wb-bgimg.prev{animation:wbKen calc(14s * var(--wb-spd)) linear both}
+.wb-bgimg{position:absolute;inset:0;background-size:cover;opacity:0;transition:opacity 1.8s var(--wb-eout,ease)}
+.wb-bgimg.on{opacity:1;transition-timing-function:var(--wb-ein,ease)}
+.wb-anim-kenburns .wb-bgimg.on,.wb-anim-kenburns .wb-bgimg.prev{animation:wbKen calc(14s * var(--wb-spd)) var(--wb-ein,linear) both}
 .wb-anim-kenburns .wb-bgimg:nth-child(even).on,.wb-anim-kenburns .wb-bgimg:nth-child(even).prev{animation-name:wbKen2}
 @keyframes wbKen{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.2) translate(-2.5%,-2%)}}
 @keyframes wbKen2{from{transform:scale(1.2) translate(2%,1.5%)}to{transform:scale(1.04) translate(0,0)}}
-.wb-anim-zoom .wb-bgimg.on{animation:wbZoom calc(3.2s * var(--wb-spd)) cubic-bezier(.2,.7,.2,1) both}
+.wb-anim-zoom .wb-bgimg.on{animation:wbZoom calc(3.2s * var(--wb-spd)) var(--wb-ein,cubic-bezier(.2,.7,.2,1)) both}
 @keyframes wbZoom{from{transform:scale(1.28);filter:blur(4px)}to{transform:scale(1);filter:none}}
 .wb-anim-parallax .wb-bgimg{top:-22%;bottom:-22%;will-change:transform}
 .wb-blob{position:absolute;width:62%;height:85%;border-radius:50%;filter:blur(90px);opacity:.5;animation:wbBlob calc(20s * var(--wb-spd)) ease-in-out infinite alternate}
@@ -2145,6 +2159,7 @@ body{min-height:100vh}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
+.wb-aout:not(.wb-on){transition-delay:0s!important;transition-timing-function:var(--wb-eleave,ease-in)!important}
 .wb-look{position:relative;width:100%;height:100%;border-radius:var(--lk-r);overflow:visible}
 .wb-look-img{width:100%;height:100%;object-fit:cover;border-radius:var(--lk-r);display:block}
 .wb-look>.wb-ph{width:100%;height:100%;border-radius:var(--lk-r);flex-direction:column;gap:8px}
