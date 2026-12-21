@@ -1043,7 +1043,7 @@ body{min-height:100vh}
     const b = sec.bg || {};
     const anim = WB.BG_ANIMS.indexOf(b.anim) >= 0 ? b.anim : 'none';
     const L = document.createElement('div');
-    L.className = 'wb-bg wb-anim-' + anim;
+    L.className = 'wb-bg wb-anim-' + anim + (anim === 'kenburns' && (b.kb === 'in' || b.kb === 'out') ? ' wb-kb-' + b.kb : '');
     L.style.setProperty('--wb-spd', { slow: 1.6, normal: 1, fast: 0.6 }[b.speed] || 1);
     // photo easing: how each photo comes in and goes out (blank = the standard feel)
     if (b.ein && WB.EASES[b.ein]) L.style.setProperty('--wb-ein', WB.easeCss(b.ein)[0]);
@@ -1063,6 +1063,8 @@ body{min-height:100vh}
         d.className = 'wb-bgimg' + (i === 0 ? ' on' : '');
         d.style.backgroundImage = cssUrl(u);
         d.style.backgroundPosition = num(b.fx, 0, 100, 50) + '% ' + num(b.fy, 0, 100, 50) + '%';
+        // the slow zoom heads for the focus point (Ken Burns "Zoom in" / "Pull back", and Zoom-in reveal)
+        d.style.transformOrigin = num(b.fx, 0, 100, 50) + '% ' + num(b.fy, 0, 100, 50) + '%';
         L.appendChild(d);
       });
       if (imgs.length > 1) L.dataset.slides = imgs.length;
@@ -2289,6 +2291,10 @@ body{min-height:100vh}
 .wb-anim-kenburns .wb-bgimg.on,.wb-anim-kenburns .wb-bgimg.prev{animation:wbKen calc(14s * var(--wb-spd)) var(--wb-ein,linear) both}
 .wb-anim-kenburns .wb-bgimg:nth-child(even).on,.wb-anim-kenburns .wb-bgimg:nth-child(even).prev{animation-name:wbKen2}
 @keyframes wbKen{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.2) translate(-2.5%,-2%)}}
+.wb-anim-kenburns.wb-kb-in .wb-bgimg.on,.wb-anim-kenburns.wb-kb-in .wb-bgimg.prev,.wb-anim-kenburns.wb-kb-in .wb-bgimg:nth-child(even).on,.wb-anim-kenburns.wb-kb-in .wb-bgimg:nth-child(even).prev{animation-name:wbKenIn}
+.wb-anim-kenburns.wb-kb-out .wb-bgimg.on,.wb-anim-kenburns.wb-kb-out .wb-bgimg.prev,.wb-anim-kenburns.wb-kb-out .wb-bgimg:nth-child(even).on,.wb-anim-kenburns.wb-kb-out .wb-bgimg:nth-child(even).prev{animation-name:wbKenOut}
+@keyframes wbKenIn{from{transform:scale(1.02)}to{transform:scale(1.32)}}
+@keyframes wbKenOut{from{transform:scale(1.32)}to{transform:scale(1.02)}}
 @keyframes wbKen2{from{transform:scale(1.2) translate(2%,1.5%)}to{transform:scale(1.04) translate(0,0)}}
 .wb-anim-zoom .wb-bgimg.on{animation:wbZoom calc(3.2s * var(--wb-spd)) var(--wb-ein,cubic-bezier(.2,.7,.2,1)) both}
 @keyframes wbZoom{from{transform:scale(1.28);filter:blur(4px)}to{transform:scale(1);filter:none}}

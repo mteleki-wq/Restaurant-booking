@@ -584,6 +584,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 @media(max-width:700px){.stk-sum{grid-template-columns:1fr 1fr}}
 
 .pop-bds{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 12px}.pop-bd{aspect-ratio:1;border-radius:8px;border:2px solid transparent;background:center/cover #222;cursor:pointer;padding:0}.pop-bd.on{border-color:var(--ui-acc,#8b5cf6)}
+.kb-pick{display:block;position:relative;width:100%;border:1px solid var(--ui-line);border-radius:10px;overflow:hidden;background:#222;cursor:crosshair;padding:0;margin:0 0 10px;line-height:0}.kb-pick img{display:block;width:100%;height:auto;pointer-events:none}.kb-pick i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45),0 0 0 9px rgba(139,92,246,.35);pointer-events:none}
 
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
@@ -1729,7 +1730,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
     const b = sec.bg || {};
     const anim = WB.BG_ANIMS.indexOf(b.anim) >= 0 ? b.anim : 'none';
     const L = document.createElement('div');
-    L.className = 'wb-bg wb-anim-' + anim;
+    L.className = 'wb-bg wb-anim-' + anim + (anim === 'kenburns' && (b.kb === 'in' || b.kb === 'out') ? ' wb-kb-' + b.kb : '');
     L.style.setProperty('--wb-spd', { slow: 1.6, normal: 1, fast: 0.6 }[b.speed] || 1);
     // photo easing: how each photo comes in and goes out (blank = the standard feel)
     if (b.ein && WB.EASES[b.ein]) L.style.setProperty('--wb-ein', WB.easeCss(b.ein)[0]);
@@ -1749,6 +1750,8 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
         d.className = 'wb-bgimg' + (i === 0 ? ' on' : '');
         d.style.backgroundImage = cssUrl(u);
         d.style.backgroundPosition = num(b.fx, 0, 100, 50) + '% ' + num(b.fy, 0, 100, 50) + '%';
+        // the slow zoom heads for the focus point (Ken Burns "Zoom in" / "Pull back", and Zoom-in reveal)
+        d.style.transformOrigin = num(b.fx, 0, 100, 50) + '% ' + num(b.fy, 0, 100, 50) + '%';
         L.appendChild(d);
       });
       if (imgs.length > 1) L.dataset.slides = imgs.length;
@@ -2975,6 +2978,10 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .wb-anim-kenburns .wb-bgimg.on,.wb-anim-kenburns .wb-bgimg.prev{animation:wbKen calc(14s * var(--wb-spd)) var(--wb-ein,linear) both}
 .wb-anim-kenburns .wb-bgimg:nth-child(even).on,.wb-anim-kenburns .wb-bgimg:nth-child(even).prev{animation-name:wbKen2}
 @keyframes wbKen{from{transform:scale(1.03) translate(0,0)}to{transform:scale(1.2) translate(-2.5%,-2%)}}
+.wb-anim-kenburns.wb-kb-in .wb-bgimg.on,.wb-anim-kenburns.wb-kb-in .wb-bgimg.prev,.wb-anim-kenburns.wb-kb-in .wb-bgimg:nth-child(even).on,.wb-anim-kenburns.wb-kb-in .wb-bgimg:nth-child(even).prev{animation-name:wbKenIn}
+.wb-anim-kenburns.wb-kb-out .wb-bgimg.on,.wb-anim-kenburns.wb-kb-out .wb-bgimg.prev,.wb-anim-kenburns.wb-kb-out .wb-bgimg:nth-child(even).on,.wb-anim-kenburns.wb-kb-out .wb-bgimg:nth-child(even).prev{animation-name:wbKenOut}
+@keyframes wbKenIn{from{transform:scale(1.02)}to{transform:scale(1.32)}}
+@keyframes wbKenOut{from{transform:scale(1.32)}to{transform:scale(1.02)}}
 @keyframes wbKen2{from{transform:scale(1.2) translate(2%,1.5%)}to{transform:scale(1.04) translate(0,0)}}
 .wb-anim-zoom .wb-bgimg.on{animation:wbZoom calc(3.2s * var(--wb-spd)) var(--wb-ein,cubic-bezier(.2,.7,.2,1)) both}
 @keyframes wbZoom{from{transform:scale(1.28);filter:blur(4px)}to{transform:scale(1);filter:none}}
@@ -11974,6 +11981,10 @@ WB.AI_DEMO_PLAN = function (a) {
         else node._try = setTimeout(done, ms + 600);
         return;
       }
+      if (a === 'kbpick' && sec) {
+        const r = b.getBoundingClientRect(), x = Math.round(Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100))), y = Math.round(Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100)));
+        return change(() => { sec.bg = Object.assign({}, sec.bg, { fx: x, fy: y }); });
+      }
       if (a === 'bgtry' && sec) {
         const L = document.querySelector('#cv .wb-sec[data-id="' + sec.id + '"] .wb-bg'); if (!L) return;
         const bb = sec.bg || {};
@@ -12538,12 +12549,15 @@ WB.AI_DEMO_PLAN = function (a) {
       if (b.type === 'image') {
         bg += '<div class="i-imgs">' + (b.images || []).map((u, i) => '<div style="background-image:url(&quot;' + esc(u) + '&quot;)"><button data-ia="bgdel" data-i="' + i + '" title="Remove">✕</button></div>').join('') + '</div>' +
           '<button class="btn sm pri" data-ia="bgadd">' + I('image') + 'Add photos</button><div class="i-note">Add 2 or more photos for a slideshow.</div>' +
+          ((b.images || [])[0] ? '<div class="i-note" style="margin:8px 0 6px"><b>Focus point:</b> tap the photo where it matters most, like the dish or a face. The photo keeps it in view' + (b.anim === 'kenburns' || b.anim === 'zoom' ? ', and the slow zoom heads for it' : '') + '.</div>' +
+            '<button type="button" class="kb-pick" data-ia="kbpick" title="Tap to set the focus point"><img src="' + esc(b.images[0]) + '" alt=""><i style="left:' + (b.fx == null ? 50 : b.fx) + '%;top:' + (b.fy == null ? 50 : b.fy) + '%"></i></button>' : '') +
           row('Focus left/right', C.range('sec', 'bg.fx', b.fx == null ? 50 : b.fx, 0, 100, 1, '%')) + row('Focus up/down', C.range('sec', 'bg.fy', b.fy == null ? 50 : b.fy, 0, 100, 1, '%'));
       }
       bg += row('Darken', C.range('sec', 'bg.overlay', b.overlay || 0, 0, 0.9, 0.05, pctF)) +
         (b.overlay ? row('Shade colour', C.color('sec', 'bg.ovColor', b.ovColor || '#000000')) + row('Shade style', C.sel('sec', 'bg.ovStyle', b.ovStyle || 'flat', [['flat', 'Even'], ['fade', 'Darker at bottom'], ['side', 'Darker on the left']])) : '');
       h += grp('sbg', 'Background', bg);
       h += grp('sanim', 'Background animation', row('Effect', C.sel('sec', 'bg.anim', b.anim || 'none', BG_ANIMS)) +
+        (b.anim === 'kenburns' ? row('Move', C.sel('sec', 'bg.kb', b.kb || 'drift', [['drift', 'Gentle drift (as before)'], ['in', 'Zoom in to the focus point'], ['out', 'Start close, pull back to the whole photo']])) : '') +
         (b.anim && b.anim !== 'none' ? row('Speed', C.seg('sec', 'bg.speed', b.speed || 'normal', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])) : '') +
         (b.anim === 'curtain' ? row('Curtain colour', C.color('sec', 'bg.curtain', b.curtain || '@text')) : '') +
         (b.type === 'image' && /^(kenburns|crossfade|zoom)$/.test(b.anim || '') ? row('Coming in', C.sel('sec', 'bg.ein', b.ein || '', [['', 'Standard']].concat(EASE_OPTS))) +
