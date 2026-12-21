@@ -1717,7 +1717,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
     }
     return w;
   }
-  const ANIMS = ['fade', 'fadeUp', 'fadeDown', 'slideLeft', 'slideRight', 'zoomIn', 'blurIn', 'flipUp', 'letters', 'countUp'];
+  const ANIMS = ['fade', 'fadeUp', 'fadeDown', 'slideLeft', 'slideRight', 'zoomIn', 'blurIn', 'flipUp', 'letters', 'countUp', 'revCircle', 'revWipe', 'revBlinds', 'revUp', 'revSplit'];
   WB.ANIMS = ANIMS;
   WB.renderEl = renderEl;
 
@@ -2968,6 +2968,17 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .wb-a-blurIn{filter:blur(14px);transform:scale(1.04)}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
+/* shaped reveals: the item appears through a shape (on its content, so the item itself still counts as on screen) */
+@property --wbb{syntax:'<percentage>';inherits:false;initial-value:0%}
+.wb-a-revCircle,.wb-a-revWipe,.wb-a-revBlinds,.wb-a-revUp,.wb-a-revSplit{opacity:1}
+.wb-a-revCircle>.wb-c,.wb-a-revWipe>.wb-c,.wb-a-revBlinds>.wb-c,.wb-a-revUp>.wb-c,.wb-a-revSplit>.wb-c{transition:clip-path var(--wb-dur,.9s) var(--wb-ease,cubic-bezier(.2,.7,.2,1)) var(--wb-delay,0s),--wbb var(--wb-dur,.9s) var(--wb-ease,cubic-bezier(.2,.7,.2,1)) var(--wb-delay,0s)}
+.wb-aout:not(.wb-on)>.wb-c{transition-delay:0s!important;transition-timing-function:var(--wb-eleave,ease-in)!important}
+.wb-a-revCircle>.wb-c{clip-path:circle(0% at 50% 50%)}.wb-a-revCircle.wb-on>.wb-c{clip-path:circle(75% at 50% 50%)}
+.wb-a-revWipe>.wb-c{clip-path:polygon(0 0,0 0,-30% 100%,-30% 100%)}.wb-a-revWipe.wb-on>.wb-c{clip-path:polygon(0 0,130% 0,100% 100%,-30% 100%)}
+.wb-a-revUp>.wb-c{clip-path:inset(100% 0 0 0)}.wb-a-revUp.wb-on>.wb-c{clip-path:inset(0 0 0 0)}
+.wb-a-revSplit>.wb-c{clip-path:inset(0 50% 0 50%)}.wb-a-revSplit.wb-on>.wb-c{clip-path:inset(0 0 0 0)}
+.wb-a-revBlinds>.wb-c{--wbb:0%;-webkit-mask-image:linear-gradient(90deg,#000 var(--wbb),transparent var(--wbb));mask-image:linear-gradient(90deg,#000 var(--wbb),transparent var(--wbb));-webkit-mask-size:12.5% 100%;mask-size:12.5% 100%}
+.wb-a-revBlinds.wb-on>.wb-c{--wbb:101%}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
 .wb-aout:not(.wb-on){transition-delay:0s!important;transition-timing-function:var(--wb-eleave,ease-in)!important}
 .wb-look{position:relative;width:100%;height:100%;border-radius:var(--lk-r);overflow:visible}
@@ -11964,7 +11975,7 @@ WB.AI_DEMO_PLAN = function (a) {
     const TYPE_NAME = { spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
-    const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)']];
+    const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)'], ['revCircle', 'Reveal: circle grows'], ['revWipe', 'Reveal: diagonal wipe'], ['revBlinds', 'Reveal: blinds'], ['revUp', 'Reveal: curtain up'], ['revSplit', 'Reveal: open from the middle']];
     function elementPanel(el, sec) {
       const s = el.s || {}, t = el.t, mob = S.device === 'mobile';
       let h = '<div class="insp-h"><b>' + TYPE_NAME[t] + '</b><span class="tag">' + (mob ? 'Phone' : 'Desktop') + '</span><button class="ic" data-ia="eldup" title="Duplicate">' + I('copy') + '</button><button class="ic" data-ia="eldel" title="Delete">' + I('trash') + '</button></div>';

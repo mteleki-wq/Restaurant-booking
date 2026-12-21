@@ -1031,7 +1031,7 @@ body{min-height:100vh}
     }
     return w;
   }
-  const ANIMS = ['fade', 'fadeUp', 'fadeDown', 'slideLeft', 'slideRight', 'zoomIn', 'blurIn', 'flipUp', 'letters', 'countUp'];
+  const ANIMS = ['fade', 'fadeUp', 'fadeDown', 'slideLeft', 'slideRight', 'zoomIn', 'blurIn', 'flipUp', 'letters', 'countUp', 'revCircle', 'revWipe', 'revBlinds', 'revUp', 'revSplit'];
   WB.ANIMS = ANIMS;
   WB.renderEl = renderEl;
 
@@ -2282,6 +2282,17 @@ body{min-height:100vh}
 .wb-a-blurIn{filter:blur(14px);transform:scale(1.04)}
 .wb-a-flipUp{transform:perspective(700px) rotateX(40deg) translateY(30px);transform-origin:50% 100%}
 .wb-a-letters{opacity:1}
+/* shaped reveals: the item appears through a shape (on its content, so the item itself still counts as on screen) */
+@property --wbb{syntax:'<percentage>';inherits:false;initial-value:0%}
+.wb-a-revCircle,.wb-a-revWipe,.wb-a-revBlinds,.wb-a-revUp,.wb-a-revSplit{opacity:1}
+.wb-a-revCircle>.wb-c,.wb-a-revWipe>.wb-c,.wb-a-revBlinds>.wb-c,.wb-a-revUp>.wb-c,.wb-a-revSplit>.wb-c{transition:clip-path var(--wb-dur,.9s) var(--wb-ease,cubic-bezier(.2,.7,.2,1)) var(--wb-delay,0s),--wbb var(--wb-dur,.9s) var(--wb-ease,cubic-bezier(.2,.7,.2,1)) var(--wb-delay,0s)}
+.wb-aout:not(.wb-on)>.wb-c{transition-delay:0s!important;transition-timing-function:var(--wb-eleave,ease-in)!important}
+.wb-a-revCircle>.wb-c{clip-path:circle(0% at 50% 50%)}.wb-a-revCircle.wb-on>.wb-c{clip-path:circle(75% at 50% 50%)}
+.wb-a-revWipe>.wb-c{clip-path:polygon(0 0,0 0,-30% 100%,-30% 100%)}.wb-a-revWipe.wb-on>.wb-c{clip-path:polygon(0 0,130% 0,100% 100%,-30% 100%)}
+.wb-a-revUp>.wb-c{clip-path:inset(100% 0 0 0)}.wb-a-revUp.wb-on>.wb-c{clip-path:inset(0 0 0 0)}
+.wb-a-revSplit>.wb-c{clip-path:inset(0 50% 0 50%)}.wb-a-revSplit.wb-on>.wb-c{clip-path:inset(0 0 0 0)}
+.wb-a-revBlinds>.wb-c{--wbb:0%;-webkit-mask-image:linear-gradient(90deg,#000 var(--wbb),transparent var(--wbb));mask-image:linear-gradient(90deg,#000 var(--wbb),transparent var(--wbb));-webkit-mask-size:12.5% 100%;mask-size:12.5% 100%}
+.wb-a-revBlinds.wb-on>.wb-c{--wbb:101%}
 .wb-anim.wb-on{opacity:1;transform:none;filter:none}
 .wb-aout:not(.wb-on){transition-delay:0s!important;transition-timing-function:var(--wb-eleave,ease-in)!important}
 .wb-look{position:relative;width:100%;height:100%;border-radius:var(--lk-r);overflow:visible}
