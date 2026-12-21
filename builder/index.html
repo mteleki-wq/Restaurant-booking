@@ -148,7 +148,7 @@ a{color:var(--ui-a2)}
 .sel-sm{background:#0f0f19;border:1px solid var(--ui-line);border-radius:9px;padding:7px 9px;font-size:13px;max-width:150px}
 .ed-left,.ed-right{background:var(--ui-p);overflow:auto;min-height:0}
 .ed-left{grid-area:left;border-right:1px solid var(--ui-line);display:flex;flex-direction:column}
-.ed-right{grid-area:right;border-left:1px solid var(--ui-line)}
+.ed-right{grid-area:right;border-left:1px solid var(--ui-line);padding-bottom:84px}
 .tabs{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--ui-line);position:sticky;top:0;background:var(--ui-p);z-index:2}
 .tabs button{border:0;background:none;padding:10px 0 9px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;font-weight:600;color:var(--ui-m);border-bottom:2px solid transparent}
 .tabs button.on{color:#fff;border-bottom-color:var(--ui-a)}
@@ -1824,7 +1824,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
           bd.textContent = '✨ ' + WB.FX_NAME[fx] + ' · plays as visitors scroll (Preview)';
           S.appendChild(bd);
         }
-      } else if (fx === 'words' || (fx === 'story' ? (sec.els || []).some((e) => e.t === 'story') : big)) {
+      } else if (fx === 'words' || (fx === 'story' ? (sec.els || []).some((e) => e.t === 'story') : big || WB.fxBg(sec))) {
         const st = document.createElement('div');
         st.className = 'wb-fxs';
         st.style.height = S.style.height;
@@ -1835,6 +1835,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
         S.dataset.fx = fx;
         S.dataset.fxlen = { short: 0.6, normal: 1, long: 1.6 }[sec.fx.len] || 1;
         if (big && fx !== 'story') S.dataset.fxt = big.id;
+        else if (!big && WB.fxBg(sec) && fx !== 'story' && fx !== 'words') S.dataset.fxt = 'bg';
       }
     }
     return S;
@@ -1853,6 +1854,8 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
     (sec.els || []).forEach((e) => { if (e.t !== 'image') return; const a = (e.w || 0) * (e.h || 0); if (a > area) { area = a; best = e; } });
     return best;
   };
+  // no photo placed on the canvas? the showcase plays on the section's background photos instead
+  WB.fxBg = function (sec) { const b = sec.bg || {}; return b.type === 'image' && (b.images || []).some(Boolean); };
   WB.renderSection = renderSection;
 
   WB.computeK = function (width, device) {
@@ -2124,13 +2127,18 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
       const ease = (v) => v * v * (3 - 2 * v);
       const items = fxs.map((S) => {
         const st = S.firstElementChild, inn = st.querySelector('.wb-in'), type = S.dataset.fx;
-        const T = S.dataset.fxt ? inn.querySelector('.wb-el[data-id="' + S.dataset.fxt + '"]') : null;
+        const isBg = S.dataset.fxt === 'bg';
+        const T = isBg ? st.querySelector(':scope > .wb-bg') : S.dataset.fxt ? inn.querySelector('.wb-el[data-id="' + S.dataset.fxt + '"]') : null;
         const others = Array.from(inn.children).filter((n) => n !== T && (n.classList.contains('wb-el') || n.classList.contains('wb-fg')));
         // the scroll drives these now: show them in their final state and let the effect fade them
         Array.from(inn.querySelectorAll('.wb-anim')).concat(Array.from(inn.querySelectorAll('.wb-ch'))).forEach((n) => { n.classList.add('wb-on'); n.style.transition = 'none'; });
         others.forEach((n) => { n.style.transition = 'none'; n.style.willChange = 'opacity,transform'; });
-        const it = { S, st, inn, T, others: type === 'story' ? [] : others, type, words: [], stories: Array.from(inn.querySelectorAll('.wb-story')) };
-        if (T) {
+        const it = { S, st, inn, T, bg: isBg && !!T, others: type === 'story' ? [] : others, type, words: [], stories: Array.from(inn.querySelectorAll('.wb-story')) };
+        if (it.bg) {
+          T.classList.add('wb-fxt'); T.style.transition = 'none'; st.style.background = '#000';
+          if (type === 'spot') { const sw = document.createElement('i'); sw.className = 'wb-fx-sweep wb-fx-sweepbg'; sw.innerHTML = '<b></b>'; T.appendChild(sw); it.sweep = sw.firstChild; }
+          if (type === 'tilt') T.style.transformOrigin = '50% 100%';
+        } else if (T) {
           T.classList.add('wb-fxt'); T.style.transition = 'none';
           if (type === 'spot') {
             const g = document.createElement('i'); g.className = 'wb-fx-glow'; T.insertBefore(g, T.firstChild); it.glow = g;
@@ -2170,7 +2178,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
           it.stick = Math.min(0, v - H);
           it.st.style.top = it.stick + 'px';
           it.k = parseFloat(it.inn.dataset.k) || 1;
-          if (it.T) {
+          if (it.T && !it.bg) {
             const old = it.T.style.transform; it.T.style.transform = 'none';
             const r = it.T.getBoundingClientRect(), s = it.st.getBoundingClientRect();
             it.T.style.transform = old;
@@ -2189,7 +2197,25 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
           if (top > vh() + 200 || top < -(it.S.offsetHeight + 200)) return;
           const p = clamp((it.stick - top) / Math.max(1, it.extra));
           const T = it.T;
-          if (it.type === 'zoom' && T) {
+          if (it.bg) {
+            // background photo: zoom settles in, spotlight lights it up, 3D rise tips it flat
+            if (it.type === 'zoom') {
+              const q = 1 - ease(ph(p, 0, 0.7));
+              T.style.transform = q > 0.001 ? 'scale(' + (1 + 0.45 * q).toFixed(4) + ')' : '';
+              fade(it, ease(ph(p, 0.45, 0.9)));
+            } else if (it.type === 'spot') {
+              const e = ease(ph(p, 0, 0.75));
+              T.style.filter = e < 1 ? 'brightness(' + (0.1 + 0.9 * e).toFixed(3) + ') saturate(' + (0.5 + 0.5 * e).toFixed(3) + ')' : '';
+              T.style.transform = e < 1 ? 'scale(' + (1.12 - 0.12 * e).toFixed(4) + ')' : '';
+              if (it.sweep) it.sweep.style.transform = 'translateX(' + (-160 + 420 * ph(p, 0.3, 0.85)).toFixed(1) + '%) skewX(-14deg)';
+              fade(it, ease(ph(p, 0.45, 0.9)));
+            } else if (it.type === 'tilt') {
+              const q = 1 - ease(ph(p, 0, 0.8));
+              T.style.transform = q > 0.001 ? 'perspective(1400px) rotateX(' + (24 * q).toFixed(2) + 'deg) scale(' + (1 + 0.5 * q).toFixed(4) + ')' : '';
+              T.style.opacity = (0.35 + 0.65 * (1 - q)).toFixed(3);
+              fade(it, ease(ph(p, 0.5, 0.95)));
+            }
+          } else if (it.type === 'zoom' && T) {
             const e = ease(ph(p, 0, 0.7)), q = 1 - e;
             T.style.transform = q > 0.001 ? 'translate(' + (it.dx * q).toFixed(1) + 'px,' + (it.dy * q).toFixed(1) + 'px) scale(' + (1 + (it.cover - 1) * q).toFixed(4) + ')' : '';
             T.style.zIndex = q > 0.001 ? 900 : '';
@@ -2842,6 +2868,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .wb-fxt{will-change:transform}
 .wb-fx-glow{position:absolute;left:-30%;top:-30%;right:-30%;bottom:-30%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c-accent) 75%,transparent),color-mix(in srgb,var(--c-accent2) 30%,transparent) 55%,transparent 72%);filter:blur(24px);opacity:0;z-index:-1;pointer-events:none}
 .wb-fx-sweep{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.wb-fx-sweepbg b{width:28%;opacity:.45}
 .wb-fx-sweep b{position:absolute;top:-30%;bottom:-30%;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);mix-blend-mode:soft-light;transform:translateX(-160%) skewX(-14deg)}
 .wb-fw{transition:opacity .12s linear}
 /* highlights gallery */
@@ -12191,12 +12218,12 @@ WB.AI_DEMO_PLAN = function (a) {
         (b.anim === 'curtain' ? row('Curtain colour', C.color('sec', 'bg.curtain', b.curtain || '@text')) : '') +
         '<div class="i-note">Like Restaurant Deluxe heroes: add photos and choose Ken Burns or Slideshow for a moving hero. Curtain and entrance effects show in Preview and on the live site.</div>');
       if (!isHeader && !isFooter) {
-        const fx = (sec.fx && sec.fx.type) || 'none', hasImg = !!WB.fxTarget(sec), hasStory = (sec.els || []).some((e) => e.t === 'story');
+        const fx = (sec.fx && sec.fx.type) || 'none', hasImg = !!WB.fxTarget(sec) || WB.fxBg(sec), hasStory = (sec.els || []).some((e) => e.t === 'story');
         h += grp('sfx', '✨ Showcase on scroll', row('Effect', C.sel('sec', 'fx.type', fx, hasStory ? FX_OPTS.concat([['story', 'Scroll story']]) : FX_OPTS)) +
           (fx !== 'none' ? row('Length', C.seg('sec', 'fx.len', (sec.fx && sec.fx.len) || 'normal', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']])) : '') +
-          (fx !== 'none' && fx !== 'words' && fx !== 'story' && !hasImg ? '<div class="i-note" style="color:#b45309"><b>Add a photo to this section</b> — the effect plays on the biggest photo here, like your product.</div>' : '') +
+          (fx !== 'none' && fx !== 'words' && fx !== 'story' && !hasImg ? '<div class="i-note" style="color:#b45309"><b>This effect needs a photo.</b> Add an <b>Image</b> to this section (like your product), or choose <b>Photos</b> under Background.</div>' : '') +
           '<div class="i-note">' + (FX_HELP[fx] ? '<b>' + FX_HELP[fx] + '</b><br>' : '') + 'Inspired by Apple product pages: the section holds still while visitors scroll and your product comes to life. ' +
-          (fx === 'words' || fx === 'none' || fx === 'story' ? '' : 'It plays on the <b>biggest photo</b> in this section; a product photo on a plain or dark background looks best. ') +
+          (fx === 'words' || fx === 'none' || fx === 'story' ? '' : (WB.fxTarget(sec) ? 'It plays on the <b>biggest photo</b> in this section; a product photo on a plain or dark background looks best. ' : WB.fxBg(sec) ? 'It plays on this section\'s <b>background photo</b>. To feature a product instead, add an <b>Image</b> to the section. ' : 'It plays on the <b>biggest photo</b> in this section. ')) +
           'Press <b>Preview</b> and scroll to watch it. Ready-made examples are in the <b>Add</b> tab under <b>Showcase ✨</b>.</div>');
       }
       return h;
@@ -13876,6 +13903,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     '#wbh .hf{background:#1c1c28;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:12px}#wbh .hf textarea,#wbh .hf input{width:100%;box-sizing:border-box;margin-top:6px;background:#0f0f17;border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;padding:8px 10px;font:13.5px Inter,system-ui,sans-serif}#wbh .hf textarea{min-height:70px;resize:vertical}#wbh .hf .r{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}#wbh .hf .r button{border:0;border-radius:10px;padding:8px 12px;font-weight:600;cursor:pointer}' +
     '#wbh .dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#9d9ab8;animation:wbhD 1s infinite}#wbh .dots span:nth-child(2){animation-delay:.15s}#wbh .dots span:nth-child(3){animation-delay:.3s}@keyframes wbhD{50%{opacity:.25}}' +
     '.wb-glow{position:relative;z-index:5;outline:3px solid #a78bfa!important;outline-offset:3px;border-radius:10px;animation:wbGlow 1.1s ease-in-out infinite}@keyframes wbGlow{50%{outline-color:#22d3ee;box-shadow:0 0 0 6px rgba(34,211,238,.25),0 0 24px rgba(139,92,246,.8)}}' +
+    'body:has(.ed) #wbh-b{right:318px;bottom:16px}body:has(.ed) #wbh{right:318px;bottom:80px}@media(max-width:820px){body:has(.ed) #wbh-b{right:12px;bottom:12px}body:has(.ed) #wbh{right:12px}}' +
     '@media(max-width:560px){#wbh{right:12px;bottom:78px;height:70vh}#wbh-b{right:12px;bottom:12px}#wbh-b span{display:none}#wbh-b{padding:0 14px}}';
 
   let msgs = [], open = false, busy = false, box = null, btn = null;

@@ -1140,7 +1140,7 @@ body{min-height:100vh}
           bd.textContent = '✨ ' + WB.FX_NAME[fx] + ' · plays as visitors scroll (Preview)';
           S.appendChild(bd);
         }
-      } else if (fx === 'words' || (fx === 'story' ? (sec.els || []).some((e) => e.t === 'story') : big)) {
+      } else if (fx === 'words' || (fx === 'story' ? (sec.els || []).some((e) => e.t === 'story') : big || WB.fxBg(sec))) {
         const st = document.createElement('div');
         st.className = 'wb-fxs';
         st.style.height = S.style.height;
@@ -1151,6 +1151,7 @@ body{min-height:100vh}
         S.dataset.fx = fx;
         S.dataset.fxlen = { short: 0.6, normal: 1, long: 1.6 }[sec.fx.len] || 1;
         if (big && fx !== 'story') S.dataset.fxt = big.id;
+        else if (!big && WB.fxBg(sec) && fx !== 'story' && fx !== 'words') S.dataset.fxt = 'bg';
       }
     }
     return S;
@@ -1169,6 +1170,8 @@ body{min-height:100vh}
     (sec.els || []).forEach((e) => { if (e.t !== 'image') return; const a = (e.w || 0) * (e.h || 0); if (a > area) { area = a; best = e; } });
     return best;
   };
+  // no photo placed on the canvas? the showcase plays on the section's background photos instead
+  WB.fxBg = function (sec) { const b = sec.bg || {}; return b.type === 'image' && (b.images || []).some(Boolean); };
   WB.renderSection = renderSection;
 
   WB.computeK = function (width, device) {
@@ -1440,13 +1443,18 @@ body{min-height:100vh}
       const ease = (v) => v * v * (3 - 2 * v);
       const items = fxs.map((S) => {
         const st = S.firstElementChild, inn = st.querySelector('.wb-in'), type = S.dataset.fx;
-        const T = S.dataset.fxt ? inn.querySelector('.wb-el[data-id="' + S.dataset.fxt + '"]') : null;
+        const isBg = S.dataset.fxt === 'bg';
+        const T = isBg ? st.querySelector(':scope > .wb-bg') : S.dataset.fxt ? inn.querySelector('.wb-el[data-id="' + S.dataset.fxt + '"]') : null;
         const others = Array.from(inn.children).filter((n) => n !== T && (n.classList.contains('wb-el') || n.classList.contains('wb-fg')));
         // the scroll drives these now: show them in their final state and let the effect fade them
         Array.from(inn.querySelectorAll('.wb-anim')).concat(Array.from(inn.querySelectorAll('.wb-ch'))).forEach((n) => { n.classList.add('wb-on'); n.style.transition = 'none'; });
         others.forEach((n) => { n.style.transition = 'none'; n.style.willChange = 'opacity,transform'; });
-        const it = { S, st, inn, T, others: type === 'story' ? [] : others, type, words: [], stories: Array.from(inn.querySelectorAll('.wb-story')) };
-        if (T) {
+        const it = { S, st, inn, T, bg: isBg && !!T, others: type === 'story' ? [] : others, type, words: [], stories: Array.from(inn.querySelectorAll('.wb-story')) };
+        if (it.bg) {
+          T.classList.add('wb-fxt'); T.style.transition = 'none'; st.style.background = '#000';
+          if (type === 'spot') { const sw = document.createElement('i'); sw.className = 'wb-fx-sweep wb-fx-sweepbg'; sw.innerHTML = '<b></b>'; T.appendChild(sw); it.sweep = sw.firstChild; }
+          if (type === 'tilt') T.style.transformOrigin = '50% 100%';
+        } else if (T) {
           T.classList.add('wb-fxt'); T.style.transition = 'none';
           if (type === 'spot') {
             const g = document.createElement('i'); g.className = 'wb-fx-glow'; T.insertBefore(g, T.firstChild); it.glow = g;
@@ -1486,7 +1494,7 @@ body{min-height:100vh}
           it.stick = Math.min(0, v - H);
           it.st.style.top = it.stick + 'px';
           it.k = parseFloat(it.inn.dataset.k) || 1;
-          if (it.T) {
+          if (it.T && !it.bg) {
             const old = it.T.style.transform; it.T.style.transform = 'none';
             const r = it.T.getBoundingClientRect(), s = it.st.getBoundingClientRect();
             it.T.style.transform = old;
@@ -1505,7 +1513,25 @@ body{min-height:100vh}
           if (top > vh() + 200 || top < -(it.S.offsetHeight + 200)) return;
           const p = clamp((it.stick - top) / Math.max(1, it.extra));
           const T = it.T;
-          if (it.type === 'zoom' && T) {
+          if (it.bg) {
+            // background photo: zoom settles in, spotlight lights it up, 3D rise tips it flat
+            if (it.type === 'zoom') {
+              const q = 1 - ease(ph(p, 0, 0.7));
+              T.style.transform = q > 0.001 ? 'scale(' + (1 + 0.45 * q).toFixed(4) + ')' : '';
+              fade(it, ease(ph(p, 0.45, 0.9)));
+            } else if (it.type === 'spot') {
+              const e = ease(ph(p, 0, 0.75));
+              T.style.filter = e < 1 ? 'brightness(' + (0.1 + 0.9 * e).toFixed(3) + ') saturate(' + (0.5 + 0.5 * e).toFixed(3) + ')' : '';
+              T.style.transform = e < 1 ? 'scale(' + (1.12 - 0.12 * e).toFixed(4) + ')' : '';
+              if (it.sweep) it.sweep.style.transform = 'translateX(' + (-160 + 420 * ph(p, 0.3, 0.85)).toFixed(1) + '%) skewX(-14deg)';
+              fade(it, ease(ph(p, 0.45, 0.9)));
+            } else if (it.type === 'tilt') {
+              const q = 1 - ease(ph(p, 0, 0.8));
+              T.style.transform = q > 0.001 ? 'perspective(1400px) rotateX(' + (24 * q).toFixed(2) + 'deg) scale(' + (1 + 0.5 * q).toFixed(4) + ')' : '';
+              T.style.opacity = (0.35 + 0.65 * (1 - q)).toFixed(3);
+              fade(it, ease(ph(p, 0.5, 0.95)));
+            }
+          } else if (it.type === 'zoom' && T) {
             const e = ease(ph(p, 0, 0.7)), q = 1 - e;
             T.style.transform = q > 0.001 ? 'translate(' + (it.dx * q).toFixed(1) + 'px,' + (it.dy * q).toFixed(1) + 'px) scale(' + (1 + (it.cover - 1) * q).toFixed(4) + ')' : '';
             T.style.zIndex = q > 0.001 ? 900 : '';
@@ -2158,6 +2184,7 @@ body{min-height:100vh}
 .wb-fxt{will-change:transform}
 .wb-fx-glow{position:absolute;left:-30%;top:-30%;right:-30%;bottom:-30%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c-accent) 75%,transparent),color-mix(in srgb,var(--c-accent2) 30%,transparent) 55%,transparent 72%);filter:blur(24px);opacity:0;z-index:-1;pointer-events:none}
 .wb-fx-sweep{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.wb-fx-sweepbg b{width:28%;opacity:.45}
 .wb-fx-sweep b{position:absolute;top:-30%;bottom:-30%;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);mix-blend-mode:soft-light;transform:translateX(-160%) skewX(-14deg)}
 .wb-fw{transition:opacity .12s linear}
 /* highlights gallery */
