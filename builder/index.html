@@ -1198,7 +1198,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
         const href = resolveHref(s.href, ctx);
         c = document.createElement(href && !ctx.editor ? 'a' : 'div');
         if (c.tagName === 'A') { c.href = href; if (/^https?:/i.test(href)) { c.target = '_blank'; c.rel = 'noopener'; } }
-        c.className = 'wb-c wb-img' + (s.hover === 'zoom' ? ' wb-hv-zoom' : '');
+        c.className = 'wb-c wb-img' + (['zoom', 'tilt', 'lift', 'color'].indexOf(s.hover) >= 0 ? ' wb-hv-' + s.hover : '') + (s.filter === 'b2c' ? ' wb-b2c' : '') + (s.filter === 'duo' ? ' wb-duo' : '');
         c.style.cssText = boxCss(Object.assign({ radius: 'theme' }, s));
         const src = safeImg(ci.src);
         if (src) {
@@ -1209,8 +1209,10 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
           img.style.objectFit = s.fit === 'contain' ? 'contain' : 'cover';
           img.style.objectPosition = (num(s.fx, 0, 100, 50)) + '% ' + (num(s.fy, 0, 100, 50)) + '%';
           const f = { gray: 'grayscale(1)', sepia: 'sepia(.7)', dark: 'brightness(.7)', warm: 'saturate(1.25) sepia(.15)', bright: 'brightness(1.12) contrast(1.05)' }[s.filter];
-          if (f) img.style.filter = f;
+          if (f && s.hover !== 'color') img.style.filter = f;
           c.appendChild(img);
+          if (s.filter === 'duo') { c.style.setProperty('--duo-d', color(s.duoD, 'var(--c-text)')); c.style.setProperty('--duo-l', color(s.duoL, 'var(--c-accent)')); const ov = document.createElement('i'); ov.className = 'wb-duo-ov'; c.appendChild(ov); }
+          if (s.hover === 'tilt') { const sh = document.createElement('i'); sh.className = 'wb-tilt-sheen'; c.appendChild(sh); }
         } else {
           c.innerHTML = '<div class="wb-ph">' + IMG_ICON + '<span>' + (ctx.editor && !ctx.thumb ? 'Double-click to add image' : '') + '</span></div>';
         }
@@ -2237,6 +2239,21 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
       else pops.forEach((n) => n.classList.add('wb-pop-in'));
     }
 
+    /* photos: tilt towards the mouse; black & white to colour as they come into view (and on touch screens, where there's no hover) */
+    const finePtr = window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+    const calmPh = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (finePtr && !calmPh) root.querySelectorAll('.wb-hv-tilt').forEach((c) => {
+      c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        c.classList.add('wb-tilting'); c.style.setProperty('--ty', ((x - 0.5) * 14).toFixed(2) + 'deg'); c.style.setProperty('--tx', ((0.5 - y) * 12).toFixed(2) + 'deg'); c.style.setProperty('--ts', '1.03');
+        c.style.setProperty('--sx', (x * 100).toFixed(1) + '%'); c.style.setProperty('--sy', (y * 100).toFixed(1) + '%'); });
+      c.addEventListener('pointerleave', () => { c.classList.remove('wb-tilting'); ['--tx', '--ty', '--ts'].forEach((v) => c.style.removeProperty(v)); });
+    });
+    const toColour = Array.from(root.querySelectorAll('.wb-b2c' + (finePtr ? '' : ',.wb-hv-color')));
+    if (toColour.length) {
+      if ('IntersectionObserver' in window) { const io7 = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.intersectionRatio >= 0.55) e.target.classList.add('wb-cin'); else if (!e.isIntersecting) e.target.classList.remove('wb-cin'); }), { root: opts.scroller || null, threshold: [0, 0.55] }); toColour.forEach((n) => io7.observe(n)); offs.push(() => io7.disconnect()); }
+      else toColour.forEach((n) => n.classList.add('wb-cin'));
+    }
+
     /* 360° spin: drag to turn; turns slowly by itself while on screen until someone touches it */
     root.querySelectorAll('.wb-spin[data-live]').forEach((n) => {
       const N = +n.dataset.n || 36; let f = 0, drag = null, touched = false, vis = false, raf = 0, tPrev = 0;
@@ -2871,7 +2888,21 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .wb-live .wb-bs-outline.wb-hv-fill:hover{background:var(--b-bg);color:var(--b-fg)}
 .wb-live .wb-hv-fill:hover{filter:brightness(1.08)}
 .wb-img{overflow:hidden;position:relative}
-.wb-img img{width:100%;height:100%;display:block;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.wb-img img{width:100%;height:100%;display:block;transition:transform .7s cubic-bezier(.2,.7,.2,1),filter 1.2s ease}
+/* photo hover & colour effects */
+.wb-hv-color img,.wb-b2c img{filter:grayscale(1)}
+.wb-live .wb-hv-color:hover img,.wb-hv-color.wb-cin img,.wb-b2c.wb-cin img{filter:none}
+.wb-duo{isolation:isolate;background:var(--duo-l)}
+.wb-duo img{filter:grayscale(1) contrast(1.1) brightness(1.05);mix-blend-mode:multiply}
+.wb-duo-ov{position:absolute;inset:0;background:var(--duo-d);mix-blend-mode:lighten;pointer-events:none;transition:opacity 1s ease}
+.wb-live .wb-hv-color.wb-duo:hover img,.wb-hv-color.wb-duo.wb-cin img{filter:none;mix-blend-mode:normal}
+.wb-live .wb-hv-color.wb-duo:hover .wb-duo-ov,.wb-hv-color.wb-duo.wb-cin .wb-duo-ov{opacity:0}
+.wb-live .wb-hv-lift{transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s}
+.wb-live .wb-hv-lift:hover{transform:translateY(-8px);box-shadow:0 26px 50px rgba(0,0,0,.22)}
+.wb-hv-tilt{transform:perspective(900px) rotateX(var(--tx,0deg)) rotateY(var(--ty,0deg)) scale(var(--ts,1));transition:transform .5s cubic-bezier(.2,.7,.2,1),box-shadow .5s}
+.wb-hv-tilt.wb-tilting{transition:transform .12s linear,box-shadow .3s;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+.wb-tilt-sheen{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--sx,50%) var(--sy,50%),rgba(255,255,255,.38),transparent 55%);opacity:0;transition:opacity .4s;mix-blend-mode:soft-light}
+.wb-tilting .wb-tilt-sheen{opacity:1}
 .wb-live .wb-hv-zoom:hover img{transform:scale(1.07)}
 .wb-ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:8px;color:var(--c-muted);font:500 13px/1.3 var(--f-body);background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--c-muted) 16%,transparent) 0 12px,color-mix(in srgb,var(--c-muted) 8%,transparent) 12px 24px);border-radius:inherit}
 .wb-bgph{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;padding:18px 22px;color:var(--c-muted);font:500 13px var(--f-body);background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--c-muted) 14%,transparent) 0 14px,transparent 14px 28px)}
@@ -12014,8 +12045,12 @@ WB.AI_DEMO_PLAN = function (a) {
           row('Fit', C.seg('el', 's.fit', s.fit || 'cover', [['cover', 'Fill'], ['contain', 'Whole image']])) +
           row('Focus left/right', C.range('el', 's.fx', s.fx == null ? 50 : s.fx, 0, 100, 1, '%')) +
           row('Focus up/down', C.range('el', 's.fy', s.fy == null ? 50 : s.fy, 0, 100, 1, '%')) +
-          row('Filter', C.sel('el', 's.filter', s.filter || '', [['', 'None'], ['gray', 'Black & white'], ['sepia', 'Vintage'], ['warm', 'Warm'], ['bright', 'Bright'], ['dark', 'Darker']])) +
-          row('Hover', C.sel('el', 's.hover', s.hover || 'none', [['none', 'None'], ['zoom', 'Slow zoom']])) +
+          row('Filter', C.sel('el', 's.filter', s.filter || '', [['', 'None'], ['gray', 'Black & white'], ['b2c', 'Black & white → colour as it scrolls in'], ['duo', 'Duotone (two colours)'], ['sepia', 'Vintage'], ['warm', 'Warm'], ['bright', 'Bright'], ['dark', 'Darker']])) +
+          (s.filter === 'duo' ? row('Dark tone', C.color('el', 's.duoD', s.duoD || '@text')) + row('Light tone', C.color('el', 's.duoL', s.duoL || '@accent')) + '<div class="i-note" style="margin-top:0">Duotone paints the photo in two of your colours, like a poster. It keeps a set of photos looking like one family.</div>' : '') +
+          (s.filter === 'b2c' ? '<div class="i-note" style="margin-top:0">The photo starts in black &amp; white and fills with colour as visitors scroll to it. Press Preview to see it.</div>' : '') +
+          row('Hover', C.sel('el', 's.hover', s.hover || 'none', [['none', 'None'], ['zoom', 'Slow zoom'], ['tilt', 'Tilt towards the mouse (3D)'], ['lift', 'Lift up'], ['color', 'Black & white → colour']])) +
+          (s.hover === 'tilt' ? '<div class="i-note" style="margin-top:0">The photo leans towards the mouse with a soft shine, like a card in your hand. On phones it stays still.</div>' : '') +
+          (s.hover === 'color' ? '<div class="i-note" style="margin-top:0">Black &amp; white until the mouse goes over it. On phones it turns to colour as it scrolls into view.' + (s.filter === 'duo' ? ' With Duotone, it changes from your two colours to full colour.' : '') + '</div>' : '') +
           row('Link to', C.link('el', 's.href', s.href)) + C.chk('el', 's.lock', s.lock, 'Keep proportions when resizing'));
       }
       if (t === 'image' && el.c && el.c.src) {
