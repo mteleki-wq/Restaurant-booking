@@ -907,7 +907,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -1056,7 +1056,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
     if (el.t === 'map') h = Math.max(240, Math.min(360, Math.round(el.h * (w / el.w))));
     if (el.t === 'nav') h = 56;
     if (el.t === 'slides') h = Math.round(w * 1.2) + 64;
-    if (el.t === 'compare' || el.t === 'pop' || el.t === 'scrub') h = Math.round(el.h * (w / el.w));
+    if (el.t === 'compare' || el.t === 'pop' || el.t === 'scrub' || el.t === 'spin') h = Math.round(el.h * (w / el.w));
     return { w: Math.round(w), h: Math.round(h) };
   }
   function alignOf(n, region) {
@@ -1615,6 +1615,23 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
           setTimeout(() => WB.scrubInit(c), 0);
         } else c.innerHTML = '<div class="wb-ph">' + IMG_ICON + (ctx.editor ? '<span>Choose a short video clip in the panel</span>' : '') + '</div>';
         if (!ctx.editor && cs.pin) c.dataset.pin = '1';
+        break;
+      }
+      case 'spin': {
+        // 360° spin: drag to turn the product all the way round (frames in one picture, like the scroll video)
+        const cs = el.c && typeof el.c === 'object' ? el.c : {};
+        const at = safeImg(cs.atlas);
+        c = document.createElement('div');
+        c.className = 'wb-c wb-scrub wb-spin';
+        c.style.cssText = 'border-radius:' + num(s.radius, 0, 80, 24) + 'px;background:' + color(s.bg, '#ffffff');
+        if (at) {
+          c.dataset.atlas = at; c.dataset.n = num(cs.n, 2, 200, 36); c.dataset.cols = num(cs.cols, 1, 20, 6); c.dataset.rows = num(cs.rows, 1, 20, 6); c.dataset.fit = cs.fit === 'cover' ? 'cover' : 'contain';
+          c.dataset.f0 = ctx.editor ? num(cs.peek, 0, 100, 0) / 100 : 0;
+          c.setAttribute('role', 'img'); c.setAttribute('aria-label', (cs.alt || 'Product') + ', drag to turn it');
+          c.innerHTML = '<canvas></canvas>' + (cs.hint !== false ? '<em class="wb-spin-hint">⟲ Drag to turn</em>' : '');
+          if (!ctx.editor) { c.dataset.live = '1'; if (cs.auto !== false) c.dataset.auto = '1'; }
+          setTimeout(() => WB.scrubInit(c), 0);
+        } else c.innerHTML = '<div class="wb-ph">' + IMG_ICON + (ctx.editor ? '<span>Add a video or photos in the panel</span>' : '') + '</div>';
         break;
       }
       case 'open': {
@@ -2186,7 +2203,7 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
     });
 
     /* scroll videos that aren't pinned: play as they travel up the screen; pop-out products: layers move at different depths */
-    const frees = Array.from(root.querySelectorAll('.wb-scrub[data-atlas]:not([data-pin])')).filter((n) => !n.closest('.wb-editing'));
+    const frees = Array.from(root.querySelectorAll('.wb-scrub[data-atlas]:not([data-pin]):not(.wb-spin)')).filter((n) => !n.closest('.wb-editing'));
     const pops = Array.from(root.querySelectorAll('.wb-pop[data-live]'));
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (frees.length || pops.length) {
@@ -2219,6 +2236,22 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
       });
       else pops.forEach((n) => n.classList.add('wb-pop-in'));
     }
+
+    /* 360° spin: drag to turn; turns slowly by itself while on screen until someone touches it */
+    root.querySelectorAll('.wb-spin[data-live]').forEach((n) => {
+      const N = +n.dataset.n || 36; let f = 0, drag = null, touched = false, vis = false, raf = 0, tPrev = 0;
+      const show = () => WB.scrubTo(n, (((Math.round(f) % N) + N) % N) / (N - 1));
+      const spinOn = n.dataset.auto && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const loop = (t) => { raf = 0; if (touched || !vis) return; if (tPrev) { f += (t - tPrev) / 9000 * N; show(); } tPrev = t; raf = requestAnimationFrame(loop); };
+      const go = () => { if (spinOn && !touched && vis && !raf) { tPrev = 0; raf = requestAnimationFrame(loop); } };
+      if ('IntersectionObserver' in window) { const io6 = new IntersectionObserver((es) => es.forEach((e) => { vis = e.isIntersecting; go(); }), { root: opts.scroller || null, threshold: 0.2 }); io6.observe(n); offs.push(() => io6.disconnect()); } else { vis = true; go(); }
+      n.addEventListener('pointerdown', (e) => { touched = true; n.classList.add('wb-spin-on'); drag = { x: e.clientX, f }; n.setPointerCapture(e.pointerId); });
+      n.addEventListener('pointermove', (e) => { if (!drag) return; f = drag.f - (e.clientX - drag.x) / Math.max(1, n.clientWidth) * N * 1.1; show(); });
+      const end = () => { drag = null; }; n.addEventListener('pointerup', end); n.addEventListener('pointercancel', end);
+      n.tabIndex = 0;
+      n.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { touched = true; f += e.key === 'ArrowRight' ? 1 : -1; show(); e.preventDefault(); } });
+      offs.push(() => { if (raf) cancelAnimationFrame(raf); });
+    });
 
     /* showcase on scroll */
     const fxs = Array.from(root.querySelectorAll('.wb-fx'));
@@ -3015,6 +3048,9 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 .wb-pop-ph{z-index:3}
 .wb-scrub{position:absolute;inset:0;overflow:hidden}
 .wb-scrub canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wb-spin{touch-action:pan-y;cursor:grab}.wb-spin:active{cursor:grabbing}
+.wb-spin-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:600 12.5px/1 system-ui,sans-serif;font-style:normal;color:#fff;background:rgba(20,18,30,.62);padding:8px 12px;border-radius:999px;pointer-events:none;transition:opacity .5s;white-space:nowrap}
+.wb-spin-on .wb-spin-hint{opacity:0}
 .wb-scrub-tag{position:absolute;left:12px;bottom:12px;font:600 12px/1 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.6);padding:7px 10px;border-radius:999px;font-style:normal;pointer-events:none}
 .wb-cmp{position:absolute;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:ew-resize}
 .wb-cmp>.wb-cmp-a,.wb-cmp>.wb-cmp-b{position:absolute;inset:0}
@@ -8836,7 +8872,7 @@ WB.AI_DEMO_PLAN = function (a) {
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
     front: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V4h12"/>', back2: '<rect x="3" y="3" width="13" height="13" rx="2"/><path d="M20 8v12H8"/>',
     heading: '<path d="M6 4v16M18 4v16M6 12h12"/>', text: '<path d="M4 6h16M4 12h16M4 18h10"/>', button: '<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h8"/>',
-    shape: '<rect x="4" y="4" width="16" height="16" rx="4"/>', circle: '<circle cx="12" cy="12" r="8"/>', line: '<path d="M4 12h16"/>', video: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/>',
+    shape: '<rect x="4" y="4" width="16" height="16" rx="4"/>', circle: '<circle cx="12" cy="12" r="8"/>', spin: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.3h-4.3"/><ellipse cx="12" cy="12" rx="3" ry="5"/>', line: '<path d="M4 12h16"/>', video: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/>',
     map: '<path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', form: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h5"/>',
     nav: '<path d="M3 6h18M3 12h18M3 18h18"/>', social: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
     bold: '<path d="M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z"/>', italic: '<path d="M19 4h-9M14 20H5M15 4 9 20"/>', underline: '<path d="M6 3v7a6 6 0 0 0 12 0V3M4 21h16"/>',
@@ -9727,7 +9763,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'], ['books', 'Salon booking', 'cal'],
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'], ['qsalon', 'Salon walk-in queue', 'users'],
-    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video']
+    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video'], ['spin', '360° spin', 'spin']
   ];
   // a form that grew (more fields or questions) makes its section taller so it never runs into the next one
   function fitFormSec(f) {
@@ -9782,6 +9818,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'story': return E('story', 1080, 560, {}, JSON.parse(JSON.stringify(WB.SHOW_DEFAULTS.story)));
       case 'look': return E('look', 560, 640, { radius: 24, accent: '#ffffff' }, { src: '', alt: '', spots: [{ x: 36, y: 38, pid: '', title: 'Your first item', price: '$49', href: '' }, { x: 64, y: 66, pid: '', title: 'Your second item', price: '$89', href: '' }], pulse: true, numbered: false, label: 'Add to cart' });
       case 'pop': return E('pop', 600, 600, { radius: 28, bg: '@surface', accent: '@accent' }, { bg: WB.backdropUrl ? WB.backdropUrl('side-blush') : '', src: 'https://webescapade.com/builder/samples/fd-cut-cake.webp', alt: '', px: 50, py: 52, size: 58, depth: 'normal', shadow: true, glow: false, tilt: true });
+      case 'spin': return E('spin', 560, 560, { radius: 24, bg: '#ffffff' }, { atlas: 'https://webescapade.com/builder/samples/spin-mug.jpg', sample: true, n: 36, cols: 6, rows: 6, auto: true, hint: true, fit: 'contain', peek: 0, alt: '' });
       case 'scrub': return E('scrub', 960, 540, { radius: 24, bg: '#000000' }, { atlas: '', n: 48, cols: 8, rows: 6, pin: true, len: 'normal', fit: 'cover', peek: 0 });
       case 'open': return Object.assign(E('open', 340, 48, {}, JSON.parse(JSON.stringify(WB.OH_DEFAULTS))), { a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
       case 'ticker': return Object.assign(E('ticker', 1200, 70, { font: 'head', size: 30, weight: 600, color: '@onaccent', bg: '@accent', upper: true, ls: 1 }, { text: 'Fresh every day\nMade with care\nOrder ahead\nSee you soon', sep: '✦', speed: 'normal', dir: 'left', pause: true, soft: true, style: 'solid', tilt: 0 }), { a: { type: 'none' } });
@@ -10843,46 +10880,62 @@ WB.AI_DEMO_PLAN = function (a) {
       };
     }
 
-    /* scroll video: turn a short clip into one picture of 48 frames, made on the user's own device */
-    function makeScrub(id) {
-      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/*';
-      inp.onchange = async () => {
-        const file = inp.files && inp.files[0]; if (!file) return;
-        const m = modal('<h2>🎬 Making your scroll video</h2><div class="bgx-wait" style="padding:26px 10px"><div class="bgx-spin"></div><b id="sv-st">Opening your clip…</b><span id="sv-sub">This happens on your own device and takes a few seconds.</span><div class="bgx-bar"><i id="sv-bar" style="width:0%"></i></div></div><div class="acts"><button class="btn ghost" data-x>Cancel</button></div>', { sticky: true });
-        let stop = false; $('[data-x]', m).onclick = () => { stop = true; m.close(); };
-        const url = URL.createObjectURL(file);
-        try {
-          const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    /* frames for Scroll video and 360° spin: a clip (or a set of photos) turned into ONE picture of frames, made on the user's own device */
+    function pickFiles(accept, multiple) {
+      return new Promise((res) => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = !!multiple; inp.onchange = () => res(Array.from(inp.files || [])); inp.click(); });
+    }
+    async function makeFrames(id, o) {
+      const files = await pickFiles(o.photos ? 'image/*' : 'video/*', !!o.photos); if (!files.length) return;
+      if (o.photos && files.length < 8) return toast('Choose at least 8 photos taken all the way around (12 to 36 is best).', 'bad', 5000);
+      const m = modal('<h2>' + o.title + '</h2><div class="bgx-wait" style="padding:26px 10px"><div class="bgx-spin"></div><b id="sv-st">Opening…</b><span id="sv-sub">This happens on your own device and takes a few seconds.</span><div class="bgx-bar"><i id="sv-bar" style="width:0%"></i></div></div><div class="acts"><button class="btn ghost" data-x>Cancel</button></div>', { sticky: true });
+      let stop = false; $('[data-x]', m).onclick = () => { stop = true; m.close(); };
+      const urls = [];
+      try {
+        let N, get, ar;
+        if (o.photos) {
+          const list = files.slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true })).slice(0, 36);
+          const ims = [];
+          for (const f of list) { const u = URL.createObjectURL(f); urls.push(u); const im = new Image(); im.src = u; await im.decode().catch(() => { throw new Error('One of the photos can’t be opened: ' + f.name); }); ims.push(im); }
+          N = ims.length; ar = ims[0].naturalWidth / ims[0].naturalHeight || 1; get = async (i) => ims[i];
+        } else {
+          const u = URL.createObjectURL(files[0]); urls.push(u);
+          const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u;
           await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('This video can’t be opened here. Try an MP4 or MOV clip.')); setTimeout(() => rej(new Error('The clip took too long to open. Try a shorter clip.')), 20000); });
           const dur = v.duration; if (!isFinite(dur) || dur <= 0) throw new Error('This video can’t be read. Try another clip.');
-          const N = 48, COLS = 8, ROWS = 6, ar = v.videoWidth / v.videoHeight || 16 / 9;
-          const FW = ar >= 1 ? 640 : Math.round(480 * ar), FH = Math.round(FW / ar);
-          const cv = document.createElement('canvas'); cv.width = FW * COLS; cv.height = FH * ROWS; const g = cv.getContext('2d');
+          N = o.n; ar = v.videoWidth / v.videoHeight || 16 / 9;
           const seek = (t) => new Promise((res) => { let done = false; const fin = () => { if (!done) { done = true; res(); } }; v.onseeked = fin; setTimeout(fin, 3000); v.currentTime = t; });
-          $('#sv-st', m).textContent = 'Taking frames from your clip…';
-          for (let i = 0; i < N; i++) {
-            if (stop) return;
-            await seek(Math.min(dur - 0.05, (i / (N - 1)) * dur));
-            g.drawImage(v, (i % COLS) * FW, Math.floor(i / COLS) * FH, FW, FH);
-            $('#sv-bar', m).style.width = Math.round((i + 1) / N * 90) + '%';
-          }
-          $('#sv-st', m).textContent = 'Saving…';
-          let blob = null;
-          for (const q of [0.8, 0.68, 0.55]) { blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q)); if (blob && blob.size < 4.8e6) break; }
-          if (!blob || blob.size > 5e6) throw new Error('The clip is too detailed to save. Try a shorter or simpler clip.');
-          const up = await Store.upload(blob, 'jpg');
+          // a full turn: frames spread evenly so the last frame leads back into the first
+          get = async (i) => { await seek(Math.min(dur - 0.05, (o.loop ? i / N : i / (N - 1)) * dur)); return v; };
+        }
+        const COLS = Math.ceil(Math.sqrt(N * (o.photos ? 1 : 1))), ROWS = Math.ceil(N / COLS);
+        let FW = Math.min(o.fw, ar >= 1 ? o.fw : o.fw * ar * 1.25), FH = FW / ar;
+        const lim = Math.min(1, Math.sqrt(13e6 / (FW * COLS * FH * ROWS))); FW = Math.round(FW * lim); FH = Math.round(FH * lim);
+        const cv = document.createElement('canvas'); cv.width = FW * COLS; cv.height = FH * ROWS; const g = cv.getContext('2d');
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
+        $('#sv-st', m).textContent = o.photos ? 'Putting your photos together…' : 'Taking frames from your clip…';
+        for (let i = 0; i < N; i++) {
           if (stop) return;
-          const f = findEl(id);
-          if (f) change(() => { f.el.c = Object.assign({}, f.el.c, { atlas: up, n: N, cols: COLS, rows: ROWS }); if (f.el.w && f.el.h && !f.el.c.kept) f.el.h = Math.round(f.el.w / ar); });
-          m.close(); toast('Scroll video ready. Press Preview and scroll to watch it.', 'ok', 4500);
-        } catch (e) {
-          if (stop) return;
-          if (/row-level security|violates|403|unauthori[sz]ed/i.test(e.message || '')) { m.close(); let lim = 30; try { lim = (await Store.media()).limit; } catch (x) {} limitBox(lim); }
-          else { $('.bgx-wait', m).innerHTML = '<b>Sorry, that didn’t work</b><span>' + esc(e.message || 'Please try another clip.') + '</span>'; }
-        } finally { URL.revokeObjectURL(url); }
-      };
-      inp.click();
+          const src = await get(i);
+          g.drawImage(src, (i % COLS) * FW, Math.floor(i / COLS) * FH, FW, FH);
+          $('#sv-bar', m).style.width = Math.round((i + 1) / N * 90) + '%';
+        }
+        $('#sv-st', m).textContent = 'Saving…';
+        let blob = null;
+        for (const q of [0.8, 0.68, 0.55]) { blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', q)); if (blob && blob.size < 4.8e6) break; }
+        if (!blob || blob.size > 5e6) throw new Error('That’s too detailed to save. Try a shorter clip or fewer photos.');
+        const up = await Store.upload(blob, 'jpg');
+        if (stop) return;
+        const f = findEl(id);
+        if (f) change(() => { f.el.c = Object.assign({}, f.el.c, { atlas: up, n: N, cols: COLS, rows: ROWS, sample: false }); if (o.resize && f.el.w) f.el.h = Math.round(f.el.w / ar); });
+        m.close(); toast(o.done, 'ok', 4500);
+      } catch (e) {
+        if (stop) return;
+        if (/row-level security|violates|403|unauthori[sz]ed/i.test(e.message || '')) { m.close(); let lim = 30; try { lim = (await Store.media()).limit; } catch (x) {} limitBox(lim); }
+        else { $('.bgx-wait', m).innerHTML = '<b>Sorry, that didn’t work</b><span>' + esc(e.message || 'Please try again.') + '</span>'; }
+      } finally { urls.forEach((u) => URL.revokeObjectURL(u)); }
     }
+    const makeScrub = (id) => makeFrames(id, { title: '🎬 Making your scroll video', n: 48, fw: 640, resize: true, done: 'Scroll video ready. Press Preview and scroll to watch it.' });
+    const makeSpin = (id, photos) => makeFrames(id, { title: '🔄 Making your 360° spin', n: 36, fw: 600, loop: true, photos, done: '360° spin ready. Press Preview and drag it to turn it.' });
     async function cutBackground(id, o) {
       return enhancePhoto(id, Object.assign({}, o, { cutout: true }));
     }
@@ -11819,6 +11872,8 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'popimg' && f) { const k = b.dataset.k; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c[k] = u[0]; }); return; }
       if (a === 'popbd' && f) { const id2 = b.dataset.id; return change(() => { f.el.c.bg = id2 ? WB.backdropUrl(id2) : ''; }); }
       if (a === 'scrubvid' && f) return makeScrub(f.el.id);
+      if (a === 'spinvid' && f) return makeSpin(f.el.id, false);
+      if (a === 'spinpics' && f) return makeSpin(f.el.id, true);
       if (a === 'cmpimg' && f) { const k = b.dataset.k; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c[k] = u[0]; }); return; }
       if (a === 'navlogo' && f) { const u = await chooseImages(false, 700); if (u[0]) change(() => { f.el.c.logoImg = u[0]; }); return; }
       if (a === 'navlogoclear' && f) return change(() => { f.el.c.logoImg = ''; });
@@ -11906,7 +11961,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (sec) { insp.innerHTML = sectionPanel(sec); return; }
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
-    const TYPE_NAME = { pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const TYPE_NAME = { spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)']];
@@ -12180,6 +12235,18 @@ WB.AI_DEMO_PLAN = function (a) {
           (cs.glow ? row('Glow colour', C.color('el', 's.accent', s.accent || '@accent')) : '') + row('Corners', C.range('el', 's.radius', s.radius == null ? 28 : s.radius, 0, 80, 1, pxF)) +
           row('Describe it', C.text('el', 'c.alt', cs.alt || '', 'For Google and screen readers')) +
           '<div class="i-note">As visitors scroll, your product rises in and floats above its background, which moves more slowly, so it looks 3D. On a computer it also tilts towards the mouse. Press <b>Preview</b> and scroll to watch it.</div>');
+      }
+      if (t === 'spin') {
+        const cs = el.c || {};
+        h += grp('spin', '360° spin', '<div class="i-item"><div class="i-item-h"><i style="' + (cs.atlas ? 'background-image:url(&quot;' + esc(cs.atlas) + '&quot;);background-size:' + (cs.cols || 6) * 100 + '% ' + (cs.rows || 6) * 100 + '%' : '') + '"></i><b>' + (cs.sample ? 'Sample mug' : 'Your product') + '</b></div></div>' +
+          '<div class="i-acts" style="margin:0 0 8px"><button class="btn sm pri" data-ia="spinvid">' + I('video') + 'From a video</button><button class="btn sm" data-ia="spinpics">' + I('image') + 'From photos</button></div>' +
+          '<div class="i-note" style="margin-top:0"><b>Easiest:</b> put the product on a turntable or lazy Susan, hold your phone still and film one slow, full turn (about 10 seconds). <b>Or</b> take 12 to 36 photos while walking around it, from the same height; they’re used in name order. Plain background, even light.</div>' +
+          C.chk('el', 'c.auto', cs.auto !== false, 'Turns slowly by itself until someone touches it') + C.chk('el', 'c.hint', cs.hint !== false, 'Show “Drag to turn”') +
+          row('Fit', C.seg('el', 'c.fit', cs.fit || 'contain', [['contain', 'Whole product'], ['cover', 'Fill the box']])) +
+          row('Show in editor at', C.range('el', 'c.peek', cs.peek || 0, 0, 100, 1, '%')) +
+          row('Corners', C.range('el', 's.radius', s.radius == null ? 24 : s.radius, 0, 80, 1, pxF)) + row('Behind', C.color('el', 's.bg', s.bg || '#ffffff')) +
+          row('Describe it', C.text('el', 'c.alt', cs.alt || '', 'For Google and screen readers')) +
+          '<div class="i-note">Visitors drag left or right (or swipe on a phone) to turn your product all the way round. It’s saved as one picture, so it uses just one of your photos. Press <b>Preview</b> to try it.</div>');
       }
       if (t === 'scrub') {
         const cs = el.c || {};

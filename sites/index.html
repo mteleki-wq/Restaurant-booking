@@ -221,7 +221,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -370,7 +370,7 @@ body{min-height:100vh}
     if (el.t === 'map') h = Math.max(240, Math.min(360, Math.round(el.h * (w / el.w))));
     if (el.t === 'nav') h = 56;
     if (el.t === 'slides') h = Math.round(w * 1.2) + 64;
-    if (el.t === 'compare' || el.t === 'pop' || el.t === 'scrub') h = Math.round(el.h * (w / el.w));
+    if (el.t === 'compare' || el.t === 'pop' || el.t === 'scrub' || el.t === 'spin') h = Math.round(el.h * (w / el.w));
     return { w: Math.round(w), h: Math.round(h) };
   }
   function alignOf(n, region) {
@@ -929,6 +929,23 @@ body{min-height:100vh}
           setTimeout(() => WB.scrubInit(c), 0);
         } else c.innerHTML = '<div class="wb-ph">' + IMG_ICON + (ctx.editor ? '<span>Choose a short video clip in the panel</span>' : '') + '</div>';
         if (!ctx.editor && cs.pin) c.dataset.pin = '1';
+        break;
+      }
+      case 'spin': {
+        // 360° spin: drag to turn the product all the way round (frames in one picture, like the scroll video)
+        const cs = el.c && typeof el.c === 'object' ? el.c : {};
+        const at = safeImg(cs.atlas);
+        c = document.createElement('div');
+        c.className = 'wb-c wb-scrub wb-spin';
+        c.style.cssText = 'border-radius:' + num(s.radius, 0, 80, 24) + 'px;background:' + color(s.bg, '#ffffff');
+        if (at) {
+          c.dataset.atlas = at; c.dataset.n = num(cs.n, 2, 200, 36); c.dataset.cols = num(cs.cols, 1, 20, 6); c.dataset.rows = num(cs.rows, 1, 20, 6); c.dataset.fit = cs.fit === 'cover' ? 'cover' : 'contain';
+          c.dataset.f0 = ctx.editor ? num(cs.peek, 0, 100, 0) / 100 : 0;
+          c.setAttribute('role', 'img'); c.setAttribute('aria-label', (cs.alt || 'Product') + ', drag to turn it');
+          c.innerHTML = '<canvas></canvas>' + (cs.hint !== false ? '<em class="wb-spin-hint">⟲ Drag to turn</em>' : '');
+          if (!ctx.editor) { c.dataset.live = '1'; if (cs.auto !== false) c.dataset.auto = '1'; }
+          setTimeout(() => WB.scrubInit(c), 0);
+        } else c.innerHTML = '<div class="wb-ph">' + IMG_ICON + (ctx.editor ? '<span>Add a video or photos in the panel</span>' : '') + '</div>';
         break;
       }
       case 'open': {
@@ -1500,7 +1517,7 @@ body{min-height:100vh}
     });
 
     /* scroll videos that aren't pinned: play as they travel up the screen; pop-out products: layers move at different depths */
-    const frees = Array.from(root.querySelectorAll('.wb-scrub[data-atlas]:not([data-pin])')).filter((n) => !n.closest('.wb-editing'));
+    const frees = Array.from(root.querySelectorAll('.wb-scrub[data-atlas]:not([data-pin]):not(.wb-spin)')).filter((n) => !n.closest('.wb-editing'));
     const pops = Array.from(root.querySelectorAll('.wb-pop[data-live]'));
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (frees.length || pops.length) {
@@ -1533,6 +1550,22 @@ body{min-height:100vh}
       });
       else pops.forEach((n) => n.classList.add('wb-pop-in'));
     }
+
+    /* 360° spin: drag to turn; turns slowly by itself while on screen until someone touches it */
+    root.querySelectorAll('.wb-spin[data-live]').forEach((n) => {
+      const N = +n.dataset.n || 36; let f = 0, drag = null, touched = false, vis = false, raf = 0, tPrev = 0;
+      const show = () => WB.scrubTo(n, (((Math.round(f) % N) + N) % N) / (N - 1));
+      const spinOn = n.dataset.auto && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const loop = (t) => { raf = 0; if (touched || !vis) return; if (tPrev) { f += (t - tPrev) / 9000 * N; show(); } tPrev = t; raf = requestAnimationFrame(loop); };
+      const go = () => { if (spinOn && !touched && vis && !raf) { tPrev = 0; raf = requestAnimationFrame(loop); } };
+      if ('IntersectionObserver' in window) { const io6 = new IntersectionObserver((es) => es.forEach((e) => { vis = e.isIntersecting; go(); }), { root: opts.scroller || null, threshold: 0.2 }); io6.observe(n); offs.push(() => io6.disconnect()); } else { vis = true; go(); }
+      n.addEventListener('pointerdown', (e) => { touched = true; n.classList.add('wb-spin-on'); drag = { x: e.clientX, f }; n.setPointerCapture(e.pointerId); });
+      n.addEventListener('pointermove', (e) => { if (!drag) return; f = drag.f - (e.clientX - drag.x) / Math.max(1, n.clientWidth) * N * 1.1; show(); });
+      const end = () => { drag = null; }; n.addEventListener('pointerup', end); n.addEventListener('pointercancel', end);
+      n.tabIndex = 0;
+      n.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { touched = true; f += e.key === 'ArrowRight' ? 1 : -1; show(); e.preventDefault(); } });
+      offs.push(() => { if (raf) cancelAnimationFrame(raf); });
+    });
 
     /* showcase on scroll */
     const fxs = Array.from(root.querySelectorAll('.wb-fx'));
@@ -2329,6 +2362,9 @@ body{min-height:100vh}
 .wb-pop-ph{z-index:3}
 .wb-scrub{position:absolute;inset:0;overflow:hidden}
 .wb-scrub canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wb-spin{touch-action:pan-y;cursor:grab}.wb-spin:active{cursor:grabbing}
+.wb-spin-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:600 12.5px/1 system-ui,sans-serif;font-style:normal;color:#fff;background:rgba(20,18,30,.62);padding:8px 12px;border-radius:999px;pointer-events:none;transition:opacity .5s;white-space:nowrap}
+.wb-spin-on .wb-spin-hint{opacity:0}
 .wb-scrub-tag{position:absolute;left:12px;bottom:12px;font:600 12px/1 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.6);padding:7px 10px;border-radius:999px;font-style:normal;pointer-events:none}
 .wb-cmp{position:absolute;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:ew-resize}
 .wb-cmp>.wb-cmp-a,.wb-cmp>.wb-cmp-b{position:absolute;inset:0}
