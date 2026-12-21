@@ -7344,6 +7344,145 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     };
     Object.keys(NAVS).forEach((k) => { const t = T[k]; if (!t) return; const b = t.build; t.build = function () { return fix(b.apply(this, arguments), NAVS[k]); }; t.nav = NAVS[k].style; });
   })();
+  /* ---- Showcase — steak house: every recent feature on one restaurant site (Marc's own photos) ---- */
+  (function () {
+    const MB = 'https://tehxobdokbvqtwtgqzrh.supabase.co/storage/v1/object/public/builder-media/dc8daa18-6e54-45e3-b6e6-2bf265139581/';
+    const U = (k) => MB + k + '.jpg';
+    const HERO = [U('mx8vcdpm-rknvnu'), U('mx8vcfw2-v6i7aj'), U('mx8vcfmv-p14mt0')];
+    const ABOUT = U('mx8vce29-lk3ycc');
+    const G = ['mx8vcfbi-nm1h39', 'mx8vcerg-54wpw8', 'mx8vcgk7-5yqwy6', 'mx8vcdcv-n7i8z9', 'mx8vcech-7v7my4', 'mx8vcfmv-p14mt0'].map(U);
+    const NOIR = '#0e0d0c', INK = '#f5efe6', SOFT = '#b9b0a3';
+    const AN = (type, delay, x) => Object.assign({ type, delay: delay || 0, dur: 0.9 }, x || {});
+    const photo = (x, y, w, h, src, s, a, alt) => Object.assign(E('image', x, y, w, h, Object.assign({ radius: 22, hover: 'zoom', lb: true }, s || {}), { src, alt: alt || '' }, a), { z: 2 });
+    const OH = (style) => Object.assign(JSON.parse(JSON.stringify(WB.OH_DEFAULTS || {})), { style, note: 'Kitchen closes 9:30pm',
+      hours: { mon: 'closed', tue: '12:00-22:00', wed: '12:00-22:00', thu: '12:00-22:00', fri: '12:00-23:00', sat: '12:00-23:00', sun: '12:00-21:00' } });
+    const dark = (sc) => { sc.bg = { type: 'color', color: NOIR }; return sc; };
+
+    T.showcase_steak = { label: 'Showcase — steak house (all the new features)', isNew: true, dynamic: true, food: true,
+      desc: 'Mega menu, Ken Burns hero with Open now, scroll-to-pour wine, pop-out dish, 360° bottle, shaped reveals, tap a dish to book, full-screen photos',
+      palette: 'noir', fonts: 'elegant', build: () => {
+        // 1. Hero: three photos, Ken Burns zooming into the focus point, open-now badge, headline that leaves as you scroll
+        const hero = sec('Hero', 880, { type: 'image', images: HERO, anim: 'kenburns', kb: 'in', fx: 52, fy: 46, ein: 'easeOut', eout: 'gentle', speed: 'normal', color: NOIR, overlay: 0.62, ovStyle: 'side', ovColor: '#000000' }, [
+          Object.assign(E('open', 80, 250, 300, 44, {}, OH('pill'), AN('fadeDown', 0.1)), { z: 3 }),
+          eyebrow('Steak house · Sydney', 80, 318, 520, 'left', '@accent', AN('fadeUp', 0.2, { out: true })),
+          E('heading', 80, 358, 760, 200, { font: 'head', size: 82, weight: 500, lh: 1.02, color: '#ffffff', tag: 'h1' }, 'Fire, smoke<br>&amp; a great steak.', AN('letters', 0.35, { out: true, eout: 'easeIn' })),
+          para('Steaks cooked over fire, seasonal sides and a wine list made for red meat. Walk in, or book your table in seconds.', 80, 578, 540, 64, 'left', '#e8e2dc', AN('fadeUp', 0.8, { out: true }), 19),
+          btn('Book a table', 80, 676, 200, 'solid', 'booking:', {}, AN('fadeUp', 1.0, { ease: 'bounce' })),
+          btn('See the menu', 296, 676, 200, 'outline', '#menu', { bg: '#ffffff' }, AN('fadeUp', 1.1, { ease: 'bounce' }))
+        ]);
+        mob(hero, 700, [[20, 150, 330, 40], [20, 214, 350, 26], [20, 248, 350, 130, 48], [20, 392, 350, 120], [20, 540, 165, 54], [195, 540, 165, 54]]);
+        // 2. Big outline ticker
+        const ticker = L.ticker_big.make({ words: ['Cooked over fire', 'Seasonal sides', 'Wines by the glass', 'Book tonight'] });
+        ticker.bg = { type: 'color', color: NOIR }; ticker.els[0].s.color = INK;
+        // 3. Statement: words light up
+        const words = L.show_words.make({ title: 'We believe a great steak needs only three things: the best beef, real fire, and the patience to get it just right.' });
+        words.bg = { type: 'color', color: NOIR };
+        // 4. Zoom reveal on our own photo
+        const zoom = L.show_zoom.make({ eyebrow: 'The kitchen', title: 'Cooked over fire.', text: 'Every steak meets real flame, then rests before it reaches your table. Scroll and watch it come into focus.' });
+        zoom.bg = { type: 'color', color: NOIR }; zoom.anchor = 'kitchen';
+        zoom.els.find((e) => e.t === 'image').c = { src: ABOUT, alt: 'From our kitchen' };
+        // 5. Pop-out dish over a dark wine-bar backdrop
+        const pop = dark(sec('Pop-out dish', 860, { type: 'color', color: NOIR }, [
+          eyebrow('Chef’s pick', 80, 250, 440, 'left', '@accent'),
+          title('Tonight’s signature.', 80, 284, 460, 130, 54, 'left', INK),
+          para('It floats off the page as you scroll, and leans towards your mouse. Tap the dish to see it full screen, or book it in.', 80, 430, 430, 110, 'left', SOFT),
+          btn('Book this table', 80, 580, 210, 'solid', 'booking:', {}, AN('fadeUp', 0.4)),
+          E('pop', 580, 80, 560, 700, { radius: 28, bg: '#151210', accent: '@accent' }, { bg: WB.backdropUrl ? WB.backdropUrl('side-winebar') : '', src: G[4], alt: 'Tonight’s signature dish', px: 50, py: 50, size: 74, depth: 'strong', shadow: true, glow: true, tilt: true }, AN('none'))
+        ]));
+        // 6. Gallery: five shaped reveals, hover looks and full-screen photos
+        const gal = sec('From our kitchen', 1060, { type: 'color', color: '@surface' }, [
+          eyebrow('From our kitchen', 300, 76, 600, 'center'),
+          title('Every plate, up close.', 200, 110, 800, 64, 50, 'center', INK),
+          para('Point at a photo to bring it to life. Tap any photo to open it full screen, then swipe through them all.', 250, 188, 700, 56, 'center', SOFT),
+          photo(80, 280, 500, 360, G[0], { hover: 'tilt' }, AN('revCircle', 0, { dur: 1.2 }), 'Steak'),
+          photo(600, 280, 250, 360, G[1], { filter: 'b2c', hover: 'none' }, AN('revWipe', 0.1, { dur: 1.2 }), 'From the grill'),
+          photo(870, 280, 250, 360, G[2], { hover: 'lift' }, AN('revBlinds', 0.2, { dur: 1.2 }), 'Sides'),
+          photo(80, 660, 330, 330, G[3], { filter: 'duo', duoD: '#1a0f0c', duoL: '@accent', hover: 'color' }, AN('revUp', 0.1, { dur: 1.2 }), 'Dessert'),
+          photo(430, 660, 330, 330, G[4], { hover: 'color' }, AN('revSplit', 0.2, { dur: 1.2 }), 'Signature'),
+          photo(780, 660, 340, 330, G[5], { hover: 'zoom' }, AN('revCircle', 0.3, { dur: 1.2 }), 'Our dining room')
+        ], { anchor: 'gallery' });
+        // 7. Shop the look: tap a dish, then book or see the menu
+        const look = L.shop_look.make({ eyebrow: 'Tap a dish', title: 'See something you like? Tap it.', text: 'Each dot shows what’s on the plate. One tap opens the booking panel, so you can reserve while you’re hungry.' });
+        look.anchor = 'tap'; look.bg = { type: 'color', color: NOIR };
+        look.els.forEach((e) => { if (e.t === 'heading') e.s.color = INK; else if (e.t === 'text' && !e.s.upper) e.s.color = SOFT; });
+        const lk = look.els.find((e) => e.t === 'look');
+        lk.c = { src: G[0], alt: 'Our signature steak', pulse: true, numbered: false, label: 'Book a table', spots: [
+          { x: 44, y: 42, title: 'Signature steak', price: 'See the menu', text: 'Cooked over fire, rested, sliced at the table.', href: 'booking:', label: 'Book a table' },
+          { x: 70, y: 64, title: 'Seasonal sides', text: 'Changes with the market every week.', href: '#menu', label: 'See the menu' },
+          { x: 26, y: 74, title: 'Wine pairing', text: 'Ask us for a glass that suits your cut.', href: '#cellar', label: 'Visit the cellar' }] };
+        // 8. Scroll video: pour a glass as you scroll
+        const pour = sec('Pour a glass', 820, { type: 'color', color: '#070606' }, [
+          eyebrow('The cellar', 300, 60, 600, 'center', '@accent', AN('none')),
+          title('Scroll to pour.', 200, 96, 800, 70, 60, 'center', INK, AN('none')),
+          E('scrub', 180, 200, 840, 525, { radius: 26, bg: '#000000' }, { atlas: SMP + 'scrub-pour.jpg', n: 48, cols: 8, rows: 6, pin: true, len: 'normal', fit: 'cover', peek: 0, alt: 'Red wine pouring into a glass' }, AN('none')),
+          para('Scroll down and the glass fills; scroll back up and it empties. It’s a short clip that plays with the page.', 250, 748, 700, 56, 'center', SOFT, AN('none'), 16)
+        ], { anchor: 'cellar' });
+        // 9. 360° spin bottle
+        const spin = sec('Turn the bottle', 760, { type: 'color', color: '#ffffff' }, [
+          eyebrow('Our house red', 80, 230, 460, 'left', '@accent2'),
+          title('Turn the bottle.', 80, 264, 460, 70, 54, 'left', '#1d1a17'),
+          para('Drag it, or swipe on your phone, to read the label all the way round. Any product can do this: film one slow turn on a turntable and the builder does the rest.', 80, 350, 440, 140, 'left', '#5a524a'),
+          btn('Book a table', 80, 520, 200, 'solid', 'booking:', {}, AN('fadeUp', 0.4)),
+          E('spin', 620, 80, 520, 600, { radius: 24, bg: '#ffffff' }, { atlas: SMP + 'spin-bottle.jpg', n: 36, cols: 6, rows: 6, auto: true, hint: true, fit: 'contain', peek: 0, alt: 'House shiraz bottle, sample label' }, AN('zoomIn', 0.1))
+        ], { anchor: 'bottle' });
+        // 10. Scroll story: a night here
+        const story = L.show_story.make({}); story.anchor = 'story'; story.bg = { type: 'color', color: NOIR };
+        const se = story.els.find((e) => e.t === 'story'); se.s.color = INK;
+        se.c.items = [
+          { title: 'Book in seconds', text: 'Pick a time online, or join the queue from your phone when you walk in.', img: HERO[1] },
+          { title: 'Fire and patience', text: 'Each steak is cooked to order and rested before it reaches you.', img: ABOUT },
+          { title: 'Stay a little longer', text: 'Dessert, a last glass, and the table is yours as long as you like.', img: G[3] }];
+        // 11. Menu
+        const menu = L.menu.make({ eyebrow: 'Menu', title: 'Tonight’s menu', items: [
+          ['Scotch fillet 300 g', '$48', 'Grass-fed, cooked over fire, café de Paris butter'], ['Rib eye on the bone 500 g', '$69', 'For the hungry, or to share'],
+          ['Eye fillet 250 g', '$56', 'Red wine jus, roasted garlic'], ['Steak tartare', '$26', 'Egg yolk, capers, grilled sourdough'],
+          ['Duck-fat potatoes', '$14', 'Rosemary salt'], ['Charred greens', '$13', 'Lemon, chilli, almonds'],
+          ['Dark chocolate tart', '$16', 'Salted caramel, crème fraîche'], ['House shiraz', '$16', 'By the glass, or ask for the list']], count: 8 });
+        menu.anchor = 'menu';
+        // 12. Bento: quick facts with our photos
+        const bento = L.bento_a.make({ eyebrow: 'Why people come back', title: 'Made for long dinners.', t1: 'The grill', d1: 'Real fire, every service.', n1: '6 days', l1: 'Lunch and dinner, Tuesday to Sunday.', t2: 'Birthdays, groups and private dining', d2: 'Long tables for up to 24. Tell us what you’re celebrating.', b1: 'Make an enquiry', h1: '#contact' });
+        let bi = 0; bento.els.forEach((e) => { if (e.t === 'image') e.c = { src: [G[2], G[1]][bi++] || G[0], alt: '' }; });
+        // 13. Book a table + walk-in queue + hours
+        const book = L.booking_table.make({ text: 'Choose your date, time and party size and we’ll confirm straight away. For groups larger than 8, please call us.' });
+        const queue = L.queue_join.make({ title: 'Walk in? Join the queue', c: { maxParty: 10, pace: 8 } });
+        const hours = L.hours_card.make({ title: 'When we’re open', text: 'Lunch and dinner, Tuesday to Sunday. The badge shows whether we’re open right now.', c: OH('card') });
+        // 14. Review (sample) + contact
+        const quote = L.testimonial.make({ quote: 'Add a real review from one of your guests here. Short and specific works best.', name: 'Sample review — your guest' });
+        const contact = L.contact.make({ title: 'Book or say hello', formTitle: 'Group booking or question?' });
+        const site = {
+          header: L.header_overlay.make({ logo: 'Steak house', cta: 'Book a table', href: 'booking:', scrollBg: 'rgba(14,13,12,.92)' }),
+          footer: L.footer.make({ logo: 'Steak house', text: 'Steak house · Sydney<br>Lunch and dinner, Tue–Sun' }),
+          pages: [{ name: 'Home', slug: '', sections: [hero, ticker, words, zoom, pop, gal, look, pour, spin, story, menu, bento, book, queue, hours, quote, contact] }]
+        };
+        const nav = site.header.els.find((e) => e.t === 'nav');
+        Object.assign(nav.c, { style: 'mega', look: 'glass', hfx: 'slide', spy: true, progress: true, shrink: true, mobile: 'sheet',
+          dock: { call: '02 9000 0000', dir: '12 Example Street, Sydney NSW', labels: true },
+          items: [
+            { label: 'Home', href: 'page:', icon: 'home' },
+            { label: 'Menu', href: '#menu', icon: 'menu', img: G[0], note: 'Cooked over fire, every service', kids: [
+              { label: 'Tonight’s menu', href: '#menu', icon: 'star', desc: 'Steaks, sides and desserts' },
+              { label: 'Tap a dish', href: '#tap', icon: 'heart', desc: 'Tap the dots on the plate to book' },
+              { label: 'The cellar', href: '#cellar', icon: 'gift', desc: 'Scroll to pour a glass' },
+              { label: 'Our house red', href: '#bottle', icon: 'info', desc: 'Turn the bottle all the way round' }] },
+            { label: 'Experience', href: '', icon: 'star', img: ABOUT, note: 'Real fire and a lot of patience', kids: [
+              { label: 'The kitchen', href: '#kitchen', icon: 'info', desc: 'How we cook every steak' },
+              { label: 'Gallery', href: '#gallery', icon: 'image', desc: 'Every plate, up close' },
+              { label: 'A night here', href: '#story', icon: 'clock', desc: 'From booking to the last glass' }] },
+            { label: 'Visit', href: '', icon: 'pin', kids: [
+              { label: 'Book a table', href: 'booking:', icon: 'cal', desc: 'Choose a day and time online' },
+              { label: 'Join the queue', href: '#queue', icon: 'user', desc: 'Walked in? Pop your name down' },
+              { label: 'Opening hours', href: '#hours', icon: 'clock', desc: 'Open now, or when we open next' },
+              { label: 'Find us', href: '#contact', icon: 'pin', desc: 'Address and directions' }] },
+            { label: 'Contact', href: '#contact', icon: 'mail' }],
+          cta: { label: 'Book a table', href: 'booking:' } });
+        site.header.strip = { on: true, close: true, text: 'New: tap a dish to book your table', href: '#tap', link: 'Try it', bg: '@accent', color: '@onaccent' };
+        return site;
+      } };
+    // show it straight after Blank in the template picker
+    const keys = Object.keys(T), keep = {};
+    keys.forEach((k) => { keep[k] = T[k]; delete T[k]; });
+    ['blank', 'showcase_steak'].concat(keys.filter((k) => k !== 'blank' && k !== 'showcase_steak')).forEach((k) => { T[k] = keep[k]; });
+  })();
   WB.TEMPLATES = T;
   WB.buildTemplate = function (key, name) {
     const t = T[key] || T.blank;
