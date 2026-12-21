@@ -35,6 +35,7 @@ const LINKS = `LINKS you may share (use these exact URLs as markdown links, neve
 - Staff roster section on this page: #roster
 - Try the sample staff roster: https://webescapade.com/restaurant-roster.html
 - Sample staff app (what a waiter sees on their phone): https://webescapade.com/restaurant-roster.html#me=demo-5
+- Staff roster video (2 min): https://youtu.be/1pyluNi9NtU
 - Pricing on this page: #pricing · Videos on this page: #videos
 - Email Marc: mailto:marc@webescapade.com · Call Marc: tel:0413872994`;
 
