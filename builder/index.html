@@ -630,6 +630,9 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 .fd-t b{white-space:nowrap}
 @media(max-width:900px){.fd-stats{flex:1 1 100%;order:3}.fd-btns{order:2}}
 @media(max-width:560px){.fd-t b{font-size:16px}.fd-b{grid-template-columns:78px 1fr}.fd-col{min-height:0}.fd-bkb{max-height:62vh}.fd-stats div{padding:6px 8px}.fd-stats b{font-size:19px}.fd-id b{font-size:17px}}
+.bk-del{opacity:.75}.bk-del:hover{opacity:1;color:#ff8a8a}
+.fd-a .btn.ghost{opacity:.75}.fd-a .btn.ghost:hover{opacity:1;color:#ff8a8a}
+@media(min-width:561px){.fd-a{min-width:92px}}
 
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
@@ -9322,6 +9325,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async removeMedia() {},
       async messages(row) { try { return JSON.parse(localStorage.getItem('wb.msg.' + row.slug)) || []; } catch (e) { return []; } },
       async bookings(row) { const k = 'wb.bk.' + row.id; let a = null; try { a = JSON.parse(localStorage.getItem(k)); } catch (e) { /* none */ } if (!a) { a = WB.BK_DEMO ? WB.BK_DEMO() : []; localStorage.setItem(k, JSON.stringify(a)); } return a; },
+      async bookDelete(row, id) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => x.id !== id); localStorage.setItem(k, JSON.stringify(a)); return true; },
       async bookDecide(row, id, decision) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[decision]; b.decided_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, emailed: true }; },
       tables(row) { return WB.tablesLocal(row); },
       async domains() { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf('wb.domain.') === 0) { try { const v = JSON.parse(localStorage.getItem(k)); out.push({ site: k.slice(10), domain: v.domain, status: v.status }); } catch (e) { /* skip */ } } } return out; },
@@ -9396,6 +9400,7 @@ WB.AI_DEMO_PLAN = function (a) {
     },
     async removeMedia(name) { const { data, error } = await sb.storage.from('builder-media').remove([name]); if (error) throw friendly(error); if (!data || !data.length) throw new Error('That photo couldn’t be deleted. Please refresh the page and try again.'); },
     async bookings(row) { const { data, error } = await sb.from('builder_bookings').select('*').eq('site_id', row.id).order('bdate', { ascending: true }).order('btime', { ascending: true }).limit(1000); if (error) throw friendly(error); return data || []; },
+    async bookDelete(row, id) { const { error, count } = await sb.from('builder_bookings').delete({ count: 'exact' }).eq('id', id).eq('site_id', row.id); if (error) throw friendly(error); if (!count) throw new Error('That booking couldn’t be deleted. Please refresh and try again.'); return true; },
     async bookDecide(row, id, decision) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify({ action: 'decide', id, decision }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t work. Please try again.'); return j;
@@ -13888,6 +13893,16 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     ];
   };
 
+  // Delete a booking for good (test bookings, duplicates, mistakes). No email goes to the customer.
+  WB.deleteBooking = async function (row, bk) {
+    const { Store, toast, confirmBox } = D();
+    const live = (bk.status === 'confirmed' || bk.status === 'requested') && bk.bdate >= ymd(new Date());
+    const ok = await confirmBox('Delete this booking?', bk.name + '’s booking will be removed for good and they won’t be emailed.' + (live ? ' If they’re still expecting to come, close this and press Cancel on the booking instead, so they get an email.' : ''), 'Delete booking', true);
+    if (!ok) return false;
+    try { await Store.bookDelete(row, bk.id); toast('Booking deleted.', 'ok'); return true; }
+    catch (e) { toast(e.message, 'bad', 5000); return false; }
+  };
+
   WB.openBookings = function (row) {
     const { modal, Store, esc, toast, confirmBox, $ } = D();
     const today = ymd(new Date());
@@ -13915,7 +13930,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
         (b.address ? '<div class="bkm-x">📍 <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.address) + '">' + esc(b.address) + '</a></div>' : '') +
         (b.details ? '<div class="bkm-x">“' + esc(b.details) + '”</div>' : '') +
         (b.marketing_ok ? '<div class="bkm-x bkm-ok">✓ Happy to get news and offers</div>' : '') + '</div>' +
-        (live ? '<div class="bkm-a">' + (b.status === 'requested' ? '<button class="btn sm pri" data-d="accept" data-id="' + esc(b.id) + '">Accept</button><button class="btn sm" data-d="decline" data-id="' + esc(b.id) + '">Decline</button>' : '<button class="btn sm danger" data-d="cancel" data-id="' + esc(b.id) + '">Cancel</button>') + '</div>' : '') + '</div>';
+        '<div class="bkm-a">' + (live ? (b.status === 'requested' ? '<button class="btn sm pri" data-d="accept" data-id="' + esc(b.id) + '">Accept</button><button class="btn sm" data-d="decline" data-id="' + esc(b.id) + '">Decline</button>' : '<button class="btn sm danger" data-d="cancel" data-id="' + esc(b.id) + '">Cancel</button>') : '') + '<button class="btn sm ghost bk-del" data-d="delete" data-id="' + esc(b.id) + '" title="Delete this booking">🗑 Delete</button>' + '</div></div>';
     }
     function draw() {
       counts();
@@ -13934,6 +13949,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     body.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-d]'); if (!b) return;
       const d = b.dataset.d, bk = list.find((x) => x.id === b.dataset.id); if (!bk) return;
+      if (d === 'delete') { if (await WB.deleteBooking(row, bk)) { list = list.filter((x) => x !== bk); draw(); } return; }
       const q = { accept: ['Accept this booking?', bk.name + ' will get an email confirming it.', 'Accept', false],
         decline: ['Decline this request?', bk.name + ' will get an email saying you can’t take it, and asking them to choose another time.', 'Decline', true],
         cancel: ['Cancel this booking?', bk.name + ' will get an email saying the booking has been cancelled.', 'Cancel booking', true] }[d];
@@ -14218,7 +14234,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
         (b.details ? '<div class="fd-n">“' + esc(b.details) + '”</div>' : '') +
         (b.address ? '<div class="fd-n">📍 ' + esc(b.address) + '</div>' : '') +
         '<div class="fd-c">' + phone + '<span class="bkm-ref">#' + esc(b.ref || '') + '</span></div></div>' +
-        (req ? '<div class="fd-a"><button class="btn sm pri" data-bk="accept" data-id="' + esc(b.id) + '">Accept</button><button class="btn sm" data-bk="decline" data-id="' + esc(b.id) + '">Decline</button></div>' : '') +
+        '<div class="fd-a">' + (req ? '<button class="btn sm pri" data-bk="accept" data-id="' + esc(b.id) + '">Accept</button><button class="btn sm" data-bk="decline" data-id="' + esc(b.id) + '">Decline</button>' : '<button class="btn sm" data-bk="cancel" data-id="' + esc(b.id) + '">Cancel</button>') + '<button class="btn sm ghost" data-bk="delete" data-id="' + esc(b.id) + '" title="Delete this booking">🗑 Delete</button></div>' +
         '</div>';
     }
     function drawBk() {
@@ -14258,10 +14274,12 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       bkb.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-bk]'); if (!b) return;
         const bk = list.find((x) => x.id === b.dataset.id); if (!bk) return;
-        const acc = b.dataset.bk === 'accept';
-        if (!(await confirmBox(acc ? 'Accept this booking?' : 'Decline this request?', acc ? bk.name + ' will get an email confirming it.' : bk.name + ' will get an email saying you can’t take it, and asking them to choose another time.', acc ? 'Accept' : 'Decline', !acc))) return;
+        const dd = b.dataset.bk;
+        if (dd === 'delete') { if (await WB.deleteBooking(row, bk)) { list = list.filter((x) => x !== bk); drawBk(); drawStats(); } return; }
+        const Q = { accept: ['Accept this booking?', bk.name + ' will get an email confirming it.', 'Accept', false], decline: ['Decline this request?', bk.name + ' will get an email saying you can’t take it, and asking them to choose another time.', 'Decline', true], cancel: ['Cancel this booking?', bk.name + ' will get an email saying the booking has been cancelled.', 'Cancel booking', true] }[dd];
+        if (!(await confirmBox(Q[0], Q[1], Q[2], Q[3]))) return;
         b.disabled = true;
-        try { const r = await Store.bookDecide(row, bk.id, b.dataset.bk); bk.status = acc ? 'confirmed' : 'declined'; drawBk(); drawStats(); toast(r.emailed === false ? 'Saved, but the email couldn’t be sent. Please contact the customer.' : 'Done. ' + bk.name + ' has been emailed.', r.emailed === false ? 'bad' : 'ok', 5000); }
+        try { const r = await Store.bookDecide(row, bk.id, dd); bk.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[dd]; drawBk(); drawStats(); toast(r.emailed === false ? 'Saved, but the email couldn’t be sent. Please contact the customer.' : 'Done. ' + bk.name + ' has been emailed.', r.emailed === false ? 'bad' : 'ok', 5000); }
         catch (err) { toast(err.message, 'bad', 5000); b.disabled = false; }
       });
     }
