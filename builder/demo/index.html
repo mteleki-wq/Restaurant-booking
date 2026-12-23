@@ -10354,7 +10354,7 @@ WB.AI_DEMO_PLAN = function (a) {
     const v = setView('<div class="dash"><div class="dash-top"><div class="we-logo"><img src="/assets/brand/webescapade-we-v1/builder-logo-on-dark.svg" alt="Webescapade — Site Builder" width="253" height="48"></div><div class="sp"></div>' +
       (LOCAL ? '' : '<span class="muted" style="font-size:13px">' + esc(user && user.email) + '</span><button class="btn sm ghost" id="d-out">Sign out</button>') +
       '</div><div class="dash-main"><h1>Your websites</h1><p class="muted" style="margin:0">Pick a website to edit, or start a new one from a template.</p>' +
-      (LOCAL && document.getElementById('sc-bar') ? '<div class="demo-note"><b>Demo</b> — a sample steak house with sample bookings, guests and orders. Open any tool and try it: everything stays in this browser, and nothing is sent.</div>' : LOCAL ? '<div class="demo-note"><b>Demo mode</b> — websites are saved in this browser only. Add your Supabase details at the top of this file to save online and publish real links.</div>' : '') +
+      (LOCAL && document.getElementById('sc-bar') ? '<div class="demo-note"><b>Demo</b> — a sample website filled with sample bookings, orders and customers. Open any tool and try it: everything stays in this browser, and nothing is sent.</div>' : LOCAL ? '<div class="demo-note"><b>Demo mode</b> — websites are saved in this browser only. Add your Supabase details at the top of this file to save online and publish real links.</div>' : '') +
       '<div class="grid" id="d-grid"><div class="spin"></div></div></div></div>');
     if (!LOCAL) $('#d-out', v).onclick = () => sb.auth.signOut();
     let rows = [];
@@ -14090,19 +14090,24 @@ WB.AI_DEMO_PLAN = function (a) {
 
   /* ---------------- boot ---------------- */
   /* public demo (webescapade.com/builder/demo/?showcase=steak&open=desk): the steak house showcase with sample data, in this browser only */
-  const SHOWCASE = { steak: { tpl: 'steak_everything', id: 'showcase-steak', slug: 'steak-house-sample', name: 'Steak house', ver: 1, live: 'https://webescapade.com/sites/?s=steak-house-showcase' } };
+  const SHOWCASE = { steak: { tpl: 'steak_everything', id: 'showcase-steak', slug: 'steak-house-sample', name: 'Steak house', ver: 1, live: 'https://webescapade.com/sites/?s=steak-house-showcase' },
+    croque: { json: '/builder/demo/showcase-croque.json', id: 'showcase-croque', slug: 'croque-en-bouche-sample', name: 'Croque en bouche', ver: 1, live: 'https://webescapade.com/sites/?s=croque-en-bouche-showcase' } };
   async function showcaseDemo() {
     const q = new URLSearchParams(location.search), sc = SHOWCASE[q.get('showcase') || ''];
-    if (!LOCAL || !sc || !WB.TEMPLATES[sc.tpl]) return null;
+    if (!LOCAL || !sc || (sc.tpl && !WB.TEMPLATES[sc.tpl])) return null;
     let r = null; try { r = JSON.parse(localStorage.getItem('wb.site.' + sc.id)); } catch (e) { r = null; }
     if (!r || r.showcase !== sc.ver) {
       try { await Store.remove(sc.id); } catch (e) { /* none */ }
-      ['wb.bk.', 'wb.q.', 'wb.tables.', 'wb.contacts.', 'wb.camps.'].forEach((k) => { try { localStorage.removeItem(k + sc.id); } catch (e) { /* ignore */ } });
+      ['wb.bk.', 'wb.q.', 'wb.tables.', 'wb.contacts.', 'wb.camps.', 'wb.products.'].forEach((k) => { try { localStorage.removeItem(k + sc.id); } catch (e) { /* ignore */ } });
+      try { localStorage.removeItem('wb.orders.' + sc.slug); } catch (e) { /* ignore */ }
       try { localStorage.removeItem('wb.loy.' + sc.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); } catch (e) { /* ignore */ }
-      const draft = WB.buildTemplate(sc.tpl, sc.name);
+      let pack = null;
+      if (sc.json) pack = await (await fetch(sc.json, { cache: 'no-cache' })).json();
+      const draft = pack ? pack.draft : WB.buildTemplate(sc.tpl, sc.name);
       r = await Store.create({ id: sc.id, name: sc.name, slug: sc.slug, draft, showcase: sc.ver });
       r = await Store.publish(sc.id, draft);
       const day = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+      if (!pack) {
       const t = new Date().toISOString(); let n = 0;
       const mk = (o) => Object.assign({ id: 'sb' + (n++), kind: 'restaurant', ref: Math.random().toString(36).slice(2, 8).toUpperCase(), status: 'confirmed', bdate: day(0), email: 'guest@example.com', created_at: t }, o);
       localStorage.setItem('wb.bk.' + sc.id, JSON.stringify([
@@ -14117,17 +14122,24 @@ WB.AI_DEMO_PLAN = function (a) {
         const Q = JSON.parse(localStorage.getItem('wb.q.' + sc.id) || 'null');
         if (Q && Q.rows && Q.rows[1]) { Q.rows[0].created_at = new Date(Date.now() - 14 * 60000).toISOString(); Q.rows[1].created_at = new Date(Date.now() - 5 * 60000).toISOString(); localStorage.setItem('wb.q.' + sc.id, JSON.stringify(Q)); }
       } catch (e) { /* queue demo is optional */ }
+      }
       try {
         const ly = Store.loyalty(r);
-        const a = await ly.join('Olivia', 'olivia@example.com', true); if (a.card) await ly.stamp(a.card.id, 7);
-        const b = await ly.join('Jack', 'jack@example.com', true); if (b.card) await ly.stamp(b.card.id, 3);
-        const c = await ly.join('Lucy', 'lucy@example.com', false); if (c.card) await ly.stamp(c.card.id, 1);
+        const L = (pack && pack.loyalty) || [['Olivia', 'olivia@example.com', 7], ['Jack', 'jack@example.com', 3], ['Lucy', 'lucy@example.com', 1]];
+        for (const [nm, em, st] of L) { const x = await ly.join(nm, em, true); if (x.card) await ly.stamp(x.card.id, st); }
       } catch (e) { /* loyalty demo is optional */ }
+      if (pack) {
+        const ago = (d, t) => { if (d == null) return null; const x = new Date(); x.setDate(x.getDate() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+        if (pack.products) localStorage.setItem('wb.products.' + sc.id, JSON.stringify(pack.products));
+        if (pack.orders) localStorage.setItem('wb.orders.' + sc.slug, JSON.stringify(pack.orders.map((o, i) => Object.assign({}, o, { ready_date: ago(o.ready_day), created_at: new Date(Date.now() - (i + 1) * 47 * 60000).toISOString(), paid_at: new Date(Date.now() - (i + 1) * 46 * 60000).toISOString() }))));
+      }
+      if (!pack) {
       localStorage.setItem('wb.tables.' + sc.id, JSON.stringify({
         venue: { slug: 'sunset-grill', name: 'Steak house (sample)', payment_mode: 'pay_at_table', ordering_enabled: true, terms_accepted_at: '2026-12-01T01:00:00Z', onboarding_token: 'demo' },
         account: { stage: 'trial', monthly_fee: 69, setup_fee: 400, trial_ends_on: day(14) },
         counts: { items: 38, categories: 6, tables: 12 },
         tables: Array.from({ length: 12 }, (_, i) => ({ label: String(i + 1), url: 'https://webescapade.com/Resto-order-test/table-order.html?v=sunset-grill&t=c8ddd5f9fb36459fb9' })) }));
+      }
     }
     if (!document.getElementById('sc-bar')) {
       const st = document.createElement('style');
@@ -14148,6 +14160,14 @@ WB.AI_DEMO_PLAN = function (a) {
       if (!sc) { route(); return; }
       const r = sc.row, o = sc.open;
       if (o === 'edit') return openEditor(r.id);
+      if (o === 'orders' || o === 'products' || o === 'news') {
+        await openEditor(r.id);
+        const tab = o === 'news' ? 'pages' : 'shop', wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        for (let i = 0; i < 20 && !document.querySelector('.ed-left .tabs [data-tab="' + tab + '"]'); i++) await wait(150);
+        const b = document.querySelector('.ed-left .tabs [data-tab="' + tab + '"]'); if (b) b.click();
+        if (o === 'orders') { await wait(300); const ob = document.querySelector('[data-shop="orders"]'); if (ob) ob.click(); }
+        return;
+      }
       if (o === 'desk') return openDeskPage(r.id);
       await showDashboard();
       if (o === 'hub') WB.openHub(r); else if (o === 'roster') WB.openHub(r, 'roster'); else if (o === 'loyalty') WB.openLoyalty(r); else if (o === 'tables') WB.openTables(r); else if (o === 'bookings') WB.openBookings(r); else if (o === 'queue') WB.openQueue(r);
