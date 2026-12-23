@@ -4,7 +4,8 @@
 // POST { action:"view", token } / { action:"cancel", token }   (public, from the customer's email link)
 // POST { action:"decide", id, decision:"accept"|"decline"|"cancel" }   (the website owner, signed in)
 // POST { action:"review_test", site, url, msg }   (the website owner, signed in: sample review email to themselves)
-// POST { action:"reviews_run" }   (database scheduler, x-svc-hook: sends due "How was your visit?" emails)
+// POST { action:"reviews_run" }   (database scheduler, x-svc-hook: sends due "How was your visit?" emails and automatic emails)
+// POST { action:"auto_test", what:"thank"|"miss"|"bday", site, offer, kind }   (the website owner, signed in: sample automatic email to themselves)
 const SB = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -80,6 +81,32 @@ ${note ? `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3a4f
 </td></tr></table></td></tr></table></body></html>`;
 }
 
+// automatic emails (only to guests who ticked "Keep me posted"), with an unsubscribe link
+function autoMail(what: string, name: string, biz: string, offer: string, url: string, token: string, kind: string, test: boolean) {
+  const first = String(name || "").trim().split(/\s+/)[0] || "there";
+  const off = String(offer || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const btn = kind === "salon" ? "Book now" : kind === "trade" ? "Book a job" : "Book a table";
+  const T: Record<string, [string, string, string]> = {
+    thank: [`Thank you for visiting ${biz}`, "Thanks for coming in", `Hi ${esc(first)}, it was lovely to welcome you to ${esc(biz)} for the first time. Thank you for choosing us.`],
+    miss: [`We miss you at ${biz}`, "It's been a while", `Hi ${esc(first)}, it's been a little while since your last visit to ${esc(biz)}, and we'd love to see you again.`],
+    bday: [`Happy birthday from ${biz}`, `Happy birthday, ${first}!`, `Your birthday is coming up, and everyone at ${esc(biz)} would love to help you celebrate.`],
+  };
+  const t = T[what] || T.thank;
+  const unsub = test ? "https://webescapade.com/sites/unsubscribe.html?t=test" : `https://webescapade.com/sites/unsubscribe.html?t=${encodeURIComponent(token)}`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f3f2f7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f2f7"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fff;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#1d1b2e">
+<tr><td style="padding:18px 28px;border-bottom:1px solid #ebe8f2;font:bold 18px Georgia,Times,serif">${esc(biz)}</td></tr>
+<tr><td style="padding:28px">
+<h1 style="margin:0 0 10px;font:bold 24px/1.25 Georgia,Times,serif">${esc(t[1])}</h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3d3a4f">${t[2]}</p>
+${off ? `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background:#f6f4fb;border-radius:12px;margin:0 0 18px"><tr><td style="padding:16px 18px;font-size:15px;line-height:1.5"><span style="color:#7a7690;font-size:13px">${what === "bday" ? "A little birthday treat" : "Just for you"}</span><br><b>${esc(off)}</b></td></tr></table>` : ""}
+<p style="margin:0 0 6px"><a href="${esc(url)}" style="display:inline-block;background:#5b4bd6;color:#fff;padding:13px 24px;border-radius:999px;text-decoration:none;font-weight:bold;font-size:15px">${btn}</a></p>
+<p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:#3d3a4f">Questions? Just reply to this email and it comes straight to us.</p>
+<p style="margin:22px 0 0;font-size:12px;line-height:1.6;color:#8a869c">You're getting this because you ticked “Keep me posted” when you booked with ${esc(biz)}. <a href="${unsub}" style="color:#8a869c">Unsubscribe</a>.</p>
+</td></tr></table></td></tr></table></body></html>`;
+  return { subject: t[0], html };
+}
+
 function rowsFor(b: any, cfg: any, withContact: boolean): [string, string][] {
   const r: [string, string][] = [["When", when(b, cfg)]];
   if (b.kind === "restaurant") r.push(["Guests", String(b.party || "")]);
@@ -106,6 +133,10 @@ Deno.serve(async (req) => {
       if (!r?.ok) return json({ ok: false, error: r?.error || "Booking failed.", full: !!r?.full });
       const bk = r.booking, cfg = r.cfg || {}, biz = r.site_name || "Our business";
       const req_ = bk.status === "requested", salon = bk.kind === "salon";
+      const bday = String(b.birthday || "");
+      if (bk.id && /^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(bday)) {
+        await fetch(`${SB}/rest/v1/builder_bookings?id=eq.${encodeURIComponent(bk.id)}`, { method: "PATCH", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ birthday: bday }) }).catch(() => {});
+      }
       await send(bk.email, req_ ? `We've received your booking request — ${biz}` : `Your booking is confirmed — ${biz}`,
         mail(req_ ? "Thanks — we've received your request" : "Your booking is confirmed",
           req_ ? `Hi ${esc(bk.name)}, thank you for booking with ${esc(biz)}. We'll confirm your booking by email shortly.` : `Hi ${esc(bk.name)}, we look forward to seeing you. Here are your booking details.`,
@@ -170,6 +201,18 @@ Deno.serve(async (req) => {
       return json(ok ? { ok: true, to: user.email } : { ok: false, error: "The test didn't send. Please try again." });
     }
 
+    if (action === "auto_test") {
+      const auth = req.headers.get("Authorization") || "";
+      const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: ANON || SR, Authorization: auth } });
+      const user = u.ok ? await u.json() : null;
+      if (!user?.email) return json({ ok: false, error: "Please sign in again." }, 401);
+      const what = ["thank", "miss", "bday"].includes(String(b.what)) ? String(b.what) : "thank";
+      const biz = String(b.site || "Your business").replace(/\s+/g, " ").trim().slice(0, 80) || "Your business";
+      const m = autoMail(what, "Sam", biz, String(b.offer || ""), "https://webescapade.com/builder/", "test", String(b.kind || "restaurant"), true);
+      const ok = await send(user.email, "[Test] " + m.subject, m.html, user.email, biz);
+      return json(ok ? { ok: true, to: user.email } : { ok: false, error: "The test didn't send. Please try again." });
+    }
+
     if (action === "reviews_run") {
       // every 30 minutes, from the database scheduler, with the x-svc-hook secret
       if ((await rpc("svc_hook_ok", { p_secret: req.headers.get("x-svc-hook") ?? "" })) !== true) return json({ ok: false, error: "forbidden" }, 401);
@@ -180,7 +223,15 @@ Deno.serve(async (req) => {
         done.push(d.id); if (ok) sent++;
       }
       if (done.length) await rpc("builder_review_mark", { p_ids: done });
-      return json({ ok: true, due: due.length, sent });
+      // automatic emails: thank you after a first visit, we miss you, birthday
+      const auto: any[] = (await rpc("builder_auto_due", { p_limit: 60 })) || [];
+      let autoSent = 0;
+      for (const a of auto) {
+        const m = autoMail(a.what, a.name, a.site_name, a.offer || "", `https://webescapade.com/sites/?s=${encodeURIComponent(a.slug)}`, a.token, a.kind, false);
+        if (await send(a.email, m.subject, m.html, a.owner_email, a.site_name)) autoSent++;
+      }
+      if (auto.length) await rpc("builder_auto_mark", { p_items: auto });
+      return json({ ok: true, due: due.length, sent, auto: auto.length, auto_sent: autoSent });
     }
     return json({ ok: false, error: "Unknown action" }, 400);
   } catch (e) {

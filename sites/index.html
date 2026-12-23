@@ -2982,6 +2982,7 @@ body{min-height:100vh}
   WB.bookForm = function (box, el, ctx, w) {
     const c = WB.bkCfg(el.c), R = c.kind === 'restaurant', SL = c.kind === 'salon';
     const site = ctx.site || {}, B = ctx.booking || {};
+    const BDAY = !!(((site.settings || {}).auto || {}).bday || {}).on;
     const sal = WB.salonGet ? WB.salonGet(site) : { staff: [], services: [] };
     const svcs = SL ? WB.salonServices(sal) : [], team = SL ? WB.salonStaff(sal) : [];
     const av = (x) => x.photo ? '<span class="wb-bkf-av" style="background-image:url(\'' + esc(x.photo).replace(/'/g, '%27') + '\')"></span>' : '<span class="wb-bkf-av">' + esc((x.name || '?').charAt(0).toUpperCase()) + '</span>';
@@ -3092,6 +3093,7 @@ body{min-height:100vh}
           (SL ? '<label class="wb-bkf-l">Notes <i>(optional)</i><textarea name="details" rows="2" placeholder="Colour or design ideas, removal of old gel or acrylic…"></textarea></label>' : '') +
           '<input name="company" tabindex="-1" autocomplete="off" class="wb-bkf-hp" aria-hidden="true">' +
           (c.optin !== false ? '<label class="wb-bkf-opt"><input type="checkbox" name="optin"><span>Keep me posted with news and offers</span></label>' : '') +
+          (BDAY ? '<div class="wb-bkf-l wb-bkf-bd">Birthday <i>(optional, for a birthday treat)</i><div class="wb-bkf-row"><select name="bdd" aria-label="Day"><option value="">Day</option>' + Array.from({ length: 31 }, (_, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + (i + 1) + '</option>').join('') + '</select><select name="bdm" aria-label="Month"><option value="">Month</option>' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + m + '</option>').join('') + '</select></div></div>' : '') +
           (st.err ? '<p class="wb-bkf-err" role="alert">' + esc(st.err) + '</p>' : '') +
           '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Booking…' : esc(c.btn || (R ? 'Book a table' : SL ? 'Book now' : 'Request a booking'))) + '</button>' +
           (R || SL ? '' : '<p class="wb-bkf-muted wb-bkf-small">This is a request. We’ll confirm your booking by email.</p>') + '</form></div>';
@@ -3130,14 +3132,14 @@ body{min-height:100vh}
     }
     function submit(f) {
       const v = (k) => (f.elements[k] ? (f.elements[k].type === 'checkbox' ? f.elements[k].checked : String(f.elements[k].value || '').trim()) : '');
-      st.form = { name: v('name'), phone: v('phone'), email: v('email'), details: v('details'), address: v('address'), optin: v('optin') };
+      st.form = { name: v('name'), phone: v('phone'), email: v('email'), details: v('details'), address: v('address'), optin: v('optin'), bdd: v('bdd'), bdm: v('bdm') };
       const F = st.form;
       if (!R && !SL && !F.address) { st.err = 'Please enter the address for the job.'; return draw(); }
       if (!F.name) { st.err = 'Please enter your name.'; return draw(); }
       if (F.phone.replace(/\D/g, '').length < 8) { st.err = 'Please enter your phone number.'; return draw(); }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(F.email)) { st.err = 'Please enter a valid email address.'; return draw(); }
       st.err = ''; st.busy = true; draw();
-      const body = { action: 'book', slug: B.slug, el: el.id, date: st.date, time: st.time, win: st.win, party: st.party, job: st.job, staff: SL ? st.staff : undefined, name: F.name, email: F.email, phone: F.phone, address: F.address, details: F.details, optin: !!F.optin, company: v('company') };
+      const body = { action: 'book', slug: B.slug, el: el.id, date: st.date, time: st.time, win: st.win, party: st.party, job: st.job, staff: SL ? st.staff : undefined, name: F.name, email: F.email, phone: F.phone, address: F.address, details: F.details, optin: !!F.optin, birthday: BDAY && F.bdd && F.bdm ? F.bdm + '-' + F.bdd : undefined, company: v('company') };
       const go = B.live ? fetch(B.fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key }, body: JSON.stringify(body) }).then((r) => r.json())
         : new Promise((res) => setTimeout(() => res({ ok: true, ref: 'PREVIEW', staff_name: SL && st.staff === 'any' && team[0] ? team[0].name : null }), 600));
       go.then((r) => {

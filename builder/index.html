@@ -3726,6 +3726,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   WB.bookForm = function (box, el, ctx, w) {
     const c = WB.bkCfg(el.c), R = c.kind === 'restaurant', SL = c.kind === 'salon';
     const site = ctx.site || {}, B = ctx.booking || {};
+    const BDAY = !!(((site.settings || {}).auto || {}).bday || {}).on;
     const sal = WB.salonGet ? WB.salonGet(site) : { staff: [], services: [] };
     const svcs = SL ? WB.salonServices(sal) : [], team = SL ? WB.salonStaff(sal) : [];
     const av = (x) => x.photo ? '<span class="wb-bkf-av" style="background-image:url(\'' + esc(x.photo).replace(/'/g, '%27') + '\')"></span>' : '<span class="wb-bkf-av">' + esc((x.name || '?').charAt(0).toUpperCase()) + '</span>';
@@ -3836,6 +3837,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
           (SL ? '<label class="wb-bkf-l">Notes <i>(optional)</i><textarea name="details" rows="2" placeholder="Colour or design ideas, removal of old gel or acrylic…"></textarea></label>' : '') +
           '<input name="company" tabindex="-1" autocomplete="off" class="wb-bkf-hp" aria-hidden="true">' +
           (c.optin !== false ? '<label class="wb-bkf-opt"><input type="checkbox" name="optin"><span>Keep me posted with news and offers</span></label>' : '') +
+          (BDAY ? '<div class="wb-bkf-l wb-bkf-bd">Birthday <i>(optional, for a birthday treat)</i><div class="wb-bkf-row"><select name="bdd" aria-label="Day"><option value="">Day</option>' + Array.from({ length: 31 }, (_, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + (i + 1) + '</option>').join('') + '</select><select name="bdm" aria-label="Month"><option value="">Month</option>' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + m + '</option>').join('') + '</select></div></div>' : '') +
           (st.err ? '<p class="wb-bkf-err" role="alert">' + esc(st.err) + '</p>' : '') +
           '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Booking…' : esc(c.btn || (R ? 'Book a table' : SL ? 'Book now' : 'Request a booking'))) + '</button>' +
           (R || SL ? '' : '<p class="wb-bkf-muted wb-bkf-small">This is a request. We’ll confirm your booking by email.</p>') + '</form></div>';
@@ -3874,14 +3876,14 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
     }
     function submit(f) {
       const v = (k) => (f.elements[k] ? (f.elements[k].type === 'checkbox' ? f.elements[k].checked : String(f.elements[k].value || '').trim()) : '');
-      st.form = { name: v('name'), phone: v('phone'), email: v('email'), details: v('details'), address: v('address'), optin: v('optin') };
+      st.form = { name: v('name'), phone: v('phone'), email: v('email'), details: v('details'), address: v('address'), optin: v('optin'), bdd: v('bdd'), bdm: v('bdm') };
       const F = st.form;
       if (!R && !SL && !F.address) { st.err = 'Please enter the address for the job.'; return draw(); }
       if (!F.name) { st.err = 'Please enter your name.'; return draw(); }
       if (F.phone.replace(/\D/g, '').length < 8) { st.err = 'Please enter your phone number.'; return draw(); }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(F.email)) { st.err = 'Please enter a valid email address.'; return draw(); }
       st.err = ''; st.busy = true; draw();
-      const body = { action: 'book', slug: B.slug, el: el.id, date: st.date, time: st.time, win: st.win, party: st.party, job: st.job, staff: SL ? st.staff : undefined, name: F.name, email: F.email, phone: F.phone, address: F.address, details: F.details, optin: !!F.optin, company: v('company') };
+      const body = { action: 'book', slug: B.slug, el: el.id, date: st.date, time: st.time, win: st.win, party: st.party, job: st.job, staff: SL ? st.staff : undefined, name: F.name, email: F.email, phone: F.phone, address: F.address, details: F.details, optin: !!F.optin, birthday: BDAY && F.bdd && F.bdm ? F.bdm + '-' + F.bdd : undefined, company: v('company') };
       const go = B.live ? fetch(B.fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key }, body: JSON.stringify(body) }).then((r) => r.json())
         : new Promise((res) => setTimeout(() => res({ ok: true, ref: 'PREVIEW', staff_name: SL && st.staff === 'any' && team[0] ? team[0].name : null }), 600));
       go.then((r) => {
@@ -9525,6 +9527,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async messages(row) { try { return JSON.parse(localStorage.getItem('wb.msg.' + row.slug)) || []; } catch (e) { return []; } },
       async bookings(row) { const k = 'wb.bk.' + row.id; let a = null; try { a = JSON.parse(localStorage.getItem(k)); } catch (e) { /* none */ } if (!a) { a = WB.BK_DEMO ? WB.BK_DEMO() : []; localStorage.setItem(k, JSON.stringify(a)); } return a; },
       async reviewTest() { return { to: 'you (demo mode: nothing is sent)' }; },
+      async autoTest() { return { to: 'you (demo mode: nothing is sent)' }; },
       async bookDelete(row, id) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => x.id !== id); localStorage.setItem(k, JSON.stringify(a)); return true; },
       async bookDecide(row, id, decision) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[decision]; b.decided_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, emailed: true }; },
       tables(row) { return WB.tablesLocal(row); },
@@ -9601,6 +9604,10 @@ WB.AI_DEMO_PLAN = function (a) {
     async removeMedia(name) { const { data, error } = await sb.storage.from('builder-media').remove([name]); if (error) throw friendly(error); if (!data || !data.length) throw new Error('That photo couldn’t be deleted. Please refresh the page and try again.'); },
     async bookings(row) { const { data, error } = await sb.from('builder_bookings').select('*').eq('site_id', row.id).order('bdate', { ascending: true }).order('btime', { ascending: true }).limit(1000); if (error) throw friendly(error); return data || []; },
     async bookDelete(row, id) { const { error, count } = await sb.from('builder_bookings').delete({ count: 'exact' }).eq('id', id).eq('site_id', row.id); if (error) throw friendly(error); if (!count) throw new Error('That booking couldn’t be deleted. Please refresh and try again.'); return true; },
+    async autoTest(body) {
+      const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(Object.assign({ action: 'auto_test' }, body)) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'The test didn’t send. Please try again.'); return j;
+    },
     async reviewTest(body) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(Object.assign({ action: 'review_test' }, body)) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'The test didn’t send. Please try again.'); return j;
@@ -11892,7 +11899,27 @@ WB.AI_DEMO_PLAN = function (a) {
             '<label class="field"><span>A line from you (optional)</span><textarea class="inp" rows="2" maxlength="300" data-site="settings.reviews.msg" placeholder="e.g. It was lovely having you. Thank you for choosing a small local business.">' + esc(rv.msg || '') + '</textarea></label>' +
             '<p class="i-note">One email per booking, only for confirmed bookings made through your website’s booking form, never for cancelled ones, and not more than once every 90 days per guest. Every guest gets the same email (asking only happy customers isn’t allowed). Each email has an unsubscribe link. ' + (rv.url ? '' : '<b>Add your Google review link above first.</b> ') + 'It starts after you press <b>Publish</b>.</p>' +
             '<div class="i-acts"><button class="btn sm" id="rv-test">Send me a test email</button></div>' : '')
-          : '<p class="i-note">' + (PLAN === 'platinum' ? 'Add a <b>Table booking</b>, <b>Salon booking</b> or <b>Job booking</b> form and we can email guests after their visit asking for a review.' : 'With Platinum and a booking form, we can email guests after their visit asking for a review.') + '</p>');
+          : '<p class="i-note">' + (PLAN === 'platinum' ? 'Add a <b>Table booking</b>, <b>Salon booking</b> or <b>Job booking</b> form and we can email guests after their visit asking for a review.' : 'With Platinum and a booking form, we can email guests after their visit asking for a review.') + '</p>') +
+        autoSection(hasBk, found.booking);
+    }
+    function autoSection(hasBk, kind) {
+      const au = (S.site.settings || {}).auto || {};
+      if (!(PLAN === 'platinum' && hasBk)) return '<h4>' + I('mail') + ' Automatic emails</h4><p class="i-note">With Platinum and a booking form, your website can send a thank you after a first visit, a “we miss you” email and a birthday treat, to guests who ticked “Keep me posted”.</p>';
+      const offer = (k, ph) => '<label class="field"><span>Offer (optional)</span><input class="inp" maxlength="200" data-site="settings.auto.' + k + '.offer" value="' + esc((au[k] || {}).offer || '') + '" placeholder="' + esc(ph) + '"></label>';
+      const one = (k, title, how, extra, ph) => {
+        const on = !!(au[k] || {}).on;
+        return '<label class="i-chk">' + title + '<input type="checkbox" data-site="settings.auto.' + k + '.on"' + (on ? ' checked' : '') + '></label>' +
+          (on ? '<p class="i-note" style="margin:0 0 6px">' + how + '</p>' + (extra || '') + offer(k, ph) + '<div class="i-acts" style="margin-bottom:10px"><button class="btn sm" data-autotest="' + k + '">Send me a test</button></div>' : '');
+      };
+      const R = kind === 'restaurant';
+      return '<h4>' + I('mail') + ' Automatic emails</h4>' +
+        '<p class="i-note">Only to guests who ticked <b>“Keep me posted”</b> when they booked through your website, one email at a time (never two in the same week), each with an unsubscribe link. Replies come to you. They start after you press <b>Publish</b>, and go out between 9 am and 7 pm.</p>' +
+        one('thank', 'Thank you after a first visit', 'Sent once, two days after a guest’s first visit.', '', R ? 'e.g. A free dessert on your next visit' : 'e.g. 10% off your next visit') +
+        one('miss', '“We miss you”', 'Sent when a guest hasn’t been back for a while and has nothing booked. At most once every six months.',
+          '<label class="field"><span>After</span><select class="inp" data-site="settings.auto.miss.days">' + [['60', '2 months'], ['90', '3 months'], ['120', '4 months'], ['180', '6 months']].map((o) => '<option value="' + o[0] + '"' + (String(((au.miss || {}).days) || 90) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>',
+          R ? 'e.g. A free glass of wine when you book this month' : 'e.g. $10 off your next visit') +
+        one('bday', 'Birthday treat', 'Adds an optional <b>Birthday</b> (day and month) to your booking form. Sent about a week before, once a year.', '', R ? 'e.g. A glass of bubbles on us' : 'e.g. A free add-on with your next booking') +
+        '<p class="i-note">Write offers you can honour. Staff can simply ask guests to show the email.</p>';
     }
     async function reviewTest(btn) {
       const st = S.site.settings || {}, rv = st.reviews || {};
@@ -11991,6 +12018,13 @@ WB.AI_DEMO_PLAN = function (a) {
       }
       if (t.id === 'bk-test') { testBooking(false); return; }
       if (t.id === 'rv-test') { reviewTest(t); return; }
+      if (t.dataset && t.dataset.autotest) {
+        const k = t.dataset.autotest, au = ((S.site.settings || {}).auto || {})[k] || {};
+        t.disabled = true;
+        try { const r = await Store.autoTest({ what: k, site: S.site.name, offer: au.offer || '', kind: WB.bizFound(S.site).booking || 'restaurant' }); toast(r && r.to ? 'Test sent to ' + r.to + '. Look in spam the first time.' : 'Test sent.', 'ok', 6000); }
+        catch (er) { toast(er.message || 'The test didn’t send.', 'bad', 6000); }
+        t.disabled = false; return;
+      }
       if (t.id === 'st-dl') {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'webescapade-site', version: 1, slug: S.row.slug, site: S.site })], { type: 'application/json' }));
@@ -12018,7 +12052,7 @@ WB.AI_DEMO_PLAN = function (a) {
       }
       if (t.dataset.site) {
         const path = t.dataset.site; const v = t.type === 'checkbox' ? t.checked : t.value;
-        const relist = /^(booking\.system|booking\.venue|booking\.url|chat\.on|shop\.(post|local|pickup|when)\.on)$/.test(path) || /^settings\.(biz\.|reviews\.|description|noindex)/.test(path);
+        const relist = /^(booking\.system|booking\.venue|booking\.url|chat\.on|shop\.(post|local|pickup|when)\.on)$/.test(path) || /^settings\.(biz\.|reviews\.|auto\.|description|noindex)/.test(path);
         change(() => {
           setPath(S.site, path, v === false ? false : v);
           if (path === 'name') { S.site.name = v || 'My website'; }
