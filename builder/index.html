@@ -634,6 +634,15 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 .fd-a .btn.ghost{opacity:.75}.fd-a .btn.ghost:hover{opacity:1;color:#ff8a8a}
 @media(min-width:561px){.fd-a{min-width:92px}}
 
+/* Google checklist (Site tab) */
+.gck{background:#0f0f19;border-radius:10px;padding:12px;margin:4px 0 10px}
+.gck-top{display:flex;flex-direction:column;gap:2px;font-size:13px}.gck-top span{color:var(--ui-m);font-size:12px}
+.gck-bar{height:6px;border-radius:9px;background:#26263a;margin:9px 0 10px;overflow:hidden}.gck-bar i{display:block;height:100%;background:linear-gradient(90deg,#7c6cf0,#2fc28a);border-radius:9px}
+.gck ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gck li{display:flex;gap:9px;font-size:12.5px;line-height:1.45}.gck li i{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700}
+.gck li.ok i{background:#1f9d62;color:#fff}.gck li.no i{background:#e39a1d;color:#1a1300}.gck li.opt i{background:#33334a;color:#aaa}
+.gck li div{display:flex;flex-direction:column}.gck li span{color:var(--ui-m)}.gck li.ok b{color:var(--ui-m);font-weight:500}
+
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
 .hub{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -992,7 +1001,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -1128,8 +1137,8 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
     if (cols.length > 1) return [].concat(...cols.map(order));
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
-  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1 };
+  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -1728,6 +1737,14 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
         c.style.cssText = '--oh-fg:' + color(s.color, 'var(--c-text)') + ';--oh-bg:' + color(s.bg, 'var(--c-surface)') + ';--oh-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--oh-open:' + color(s.open, '#1f9d62') + ';--oh-soon:' + color(s.soon, '#e39a1d') + ';--oh-closed:' + color(s.closed, '#d64545') + ';--oh-size:' + num(L.size || s.size, 11, 28, 15) + 'px;--oh-r:' + num(s.radius, 0, 40, 20) + 'px';
         if (WB.openBlock) WB.openBlock(c, el, ctx);
+        break;
+      }
+      case 'reviews': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-rv';
+        c.style.cssText = '--rv-fg:' + color(s.color, 'var(--c-text)') + ';--rv-bg:' + color(s.bg, 'var(--c-surface)') + ';--rv-acc:' + color(s.accent, 'var(--c-accent)') + ';--rv-on:' + color(s.onAccent, 'var(--c-onaccent)') +
+          ';--rv-star:' + color(s.star, '#f5b301') + ';--rv-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--rv-r:' + num(s.radius, 0, 40, 20) + 'px;--rv-align:' + (s.align === 'left' ? 'left' : 'center') + ';--rv-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
+        if (WB.reviewsBlock) WB.reviewsBlock(c, el, ctx);
         break;
       }
       case 'ticker': {
@@ -3512,7 +3529,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -5083,6 +5100,184 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 })();
 
 /* =====================================================================
+   Webescapade Site Builder — "Your business on Google" and Reviews.
+   - WB.bizInfo(site): the business details (typed in the Site tab, or found on the website)
+   - WB.siteLd(site, url): schema.org LocalBusiness markup Google reads
+   - WB.googleChecks(site, row): the Google checklist in the Site tab
+   - WB.reviewsBlock(): the Reviews block (real reviews the owner adds + "Leave us a review")
+   ===================================================================== */
+(function () {
+  'use strict';
+  const esc = (s) => WB.esc(s);
+
+  // schema.org types we offer, by group (label, type, food?)
+  WB.BIZ_TYPES = [
+    ['', 'Choose…'],
+    ['Restaurant', 'Restaurant'], ['CafeOrCoffeeShop', 'Café or coffee shop'], ['Bakery', 'Bakery or cake shop'], ['BarOrPub', 'Bar, pub or wine bar'], ['FastFoodRestaurant', 'Takeaway'],
+    ['EventVenue', 'Function or event venue'],
+    ['BeautySalon', 'Beauty or nail salon'], ['HairSalon', 'Hair salon or barber'], ['DaySpa', 'Day spa or massage'], ['HealthAndBeautyBusiness', 'Health & wellbeing'], ['Dentist', 'Dentist'], ['MedicalClinic', 'Medical clinic'], ['Physiotherapy', 'Physio'],
+    ['Electrician', 'Electrician'], ['Plumber', 'Plumber'], ['HousePainter', 'Painter'], ['MovingCompany', 'Removalist'], ['GeneralContractor', 'Builder or renovations'], ['HomeAndConstructionBusiness', 'Other trade or home service'],
+    ['Store', 'Shop'], ['ProfessionalService', 'Professional service'], ['LocalBusiness', 'Other local business']
+  ];
+  const FOOD = { Restaurant: 1, CafeOrCoffeeShop: 1, Bakery: 1, BarOrPub: 1, FastFoodRestaurant: 1 };
+  const AREA = { Electrician: 1, Plumber: 1, HousePainter: 1, MovingCompany: 1, GeneralContractor: 1, HomeAndConstructionBusiness: 1 };
+  WB.bizIsFood = (t) => !!FOOD[t];
+  WB.bizIsArea = (t) => !!AREA[t];
+  WB.AU_STATES = [['', 'State'], ['NSW', 'NSW'], ['VIC', 'VIC'], ['QLD', 'QLD'], ['WA', 'WA'], ['SA', 'SA'], ['TAS', 'TAS'], ['ACT', 'ACT'], ['NT', 'NT']];
+
+  function allEls(site) {
+    const out = [];
+    const add = (sec) => (sec && (sec.els || sec.elements) || []).forEach((e) => out.push(e));
+    add(site.header); add(site.footer);
+    (site.pages || []).forEach((p) => (p.sections || []).forEach(add));
+    return out;
+  }
+  const clean = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 200);
+
+  // What the website already shows: phone, address, hours, social links, booking form
+  WB.bizFound = function (site) {
+    const f = { phone: '', address: '', hours: null, social: [], booking: '', menuPage: '', food: false };
+    allEls(site).forEach((e) => {
+      const c = e.c && typeof e.c === 'object' ? e.c : {};
+      if (e.t === 'nav') {
+        const d = c.dock || {};
+        if (!f.phone && d.call) f.phone = clean(d.call, 40);
+        if (!f.address && d.dir) f.address = clean(d.dir);
+        const so = c.social || {}; ['instagram', 'facebook', 'tiktok'].forEach((k) => { if (/^https:\/\//.test(so[k] || '')) f.social.push(so[k]); });
+      }
+      if (e.t === 'button' && !f.phone) { const h = String(c.href || c.link || ''); if (/^tel:/.test(h)) f.phone = clean(h.slice(4), 40); }
+      if (e.t === 'map' && !f.address && c.address) f.address = clean(c.address);
+      if (e.t === 'open' && !f.hours) f.hours = WB.ohCfg ? WB.ohCfg(c) : c;
+      if (e.t === 'social') Object.keys(c).forEach((k) => { if (/^https:\/\//.test(String(c[k] || ''))) f.social.push(c[k]); });
+      if (e.t === 'booking' && !f.booking) f.booking = c.kind || 'restaurant';
+      if (e.t === 'livemenu') f.food = true;
+    });
+    (site.pages || []).some((p, i) => { if (i && /menu/i.test((p.name || '') + ' ' + (p.slug || ''))) { f.menuPage = p.slug || ''; return true; } return false; });
+    f.social = f.social.filter((v, i, a) => a.indexOf(v) === i && /^https:\/\/[^/\s]+\/[^\s?#]{2,}/.test(v)).slice(0, 8);
+    return f;
+  };
+
+  WB.bizGuessType = function (site, found) {
+    found = found || WB.bizFound(site);
+    if (found.booking === 'restaurant' || found.food || found.menuPage) return 'Restaurant';
+    if (found.booking === 'salon') return 'BeautySalon';
+    if (found.booking === 'trade') return 'HomeAndConstructionBusiness';
+    return 'LocalBusiness';
+  };
+
+  // Typed details win; otherwise what the website shows.
+  WB.bizInfo = function (site) {
+    const st = site.settings || {}, b = st.biz || {}, f = WB.bizFound(site);
+    const street = clean(b.street), sub = clean(b.suburb, 80), state = clean(b.state, 10), pc = clean(b.postcode, 10);
+    return {
+      type: b.type || WB.bizGuessType(site, f), typeSet: !!b.type,
+      name: clean(site.name || st.title, 120),
+      phone: clean(b.phone, 40) || f.phone, phoneFound: !b.phone && !!f.phone,
+      street, suburb: sub, state, postcode: pc,
+      address: [street, sub, [state, pc].filter(Boolean).join(' ')].filter(Boolean).join(', ') || f.address, addressFound: !street && !sub && !!f.address,
+      area: clean(b.area, 300), cuisine: clean(b.cuisine, 80), price: clean(b.price, 4),
+      hours: f.hours, social: f.social, booking: f.booking, menuPage: f.menuPage,
+      description: clean(st.description, 300)
+    };
+  };
+
+  function hhmm(m) { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  const DAYS_LD = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  WB.bizHoursLd = function (hours) {
+    if (!hours || !hours.hours || !WB.ohParse) return [];
+    const out = [];
+    Object.keys(DAYS_LD).forEach((d) => WB.ohParse(hours.hours[d]).forEach((r) => {
+      out.push({ '@type': 'OpeningHoursSpecification', dayOfWeek: 'https://schema.org/' + DAYS_LD[d], opens: hhmm(r[0]), closes: r[1] >= 1440 && r[1] - 1440 === 0 ? '23:59' : hhmm(r[1]) });
+    }));
+    return out;
+  };
+
+  // schema.org markup for search engines. url = the website's home address.
+  WB.siteLd = function (site, url, img) {
+    const i = WB.bizInfo(site);
+    const ld = { '@context': 'https://schema.org', '@type': i.type || 'LocalBusiness', '@id': url + '#business', name: i.name, url };
+    if (i.description) ld.description = i.description;
+    if (img) ld.image = img;
+    if (i.phone) ld.telephone = i.phone;
+    if (i.street || i.suburb) {
+      ld.address = { '@type': 'PostalAddress', addressCountry: 'AU' };
+      if (i.street) ld.address.streetAddress = i.street;
+      if (i.suburb) ld.address.addressLocality = i.suburb;
+      if (i.state) ld.address.addressRegion = i.state;
+      if (i.postcode) ld.address.postalCode = i.postcode;
+    } else if (i.address) ld.address = i.address;
+    const oh = WB.bizHoursLd(i.hours); if (oh.length) ld.openingHoursSpecification = oh;
+    if (i.social.length) ld.sameAs = i.social;
+    if (i.price) ld.priceRange = i.price;
+    if (WB.bizIsFood(i.type)) {
+      if (i.cuisine) ld.servesCuisine = i.cuisine;
+      if (i.menuPage) ld.hasMenu = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'p=' + encodeURIComponent(i.menuPage);
+      if (i.booking === 'restaurant') ld.acceptsReservations = true;
+    }
+    if (i.area) ld.areaServed = i.area.split(/\s*[,;\n]\s*/).filter(Boolean).slice(0, 20);
+    return ld;
+  };
+
+  // The checklist in the Site tab: [{ok, title, how, optional}]
+  WB.googleChecks = function (site, row, plan) {
+    const i = WB.bizInfo(site), st = site.settings || {}, rv = st.reviews || {};
+    let photo = false;
+    (site.pages && site.pages[0] && site.pages[0].sections || []).some((sec) => { const bg = sec.bg || {}; if (bg.image || (bg.images && bg.images.length)) { photo = true; return true; } return (sec.els || []).some((e) => { if (e.t === 'image' && e.c && (e.c.src || typeof e.c === 'string')) { photo = true; return true; } return false; }); });
+    const area = WB.bizIsArea(i.type);
+    return [
+      { ok: i.typeSet, title: 'Type of business', how: 'Choose it below, so Google knows what you are.' },
+      { ok: !!i.phone, title: 'Phone number', how: i.phoneFound ? 'Found on your website. Type it below to be sure.' : 'Type it below, exactly as on your Google Business Profile.' },
+      { ok: !!(i.street || i.suburb) || (area && !!i.area), title: area ? 'Address or the suburbs you serve' : 'Address', how: area ? 'Add your suburb, or the areas you work in.' : 'Type your street address, suburb and postcode below.' },
+      { ok: !!(i.hours && WB.bizHoursLd(i.hours).length), title: 'Opening hours', how: 'Add an <b>Open now badge</b> (Add tab) with your hours. Google reads them from it.' },
+      { ok: !!i.description, title: 'Description', how: 'Write one or two sentences about your business under <b>Search engines</b>.' },
+      { ok: photo, title: 'A main photo', how: 'Put a photo of your business, food or work near the top of your home page.' },
+      { ok: !!(row && row.published_at) && !st.noindex, title: 'Published and visible to Google', how: st.noindex ? 'Untick “Hide this website from Google”, then press Publish.' : 'Press <b>Publish</b>.' },
+      { ok: !!clean(rv.url, 400), title: 'Your Google review link', how: 'Paste it under <b>Reviews</b> below. Your Reviews block and review emails use it.' },
+      { ok: !!(row && row.domain), title: 'Your own web address', how: plan === 'platinum' ? 'Optional. Connect it with <b>🌐 Web address</b> on your website card.' : 'Optional, with Platinum.', optional: true }
+    ];
+  };
+
+  /* ---------- Reviews block ---------- */
+  WB.REV_DEFAULTS = { title: 'What our customers say', items: [], btn: 'Leave us a review', url: '', all: '', allLabel: 'Read all our reviews', cols: 3 };
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.2-6.5L2.6 9.4l6.5-.8z"/></svg>';
+  WB.reviewsBlock = function (host, el, ctx) {
+    const c = Object.assign({}, WB.REV_DEFAULTS, el.c || {});
+    const st = (ctx.site && ctx.site.settings) || {};
+    const url = WB.safeHref ? WB.safeHref(c.url || (st.reviews || {}).url || '') : (c.url || (st.reviews || {}).url || '');
+    const all = WB.safeHref ? WB.safeHref(c.all || '') : c.all;
+    const items = (Array.isArray(c.items) ? c.items : []).filter((r) => r && String(r.text || '').trim()).slice(0, 12);
+    const cards = items.map((r) => {
+      const n = Math.max(1, Math.min(5, Math.round(+r.stars || 5)));
+      return '<figure class="wb-rv-c"><div class="wb-rv-st" aria-label="' + n + ' out of 5 stars">' + STAR.repeat(n) + '<span class="off">' + STAR.repeat(5 - n) + '</span></div>' +
+        '<blockquote>' + esc(String(r.text).trim().slice(0, 700)) + '</blockquote><figcaption><b>' + esc(clean(r.name, 60) || 'A customer') + '</b>' + (clean(r.src, 40) ? '<span>' + esc(clean(r.src, 40)) + '</span>' : '') + '</figcaption></figure>';
+    }).join('');
+    const empty = !items.length && ctx.editor ? '<div class="wb-rv-empty">Add real reviews from your customers in the panel →</div>' : '';
+    const btns = (url ? '<a class="wb-rv-b" href="' + esc(ctx.editor ? '#' : url) + '"' + (ctx.editor ? '' : ' target="_blank" rel="noopener"') + '>' + STAR + '<span>' + esc(c.btn || 'Leave us a review') + '</span></a>' : (ctx.editor ? '<span class="wb-rv-b wb-rv-ghost">Add your Google review link in the panel</span>' : '')) +
+      (all ? '<a class="wb-rv-a" href="' + esc(ctx.editor ? '#' : all) + '"' + (ctx.editor ? '' : ' target="_blank" rel="noopener"') + '>' + esc(c.allLabel || 'Read all our reviews') + ' →</a>' : '');
+    host.innerHTML = (c.title ? '<h3 class="wb-rv-h">' + esc(c.title) + '</h3>' : '') +
+      (cards || empty ? '<div class="wb-rv-g" style="--rv-cols:' + Math.max(1, Math.min(4, +c.cols || 3)) + '">' + cards + empty + '</div>' : '') +
+      (btns ? '<div class="wb-rv-bs">' + btns + '</div>' : '');
+  };
+  WB.REVIEWS_CSS = `
+.wb-rv{font-family:var(--f-body);color:var(--rv-fg);display:flex;flex-direction:column;gap:22px}
+.wb-rv-h{margin:0;font:600 calc(var(--rv-size,16px) * 1.9)/1.2 var(--f-head);text-align:var(--rv-align,center)}
+.wb-rv-g{display:grid;grid-template-columns:repeat(var(--rv-cols,3),minmax(0,1fr));gap:18px}
+@container (max-width:760px){.wb-rv-g{grid-template-columns:1fr}}
+@media (max-width:760px){.wb-rv-g{grid-template-columns:1fr}}
+.wb-rv-c{margin:0;padding:22px 22px 18px;border-radius:var(--rv-r,20px);background:var(--rv-bg);box-shadow:0 10px 30px rgba(0,0,0,.07);display:flex;flex-direction:column;gap:12px}
+.wb-rv-st{display:flex;gap:2px;color:var(--rv-star,#f5b301)}.wb-rv-st svg{width:18px;height:18px;fill:currentColor}.wb-rv-st .off{display:flex;gap:2px;opacity:.25}
+.wb-rv-c blockquote{margin:0;font-size:var(--rv-size,16px);line-height:1.6;flex:1}
+.wb-rv-c figcaption{display:flex;flex-direction:column;gap:2px;font-size:14px}.wb-rv-c figcaption span{opacity:.65;font-size:13px}
+.wb-rv-empty{grid-column:1/-1;padding:26px;border:2px dashed color-mix(in srgb,var(--rv-fg) 25%,transparent);border-radius:16px;text-align:center;opacity:.7;font-size:15px}
+.wb-rv-bs{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:var(--rv-justify,center)}
+.wb-rv-b{display:inline-flex;align-items:center;gap:9px;padding:13px 24px;border-radius:999px;background:var(--rv-acc);color:var(--rv-on);font-weight:600;font-size:15px;text-decoration:none;transition:transform .2s}
+.wb-rv-b svg{width:18px;height:18px;fill:currentColor}.wb-rv-b:hover{transform:translateY(-2px)}
+.wb-rv-ghost{background:transparent;color:var(--rv-fg);border:2px dashed color-mix(in srgb,var(--rv-fg) 30%,transparent)}
+.wb-rv-a{color:var(--rv-fg);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+`;
+})();
+
+/* =====================================================================
    Webescapade Site Builder — "Bring a photo to life".
    Gentle, looping effects drawn over any photo, right in the browser:
    slow camera drift, a light sweep, rising steam, sparkles, falling
@@ -6312,6 +6507,10 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       E('text', 300, 360, 600, 26, { size: 14, weight: 600, upper: true, ls: 3, align: 'center', color: '#ffffff' }, o.name || 'Emma R. — Google review', A('fadeUp', 0.4))
     ]);
   } };
+
+  L.reviews = { label: 'Reviews + “Leave a review”', group: 'Business', make: () => sec('Reviews', 560, { type: 'color', color: '@bg' }, [
+    E('reviews', 60, 70, 1080, 420, {}, Object.assign(JSON.parse(JSON.stringify(WB.REV_DEFAULTS || {})), { items: [{ name: '', stars: 5, src: 'Google review', text: '' }] }), A('fadeUp', 0.1))
+  ], { anchor: 'reviews' }) };
 
   L.cta = { label: 'Call to action band', group: 'Content', make: (o) => {
     o = o || {};
@@ -9325,6 +9524,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async removeMedia() {},
       async messages(row) { try { return JSON.parse(localStorage.getItem('wb.msg.' + row.slug)) || []; } catch (e) { return []; } },
       async bookings(row) { const k = 'wb.bk.' + row.id; let a = null; try { a = JSON.parse(localStorage.getItem(k)); } catch (e) { /* none */ } if (!a) { a = WB.BK_DEMO ? WB.BK_DEMO() : []; localStorage.setItem(k, JSON.stringify(a)); } return a; },
+      async reviewTest() { return { to: 'you (demo mode: nothing is sent)' }; },
       async bookDelete(row, id) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => x.id !== id); localStorage.setItem(k, JSON.stringify(a)); return true; },
       async bookDecide(row, id, decision) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[decision]; b.decided_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, emailed: true }; },
       tables(row) { return WB.tablesLocal(row); },
@@ -9401,6 +9601,10 @@ WB.AI_DEMO_PLAN = function (a) {
     async removeMedia(name) { const { data, error } = await sb.storage.from('builder-media').remove([name]); if (error) throw friendly(error); if (!data || !data.length) throw new Error('That photo couldn’t be deleted. Please refresh the page and try again.'); },
     async bookings(row) { const { data, error } = await sb.from('builder_bookings').select('*').eq('site_id', row.id).order('bdate', { ascending: true }).order('btime', { ascending: true }).limit(1000); if (error) throw friendly(error); return data || []; },
     async bookDelete(row, id) { const { error, count } = await sb.from('builder_bookings').delete({ count: 'exact' }).eq('id', id).eq('site_id', row.id); if (error) throw friendly(error); if (!count) throw new Error('That booking couldn’t be deleted. Please refresh and try again.'); return true; },
+    async reviewTest(body) {
+      const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(Object.assign({ action: 'review_test' }, body)) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'The test didn’t send. Please try again.'); return j;
+    },
     async bookDecide(row, id, decision) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify({ action: 'decide', id, decision }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t work. Please try again.'); return j;
@@ -10089,7 +10293,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'], ['books', 'Salon booking', 'cal'],
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'], ['qsalon', 'Salon walk-in queue', 'users'],
-    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video'], ['spin', '360° spin', 'spin']
+    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['reviews', 'Reviews', 'star'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video'], ['spin', '360° spin', 'spin']
   ];
   // a form that grew (more fields or questions) makes its section taller so it never runs into the next one
   function fitFormSec(f) {
@@ -10146,6 +10350,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'pop': return E('pop', 600, 600, { radius: 28, bg: '@surface', accent: '@accent' }, { bg: WB.backdropUrl ? WB.backdropUrl('side-blush') : '', src: 'https://webescapade.com/builder/samples/fd-cut-cake.webp', alt: '', px: 50, py: 52, size: 58, depth: 'normal', shadow: true, glow: false, tilt: true });
       case 'spin': return E('spin', 560, 560, { radius: 24, bg: '#ffffff' }, { atlas: 'https://webescapade.com/builder/samples/spin-mug.jpg', sample: true, n: 36, cols: 6, rows: 6, auto: true, hint: true, fit: 'contain', peek: 0, alt: '' });
       case 'scrub': return E('scrub', 960, 540, { radius: 24, bg: '#000000' }, { atlas: '', n: 48, cols: 8, rows: 6, pin: true, len: 'normal', fit: 'cover', peek: 0 });
+      case 'reviews': return E('reviews', 1100, 420, {}, Object.assign(JSON.parse(JSON.stringify(WB.REV_DEFAULTS)), { items: [{ name: '', stars: 5, src: 'Google review', text: '' }] }));
       case 'open': return Object.assign(E('open', 340, 48, {}, JSON.parse(JSON.stringify(WB.OH_DEFAULTS))), { a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
       case 'ticker': return Object.assign(E('ticker', 1200, 70, { font: 'head', size: 30, weight: 600, color: '@onaccent', bg: '@accent', upper: true, ls: 1 }, { text: 'Fresh every day\nMade with care\nOrder ahead\nSee you soon', sep: '✦', speed: 'normal', dir: 'left', pause: true, soft: true, style: 'solid', tilt: 0 }), { a: { type: 'none' } });
     }
@@ -11647,11 +11852,55 @@ WB.AI_DEMO_PLAN = function (a) {
           '<label class="i-chk">Hide this website from Google<input type="checkbox" data-site="settings.noindex"' + (S.site.settings.noindex ? ' checked' : '') + '></label>' +
           (PLAN === 'platinum' ? '<label class="i-chk">Show “Website by Webescapade” at the very bottom<input type="checkbox" data-site="settings.credit"' + (S.site.settings.credit !== false ? ' checked' : '') + '></label>' : '') +
           '<p class="i-note">When you press <b>Publish</b>, your website is added to our list for Google straight away. Google usually visits within a few days.</p>' +
+          googleSection() +
           '<h4>Publishing</h4><p class="i-note">' + (S.row.published_at ? 'Live since ' + new Date(S.row.published_at).toLocaleString() + '. Changes you make are saved as a draft until you press <b>Publish</b> again.' : 'Not published yet. Press <b>Publish</b> (top right) to put it online.') + '</p>' +
           '<div class="i-acts" style="margin-top:8px">' + (S.row.published_at ? '<a class="btn sm" target="_blank" href="' + esc(url) + '">' + I('ext') + 'View live site</a><button class="btn sm danger" id="st-unpub">Unpublish</button>' : '') + '</div>' +
           '<h4>Backup</h4><div class="i-acts"><button class="btn sm" id="st-dl">Download backup</button><button class="btn sm" id="st-ul">Restore from backup</button></div>';
       }
       lpane.innerHTML = h;
+    }
+    /* ---------- Your business on Google + Reviews (Site tab) ---------- */
+    function googleSection() {
+      const st = S.site.settings || {}, b = st.biz || {}, rv = st.reviews || {};
+      const info = WB.bizInfo(S.site), found = WB.bizFound(S.site);
+      const checks = WB.googleChecks(S.site, S.row, PLAN), need = checks.filter((c) => !c.optional), done = need.filter((c) => c.ok).length;
+      const sel = (path, val, opts) => '<select class="inp" data-site="' + path + '">' + opts.map((o) => '<option value="' + esc(o[0]) + '"' + (String(val || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
+      const inp = (path, val, ph, lab) => '<label class="field"><span>' + lab + '</span><input class="inp" data-site="' + path + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '"></label>';
+      const type = b.type || '';
+      const list = checks.map((c) => '<li class="' + (c.ok ? 'ok' : (c.optional ? 'opt' : 'no')) + '"><i>' + (c.ok ? '✓' : (c.optional ? '○' : '!')) + '</i><div><b>' + esc(c.title) + '</b>' + (c.ok ? '' : '<span>' + c.how + '</span>') + '</div></li>').join('');
+      const hasBk = !!found.booking;
+      return '<h4>' + I('map') + ' Your business on Google</h4>' +
+        '<div class="gck"><div class="gck-top"><b>' + done + ' of ' + need.length + ' done</b><span>' + (done === need.length ? 'Google has everything it needs.' : 'Fill these in so Google shows the right details.') + '</span></div><div class="gck-bar"><i style="width:' + Math.round(done / need.length * 100) + '%"></i></div><ul>' + list + '</ul></div>' +
+        '<p class="i-note">These details are added to your website for Google in a way only search engines read. Use <b>exactly</b> the same name, address and phone as your <a href="https://business.google.com/" target="_blank" rel="noopener">Google Business Profile</a>.</p>' +
+        '<label class="field"><span>Type of business</span>' + sel('settings.biz.type', type, WB.BIZ_TYPES) + '</label>' +
+        (!type ? '<p class="i-note" style="margin-top:-4px">Until you choose, we use “' + esc((WB.BIZ_TYPES.find((x) => x[0] === info.type) || ['', 'Local business'])[1]) + '”.</p>' : '') +
+        inp('settings.biz.phone', b.phone, found.phone ? 'Found on your site: ' + found.phone : 'e.g. 02 9123 4567', 'Phone') +
+        inp('settings.biz.street', b.street, 'e.g. 12 King Street', 'Street address') +
+        '<div class="i-2">' + inp('settings.biz.suburb', b.suburb, 'e.g. Newtown', 'Suburb') + '<label class="field"><span>State</span>' + sel('settings.biz.state', b.state, WB.AU_STATES) + '</label></div>' +
+        inp('settings.biz.postcode', b.postcode, 'e.g. 2042', 'Postcode') +
+        (found.address && !b.street ? '<p class="i-note" style="margin-top:-4px">Found on your site: ' + esc(found.address) + '</p>' : '') +
+        (WB.bizIsArea(info.type) ? '<label class="field"><span>Areas you serve (optional)</span><textarea class="inp" rows="2" data-site="settings.biz.area" placeholder="e.g. Inner West, Eastern Suburbs, North Shore">' + esc(b.area || '') + '</textarea></label>' : '') +
+        (WB.bizIsFood(info.type) ? inp('settings.biz.cuisine', b.cuisine, 'e.g. Italian, Thai, Modern Australian', 'Cuisine') : '') +
+        '<label class="field"><span>Price range (optional)</span>' + sel('settings.biz.price', b.price, [['', 'Not shown'], ['$', '$ · Budget'], ['$$', '$$ · Moderate'], ['$$$', '$$$ · Premium'], ['$$$$', '$$$$ · Luxury']]) + '</label>' +
+        '<p class="i-note">Opening hours come from your <b>Open now badge</b>' + (info.hours ? ' ✓' : ' (add one from the Add tab)') + '. Social links come from your menu bar and social icons. Changes reach Google after you press <b>Publish</b>.</p>' +
+        '<h4>' + I('star') + ' Reviews</h4>' +
+        '<label class="field"><span>Your Google review link</span><input class="inp" data-site="settings.reviews.url" value="' + esc(rv.url || '') + '" placeholder="https://g.page/r/…/review"></label>' +
+        '<p class="i-note" style="margin-top:-4px">In your Google Business Profile, choose <b>Ask for reviews</b> (or <b>Get more reviews</b>) and copy the link. The <b>Reviews</b> block (Add tab) and review emails use it.</p>' +
+        (PLAN === 'platinum' && hasBk ?
+          '<label class="i-chk">Email guests after their visit, asking for a review<input type="checkbox" data-site="settings.reviews.ask"' + (rv.ask ? ' checked' : '') + '></label>' +
+          (rv.ask ? '<label class="field"><span>Send it</span>' + sel('settings.reviews.delay', String(rv.delay || 3), [['2', '2 hours after the booking'], ['3', '3 hours after the booking'], ['18', 'The next morning'], ['24', 'The next day'], ['48', 'Two days later']]) + '</label>' +
+            '<label class="field"><span>A line from you (optional)</span><textarea class="inp" rows="2" maxlength="300" data-site="settings.reviews.msg" placeholder="e.g. It was lovely having you. Thank you for choosing a small local business.">' + esc(rv.msg || '') + '</textarea></label>' +
+            '<p class="i-note">One email per booking, only for confirmed bookings made through your website’s booking form, never for cancelled ones, and not more than once every 90 days per guest. Every guest gets the same email (asking only happy customers isn’t allowed). Each email has an unsubscribe link. ' + (rv.url ? '' : '<b>Add your Google review link above first.</b> ') + 'It starts after you press <b>Publish</b>.</p>' +
+            '<div class="i-acts"><button class="btn sm" id="rv-test">Send me a test email</button></div>' : '')
+          : '<p class="i-note">' + (PLAN === 'platinum' ? 'Add a <b>Table booking</b>, <b>Salon booking</b> or <b>Job booking</b> form and we can email guests after their visit asking for a review.' : 'With Platinum and a booking form, we can email guests after their visit asking for a review.') + '</p>');
+    }
+    async function reviewTest(btn) {
+      const st = S.site.settings || {}, rv = st.reviews || {};
+      if (!rv.url) return toast('Add your Google review link first.', 'bad');
+      btn.disabled = true;
+      try { const r = await Store.reviewTest({ site: S.site.name, url: rv.url, msg: rv.msg || '' }); toast(r && r.to ? 'Test sent to ' + r.to + '. Look in spam the first time.' : 'Test sent. Look in your inbox.', 'ok', 6000); }
+      catch (er) { toast(er.message || 'The test didn’t send.', 'bad', 6000); }
+      btn.disabled = false;
     }
     function fmtV(f, v) { v = +v; if (f === 'pct') return Math.round(v * 100) + '%'; if (f === 's') return v.toFixed(1) + 's'; if (f === 'px') return v + 'px'; if (f === 'deg') return v + '°'; if (f === '%') return v + '%'; return String(Math.round(v * 100) / 100); }
     const toHex = (c) => { c = String(c || '#000000'); if (/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase(); if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + c.slice(1).split('').map((x) => x + x).join('').toLowerCase(); return '#000000'; };
@@ -11741,6 +11990,7 @@ WB.AI_DEMO_PLAN = function (a) {
         try { const r = await Store.unpublish(S.row.id); S.row = Object.assign(S.row, r); toast('Website unpublished'); renderLeft(); } catch (er) { toast(er.message, 'bad', 5000); }
       }
       if (t.id === 'bk-test') { testBooking(false); return; }
+      if (t.id === 'rv-test') { reviewTest(t); return; }
       if (t.id === 'st-dl') {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'webescapade-site', version: 1, slug: S.row.slug, site: S.site })], { type: 'application/json' }));
@@ -11768,7 +12018,7 @@ WB.AI_DEMO_PLAN = function (a) {
       }
       if (t.dataset.site) {
         const path = t.dataset.site; const v = t.type === 'checkbox' ? t.checked : t.value;
-        const relist = /^(booking\.system|booking\.venue|booking\.url|chat\.on|shop\.(post|local|pickup|when)\.on)$/.test(path);
+        const relist = /^(booking\.system|booking\.venue|booking\.url|chat\.on|shop\.(post|local|pickup|when)\.on)$/.test(path) || /^settings\.(biz\.|reviews\.|description|noindex)/.test(path);
         change(() => {
           setPath(S.site, path, v === false ? false : v);
           if (path === 'name') { S.site.name = v || 'My website'; }
@@ -12220,6 +12470,9 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'fnlay' && f) { const k = b.dataset.r; return change(() => { const q = WB.qtCfg(f.el.c); let arr = (q.layouts || []).slice(); const i = arr.indexOf(k); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(k); f.el.c.layouts = WB.FN_LAYOUTS.map((l) => l[0]).filter((x) => arr.indexOf(x) >= 0); }); }
       if (a === 'lookadd' && f) return change(() => { const sp = f.el.c.spots = Array.isArray(f.el.c.spots) ? f.el.c.spots : []; sp.push({ x: 50, y: 50, pid: '', title: 'New item', price: '', href: '' }); });
       if (a === 'lookdel' && f) return change(() => { f.el.c.spots.splice(+b.dataset.i, 1); });
+      if (a === 'revadd' && f) return change(() => { const it = f.el.c.items = Array.isArray(f.el.c.items) ? f.el.c.items : []; if (it.length < 12) it.push({ name: '', stars: 5, src: 'Google review', text: '' }); });
+      if (a === 'revdel' && f) return change(() => { f.el.c.items.splice(+b.dataset.i, 1); });
+      if (a === 'revup' && f) { const i = +b.dataset.i; if (i < 1) return; return change(() => { const it = f.el.c.items; const x = it[i]; it[i] = it[i - 1]; it[i - 1] = x; }); }
       if (a === 'popimg' && f) { const k = b.dataset.k; const u = await chooseImages(false, 2000); if (u[0]) change(() => { f.el.c[k] = u[0]; }); return; }
       if (a === 'popbd' && f) { const id2 = b.dataset.id; return change(() => { f.el.c.bg = id2 ? WB.backdropUrl(id2) : ''; }); }
       if (a === 'scrubvid' && f) return makeScrub(f.el.id);
@@ -12317,7 +12570,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (sec) { insp.innerHTML = sectionPanel(sec); return; }
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
-    const TYPE_NAME = { spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const TYPE_NAME = { reviews: 'Reviews', spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)'], ['revCircle', 'Reveal: circle grows'], ['revWipe', 'Reveal: diagonal wipe'], ['revBlinds', 'Reveal: blinds'], ['revUp', 'Reveal: curtain up'], ['revSplit', 'Reveal: open from the middle']];
@@ -12551,6 +12804,27 @@ WB.AI_DEMO_PLAN = function (a) {
           row('Dots', C.color('el', 's.accent', s.accent || '#ffffff')) + row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Card text', C.color('el', 's.color', s.color || '@text')) +
           row('Corners', C.range('el', 's.radius', s.radius == null ? 24 : s.radius, 0, 60, 1, pxF)) + row('Shop button text', C.text('el', 'c.label', lc.label || '', 'Add to cart')) +
           '<div class="i-note">Press <b>Preview</b> and tap a dot to try it.</div>');
+      }
+      if (t === 'reviews') {
+        const rc = Object.assign({}, WB.REV_DEFAULTS, el.c || {}); const its = Array.isArray(rc.items) ? rc.items : [];
+        const siteUrl = ((S.site.settings || {}).reviews || {}).url || '';
+        let g = '<div class="i-note" style="margin-top:0"><b>Only real reviews from real customers.</b> Copy them word for word from Google, Facebook or a thank-you email, with the customer’s first name. Don’t write your own or change what they said.</div>';
+        its.forEach((r, i) => {
+          g += '<div class="i-item" style="display:block;padding:10px 12px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b>Review ' + (i + 1) + '</b><span>' + (i ? '<button class="btn sm ghost" data-ia="revup" data-i="' + i + '">↑</button>' : '') + '<button class="btn sm ghost" data-ia="revdel" data-i="' + i + '">Remove</button></span></div>' +
+            row('Review', C.area('el', 'c.items.' + i + '.text', r.text || '', 'Paste the review here')) +
+            row('Name', C.text('el', 'c.items.' + i + '.name', r.name || '', 'e.g. Sarah M.')) +
+            row('Stars', C.seg('el', 'c.items.' + i + '.stars', String(r.stars || 5), [['5', '5'], ['4', '4'], ['3', '3'], ['2', '2'], ['1', '1']])) +
+            row('From', C.text('el', 'c.items.' + i + '.src', r.src == null ? 'Google review' : r.src, 'e.g. Google review')) + '</div>';
+        });
+        g += its.length < 12 ? '<div class="pane" style="padding-top:4px"><button class="btn sm" data-ia="revadd">+ Add a review</button></div>' : '';
+        h += grp('rv', 'Reviews', row('Heading', C.text('el', 'c.title', rc.title, 'What our customers say')) + g);
+        h += grp('rvb', 'Review button', '<div class="i-note" style="margin-top:0">' + (siteUrl ? 'The button uses your Google review link from the <b>Site</b> tab.' : 'Add your Google review link in the <b>Site</b> tab → Reviews, or paste a link here.') + '</div>' +
+          row('Link (optional)', C.text('el', 'c.url', rc.url || '', siteUrl ? 'Using the Site tab link' : 'https://g.page/r/…/review')) + row('Button text', C.text('el', 'c.btn', rc.btn, 'Leave us a review')) +
+          row('All reviews link', C.text('el', 'c.all', rc.all || '', 'e.g. your Google Maps page')) + (rc.all ? row('Link text', C.text('el', 'c.allLabel', rc.allLabel, 'Read all our reviews')) : ''));
+        h += grp('rvl', 'Look', row('Columns', C.seg('el', 'c.cols', String(rc.cols || 3), [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']])) + row('Align', C.seg('el', 's.align', s.align || 'center', [['center', 'Centre'], ['left', 'Left']])) +
+          row('Text size', C.range('el', 's.size', s.size || 16, 12, 22, 1, pxF)) + row('Text', C.color('el', 's.color', s.color || '@text')) + row('Cards', C.color('el', 's.bg', s.bg || '@surface')) +
+          row('Stars', C.color('el', 's.star', s.star || '#f5b301')) + row('Button', C.color('el', 's.accent', s.accent || '@accent')) + row('Button text', C.color('el', 's.onAccent', s.onAccent || '@onaccent')) +
+          row('Corners', C.range('el', 's.radius', s.radius == null ? 20 : s.radius, 0, 40, 1, pxF)));
       }
       if (t === 'open') {
         const oc = WB.ohCfg(el.c); const st = WB.ohStatus(oc);
@@ -14769,7 +15043,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   const LESSONS = [['xKKhU8QLnG8', 'Getting started'], ['lH0xCeD1RCE', 'Text & photos'], ['54onfcv6Qrk', 'Sections & components'], ['siX19L462rg', 'Your look'], ['mrerFNhOi1A', 'Pages, menu & phones'], ['ZGktSt3G4X8', 'Platinum: bookings & AI'], ['g1kPhEfzYHs', 'Your online shop'], ['VduCIH5b7Yo', 'Import a menu or price list'], ['xb1Ic5CBR1k', 'Your website from your resume'], ['wduWjpCg4hA', 'Your live menu on your website'], ['islUhuxWorY', 'Build your website with AI'], ['9YCn4Wwr0vU', 'Showcase'], ['ug9tb06Gzck', 'Enhance your photos'], ['iUpmdaWVho8', 'Scan & Queue'], ['HaeIKC8VhkU', 'Areas & Just ask'], ['b-rLNH-AIKc', 'Order & pay at the table'], ['XL8bWu5Uokg', 'Get help while you build'], ['AZX0BG_sF4s', 'Motion feel'], ['grRMvZwZUmQ', 'Modern sections'], ['4QecGTHb1LU', 'Your own web address'], ['DGNlBaSlX0g', 'Scan & Collect'], ['1G9W20vsehk', 'Back office'], ['9DikVk-0Y94', 'Navigation menus'], ['v2sS4MfEdQI', 'New menu styles'], ['1os2S32EeW0', 'Contact forms'], ['V5E5_CvzeGM', 'Product display styles'], ['TJGydbEH2WU', 'Products & stock'], ['4dCBnH9LDeM', 'New image tools'], ['-puHcJ4eNro', 'Back office: the full guide'], ['xiJWlP_zqWs', 'Front desk']];
   WB.HELP_LESSONS = LESSONS;
   const TABS = { add: 'Add tab', sections: 'Sections tab', theme: 'Theme tab', pages: 'Pages tab', extras: 'Platinum tab', shop: 'Shop tab', settings: 'Site tab' };
-  const ADDN = { livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qsalon: 'Salon walk-in queue', books: 'Salon booking', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
+  const ADDN = { reviews: 'Reviews', livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qsalon: 'Salon walk-in queue', books: 'Salon booking', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
   const LABEL = (a) => TABS[a] || (a.indexOf('add-') === 0 ? 'Add → ' + (ADDN[a.slice(4)] || a.slice(4)) : ({
     publish: 'Publish button', preview: 'Preview button', tables: 'Order & pay at the table', enhance: '✨ Enhance photo', 'import-menu': 'Import menu / price list', 'import-resume': 'Build from a resume',
     booking: 'Online bookings', chat: 'AI assistant', 'shop-qr': 'Shop QR code', 'shop-add': 'Add product', 'shop-orders': 'Shop orders', newsite: 'New website', insights: 'Insights & customers',

@@ -257,7 +257,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -393,8 +393,8 @@ body{min-height:100vh}
     if (cols.length > 1) return [].concat(...cols.map(order));
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
-  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1 };
+  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -993,6 +993,14 @@ body{min-height:100vh}
         c.style.cssText = '--oh-fg:' + color(s.color, 'var(--c-text)') + ';--oh-bg:' + color(s.bg, 'var(--c-surface)') + ';--oh-acc:' + color(s.accent, 'var(--c-accent)') +
           ';--oh-open:' + color(s.open, '#1f9d62') + ';--oh-soon:' + color(s.soon, '#e39a1d') + ';--oh-closed:' + color(s.closed, '#d64545') + ';--oh-size:' + num(L.size || s.size, 11, 28, 15) + 'px;--oh-r:' + num(s.radius, 0, 40, 20) + 'px';
         if (WB.openBlock) WB.openBlock(c, el, ctx);
+        break;
+      }
+      case 'reviews': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-rv';
+        c.style.cssText = '--rv-fg:' + color(s.color, 'var(--c-text)') + ';--rv-bg:' + color(s.bg, 'var(--c-surface)') + ';--rv-acc:' + color(s.accent, 'var(--c-accent)') + ';--rv-on:' + color(s.onAccent, 'var(--c-onaccent)') +
+          ';--rv-star:' + color(s.star, '#f5b301') + ';--rv-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--rv-r:' + num(s.radius, 0, 40, 20) + 'px;--rv-align:' + (s.align === 'left' ? 'left' : 'center') + ';--rv-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
+        if (WB.reviewsBlock) WB.reviewsBlock(c, el, ctx);
         break;
       }
       case 'ticker': {
@@ -2777,7 +2785,7 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -4348,6 +4356,184 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 })();
 
 /* =====================================================================
+   Webescapade Site Builder — "Your business on Google" and Reviews.
+   - WB.bizInfo(site): the business details (typed in the Site tab, or found on the website)
+   - WB.siteLd(site, url): schema.org LocalBusiness markup Google reads
+   - WB.googleChecks(site, row): the Google checklist in the Site tab
+   - WB.reviewsBlock(): the Reviews block (real reviews the owner adds + "Leave us a review")
+   ===================================================================== */
+(function () {
+  'use strict';
+  const esc = (s) => WB.esc(s);
+
+  // schema.org types we offer, by group (label, type, food?)
+  WB.BIZ_TYPES = [
+    ['', 'Choose…'],
+    ['Restaurant', 'Restaurant'], ['CafeOrCoffeeShop', 'Café or coffee shop'], ['Bakery', 'Bakery or cake shop'], ['BarOrPub', 'Bar, pub or wine bar'], ['FastFoodRestaurant', 'Takeaway'],
+    ['EventVenue', 'Function or event venue'],
+    ['BeautySalon', 'Beauty or nail salon'], ['HairSalon', 'Hair salon or barber'], ['DaySpa', 'Day spa or massage'], ['HealthAndBeautyBusiness', 'Health & wellbeing'], ['Dentist', 'Dentist'], ['MedicalClinic', 'Medical clinic'], ['Physiotherapy', 'Physio'],
+    ['Electrician', 'Electrician'], ['Plumber', 'Plumber'], ['HousePainter', 'Painter'], ['MovingCompany', 'Removalist'], ['GeneralContractor', 'Builder or renovations'], ['HomeAndConstructionBusiness', 'Other trade or home service'],
+    ['Store', 'Shop'], ['ProfessionalService', 'Professional service'], ['LocalBusiness', 'Other local business']
+  ];
+  const FOOD = { Restaurant: 1, CafeOrCoffeeShop: 1, Bakery: 1, BarOrPub: 1, FastFoodRestaurant: 1 };
+  const AREA = { Electrician: 1, Plumber: 1, HousePainter: 1, MovingCompany: 1, GeneralContractor: 1, HomeAndConstructionBusiness: 1 };
+  WB.bizIsFood = (t) => !!FOOD[t];
+  WB.bizIsArea = (t) => !!AREA[t];
+  WB.AU_STATES = [['', 'State'], ['NSW', 'NSW'], ['VIC', 'VIC'], ['QLD', 'QLD'], ['WA', 'WA'], ['SA', 'SA'], ['TAS', 'TAS'], ['ACT', 'ACT'], ['NT', 'NT']];
+
+  function allEls(site) {
+    const out = [];
+    const add = (sec) => (sec && (sec.els || sec.elements) || []).forEach((e) => out.push(e));
+    add(site.header); add(site.footer);
+    (site.pages || []).forEach((p) => (p.sections || []).forEach(add));
+    return out;
+  }
+  const clean = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 200);
+
+  // What the website already shows: phone, address, hours, social links, booking form
+  WB.bizFound = function (site) {
+    const f = { phone: '', address: '', hours: null, social: [], booking: '', menuPage: '', food: false };
+    allEls(site).forEach((e) => {
+      const c = e.c && typeof e.c === 'object' ? e.c : {};
+      if (e.t === 'nav') {
+        const d = c.dock || {};
+        if (!f.phone && d.call) f.phone = clean(d.call, 40);
+        if (!f.address && d.dir) f.address = clean(d.dir);
+        const so = c.social || {}; ['instagram', 'facebook', 'tiktok'].forEach((k) => { if (/^https:\/\//.test(so[k] || '')) f.social.push(so[k]); });
+      }
+      if (e.t === 'button' && !f.phone) { const h = String(c.href || c.link || ''); if (/^tel:/.test(h)) f.phone = clean(h.slice(4), 40); }
+      if (e.t === 'map' && !f.address && c.address) f.address = clean(c.address);
+      if (e.t === 'open' && !f.hours) f.hours = WB.ohCfg ? WB.ohCfg(c) : c;
+      if (e.t === 'social') Object.keys(c).forEach((k) => { if (/^https:\/\//.test(String(c[k] || ''))) f.social.push(c[k]); });
+      if (e.t === 'booking' && !f.booking) f.booking = c.kind || 'restaurant';
+      if (e.t === 'livemenu') f.food = true;
+    });
+    (site.pages || []).some((p, i) => { if (i && /menu/i.test((p.name || '') + ' ' + (p.slug || ''))) { f.menuPage = p.slug || ''; return true; } return false; });
+    f.social = f.social.filter((v, i, a) => a.indexOf(v) === i && /^https:\/\/[^/\s]+\/[^\s?#]{2,}/.test(v)).slice(0, 8);
+    return f;
+  };
+
+  WB.bizGuessType = function (site, found) {
+    found = found || WB.bizFound(site);
+    if (found.booking === 'restaurant' || found.food || found.menuPage) return 'Restaurant';
+    if (found.booking === 'salon') return 'BeautySalon';
+    if (found.booking === 'trade') return 'HomeAndConstructionBusiness';
+    return 'LocalBusiness';
+  };
+
+  // Typed details win; otherwise what the website shows.
+  WB.bizInfo = function (site) {
+    const st = site.settings || {}, b = st.biz || {}, f = WB.bizFound(site);
+    const street = clean(b.street), sub = clean(b.suburb, 80), state = clean(b.state, 10), pc = clean(b.postcode, 10);
+    return {
+      type: b.type || WB.bizGuessType(site, f), typeSet: !!b.type,
+      name: clean(site.name || st.title, 120),
+      phone: clean(b.phone, 40) || f.phone, phoneFound: !b.phone && !!f.phone,
+      street, suburb: sub, state, postcode: pc,
+      address: [street, sub, [state, pc].filter(Boolean).join(' ')].filter(Boolean).join(', ') || f.address, addressFound: !street && !sub && !!f.address,
+      area: clean(b.area, 300), cuisine: clean(b.cuisine, 80), price: clean(b.price, 4),
+      hours: f.hours, social: f.social, booking: f.booking, menuPage: f.menuPage,
+      description: clean(st.description, 300)
+    };
+  };
+
+  function hhmm(m) { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  const DAYS_LD = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  WB.bizHoursLd = function (hours) {
+    if (!hours || !hours.hours || !WB.ohParse) return [];
+    const out = [];
+    Object.keys(DAYS_LD).forEach((d) => WB.ohParse(hours.hours[d]).forEach((r) => {
+      out.push({ '@type': 'OpeningHoursSpecification', dayOfWeek: 'https://schema.org/' + DAYS_LD[d], opens: hhmm(r[0]), closes: r[1] >= 1440 && r[1] - 1440 === 0 ? '23:59' : hhmm(r[1]) });
+    }));
+    return out;
+  };
+
+  // schema.org markup for search engines. url = the website's home address.
+  WB.siteLd = function (site, url, img) {
+    const i = WB.bizInfo(site);
+    const ld = { '@context': 'https://schema.org', '@type': i.type || 'LocalBusiness', '@id': url + '#business', name: i.name, url };
+    if (i.description) ld.description = i.description;
+    if (img) ld.image = img;
+    if (i.phone) ld.telephone = i.phone;
+    if (i.street || i.suburb) {
+      ld.address = { '@type': 'PostalAddress', addressCountry: 'AU' };
+      if (i.street) ld.address.streetAddress = i.street;
+      if (i.suburb) ld.address.addressLocality = i.suburb;
+      if (i.state) ld.address.addressRegion = i.state;
+      if (i.postcode) ld.address.postalCode = i.postcode;
+    } else if (i.address) ld.address = i.address;
+    const oh = WB.bizHoursLd(i.hours); if (oh.length) ld.openingHoursSpecification = oh;
+    if (i.social.length) ld.sameAs = i.social;
+    if (i.price) ld.priceRange = i.price;
+    if (WB.bizIsFood(i.type)) {
+      if (i.cuisine) ld.servesCuisine = i.cuisine;
+      if (i.menuPage) ld.hasMenu = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'p=' + encodeURIComponent(i.menuPage);
+      if (i.booking === 'restaurant') ld.acceptsReservations = true;
+    }
+    if (i.area) ld.areaServed = i.area.split(/\s*[,;\n]\s*/).filter(Boolean).slice(0, 20);
+    return ld;
+  };
+
+  // The checklist in the Site tab: [{ok, title, how, optional}]
+  WB.googleChecks = function (site, row, plan) {
+    const i = WB.bizInfo(site), st = site.settings || {}, rv = st.reviews || {};
+    let photo = false;
+    (site.pages && site.pages[0] && site.pages[0].sections || []).some((sec) => { const bg = sec.bg || {}; if (bg.image || (bg.images && bg.images.length)) { photo = true; return true; } return (sec.els || []).some((e) => { if (e.t === 'image' && e.c && (e.c.src || typeof e.c === 'string')) { photo = true; return true; } return false; }); });
+    const area = WB.bizIsArea(i.type);
+    return [
+      { ok: i.typeSet, title: 'Type of business', how: 'Choose it below, so Google knows what you are.' },
+      { ok: !!i.phone, title: 'Phone number', how: i.phoneFound ? 'Found on your website. Type it below to be sure.' : 'Type it below, exactly as on your Google Business Profile.' },
+      { ok: !!(i.street || i.suburb) || (area && !!i.area), title: area ? 'Address or the suburbs you serve' : 'Address', how: area ? 'Add your suburb, or the areas you work in.' : 'Type your street address, suburb and postcode below.' },
+      { ok: !!(i.hours && WB.bizHoursLd(i.hours).length), title: 'Opening hours', how: 'Add an <b>Open now badge</b> (Add tab) with your hours. Google reads them from it.' },
+      { ok: !!i.description, title: 'Description', how: 'Write one or two sentences about your business under <b>Search engines</b>.' },
+      { ok: photo, title: 'A main photo', how: 'Put a photo of your business, food or work near the top of your home page.' },
+      { ok: !!(row && row.published_at) && !st.noindex, title: 'Published and visible to Google', how: st.noindex ? 'Untick “Hide this website from Google”, then press Publish.' : 'Press <b>Publish</b>.' },
+      { ok: !!clean(rv.url, 400), title: 'Your Google review link', how: 'Paste it under <b>Reviews</b> below. Your Reviews block and review emails use it.' },
+      { ok: !!(row && row.domain), title: 'Your own web address', how: plan === 'platinum' ? 'Optional. Connect it with <b>🌐 Web address</b> on your website card.' : 'Optional, with Platinum.', optional: true }
+    ];
+  };
+
+  /* ---------- Reviews block ---------- */
+  WB.REV_DEFAULTS = { title: 'What our customers say', items: [], btn: 'Leave us a review', url: '', all: '', allLabel: 'Read all our reviews', cols: 3 };
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.2-6.5L2.6 9.4l6.5-.8z"/></svg>';
+  WB.reviewsBlock = function (host, el, ctx) {
+    const c = Object.assign({}, WB.REV_DEFAULTS, el.c || {});
+    const st = (ctx.site && ctx.site.settings) || {};
+    const url = WB.safeHref ? WB.safeHref(c.url || (st.reviews || {}).url || '') : (c.url || (st.reviews || {}).url || '');
+    const all = WB.safeHref ? WB.safeHref(c.all || '') : c.all;
+    const items = (Array.isArray(c.items) ? c.items : []).filter((r) => r && String(r.text || '').trim()).slice(0, 12);
+    const cards = items.map((r) => {
+      const n = Math.max(1, Math.min(5, Math.round(+r.stars || 5)));
+      return '<figure class="wb-rv-c"><div class="wb-rv-st" aria-label="' + n + ' out of 5 stars">' + STAR.repeat(n) + '<span class="off">' + STAR.repeat(5 - n) + '</span></div>' +
+        '<blockquote>' + esc(String(r.text).trim().slice(0, 700)) + '</blockquote><figcaption><b>' + esc(clean(r.name, 60) || 'A customer') + '</b>' + (clean(r.src, 40) ? '<span>' + esc(clean(r.src, 40)) + '</span>' : '') + '</figcaption></figure>';
+    }).join('');
+    const empty = !items.length && ctx.editor ? '<div class="wb-rv-empty">Add real reviews from your customers in the panel →</div>' : '';
+    const btns = (url ? '<a class="wb-rv-b" href="' + esc(ctx.editor ? '#' : url) + '"' + (ctx.editor ? '' : ' target="_blank" rel="noopener"') + '>' + STAR + '<span>' + esc(c.btn || 'Leave us a review') + '</span></a>' : (ctx.editor ? '<span class="wb-rv-b wb-rv-ghost">Add your Google review link in the panel</span>' : '')) +
+      (all ? '<a class="wb-rv-a" href="' + esc(ctx.editor ? '#' : all) + '"' + (ctx.editor ? '' : ' target="_blank" rel="noopener"') + '>' + esc(c.allLabel || 'Read all our reviews') + ' →</a>' : '');
+    host.innerHTML = (c.title ? '<h3 class="wb-rv-h">' + esc(c.title) + '</h3>' : '') +
+      (cards || empty ? '<div class="wb-rv-g" style="--rv-cols:' + Math.max(1, Math.min(4, +c.cols || 3)) + '">' + cards + empty + '</div>' : '') +
+      (btns ? '<div class="wb-rv-bs">' + btns + '</div>' : '');
+  };
+  WB.REVIEWS_CSS = `
+.wb-rv{font-family:var(--f-body);color:var(--rv-fg);display:flex;flex-direction:column;gap:22px}
+.wb-rv-h{margin:0;font:600 calc(var(--rv-size,16px) * 1.9)/1.2 var(--f-head);text-align:var(--rv-align,center)}
+.wb-rv-g{display:grid;grid-template-columns:repeat(var(--rv-cols,3),minmax(0,1fr));gap:18px}
+@container (max-width:760px){.wb-rv-g{grid-template-columns:1fr}}
+@media (max-width:760px){.wb-rv-g{grid-template-columns:1fr}}
+.wb-rv-c{margin:0;padding:22px 22px 18px;border-radius:var(--rv-r,20px);background:var(--rv-bg);box-shadow:0 10px 30px rgba(0,0,0,.07);display:flex;flex-direction:column;gap:12px}
+.wb-rv-st{display:flex;gap:2px;color:var(--rv-star,#f5b301)}.wb-rv-st svg{width:18px;height:18px;fill:currentColor}.wb-rv-st .off{display:flex;gap:2px;opacity:.25}
+.wb-rv-c blockquote{margin:0;font-size:var(--rv-size,16px);line-height:1.6;flex:1}
+.wb-rv-c figcaption{display:flex;flex-direction:column;gap:2px;font-size:14px}.wb-rv-c figcaption span{opacity:.65;font-size:13px}
+.wb-rv-empty{grid-column:1/-1;padding:26px;border:2px dashed color-mix(in srgb,var(--rv-fg) 25%,transparent);border-radius:16px;text-align:center;opacity:.7;font-size:15px}
+.wb-rv-bs{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:var(--rv-justify,center)}
+.wb-rv-b{display:inline-flex;align-items:center;gap:9px;padding:13px 24px;border-radius:999px;background:var(--rv-acc);color:var(--rv-on);font-weight:600;font-size:15px;text-decoration:none;transition:transform .2s}
+.wb-rv-b svg{width:18px;height:18px;fill:currentColor}.wb-rv-b:hover{transform:translateY(-2px)}
+.wb-rv-ghost{background:transparent;color:var(--rv-fg);border:2px dashed color-mix(in srgb,var(--rv-fg) 30%,transparent)}
+.wb-rv-a{color:var(--rv-fg);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+`;
+})();
+
+/* =====================================================================
    Webescapade Site Builder — "Bring a photo to life".
    Gentle, looping effects drawn over any photo, right in the browser:
    slow camera drift, a light sweep, rising steam, sparkles, falling
@@ -5405,7 +5591,15 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     (site.pages[0].sections || []).some((sec) => { const bg = sec.bg || {}; const u = src(bg.image || (bg.images && bg.images[0])); if (/^https:/.test(u)) { img = u; return true; } return (sec.els || sec.elements || []).some((el) => { const v = el.t === 'image' ? src(el.c) : ''; if (/^https:/.test(v)) { img = v; return true; } return false; }); });
     setMeta('property', 'og:image', img);
     setMeta('name', 'twitter:card', img ? 'summary_large_image' : 'summary');
-    if (st.noindex || /^wbtest/.test(data.slug || '')) setMeta('name', 'robots', 'noindex');
+    if (st.noindex || /^wbtest/.test(data.slug || '')) { setMeta('name', 'robots', 'noindex'); return; }
+    // what Google reads about the business: type, phone, address, hours, social links (schema.org)
+    if (WB.siteLd) {
+      const home = (fixed ? fixed.href : canon).replace(/([?&])p=[^&]*(&|$)/, (m0, a, b) => (b ? a : '')).replace(/[?&]$/, '');
+      const ld = WB.siteLd(site, home, img || undefined);
+      let tag = document.getElementById('wb-ld');
+      if (!tag) { tag = document.createElement('script'); tag.type = 'application/ld+json'; tag.id = 'wb-ld'; document.head.appendChild(tag); }
+      tag.textContent = JSON.stringify(ld).replace(/</g, '\\u003c');
+    }
   }
 
   let state = null, stop = null, device = null;

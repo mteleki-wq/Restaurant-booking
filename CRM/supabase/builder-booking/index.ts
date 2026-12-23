@@ -1,8 +1,10 @@
 // Site Builder — built-in booking forms (Platinum).
-// POST { action:"book", slug, el, date, time|win, party, job, name, email, phone, address, details, optin }   (public, from a website)
+// POST { action:"book", slug, el, date, time|win, party, job, staff, name, email, phone, address, details, optin }   (public, from a website)
 //   -> books through builder_bk_create, emails the customer and the business owner.
 // POST { action:"view", token } / { action:"cancel", token }   (public, from the customer's email link)
 // POST { action:"decide", id, decision:"accept"|"decline"|"cancel" }   (the website owner, signed in)
+// POST { action:"review_test", site, url, msg }   (the website owner, signed in: sample review email to themselves)
+// POST { action:"reviews_run" }   (database scheduler, x-svc-hook: sends due "How was your visit?" emails)
 const SB = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -26,7 +28,7 @@ async function rpc(fn: string, args: unknown, auth?: string) {
 function when(b: any, cfg: any) {
   const d = new Date(b.bdate + "T12:00:00");
   const day = d.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  if (b.kind === "restaurant") {
+  if (b.kind === "restaurant" || b.kind === "salon") {
     const [h, m] = String(b.btime || "0:0").split(":").map(Number);
     const t = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
     return `${day} at ${t}`;
@@ -59,13 +61,33 @@ async function send(to: string, subject: string, html: string, replyTo: string, 
   return r.ok;
 }
 
+// "How was your visit?" — the same email for every guest, with an unsubscribe link
+function reviewMail(name: string, biz: string, bdate: string, url: string, msg: string, token: string) {
+  const day = new Date(String(bdate).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const note = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  const first = String(name || "").trim().split(/\s+/)[0] || "there";
+  return `<!doctype html><html><body style="margin:0;background:#f3f2f7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f2f7"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fff;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#1d1b2e">
+<tr><td style="padding:18px 28px;border-bottom:1px solid #ebe8f2;font:bold 18px Georgia,Times,serif">${esc(biz)}</td></tr>
+<tr><td style="padding:28px">
+<h1 style="margin:0 0 10px;font:bold 24px/1.25 Georgia,Times,serif">How was your visit?</h1>
+<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3a4f">Hi ${esc(first)}, thank you for choosing ${esc(biz)} on ${esc(day)}.</p>
+${note ? `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3a4f">${esc(note)}</p>` : ""}
+<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#3d3a4f">If you have a minute, we'd love to hear how it went. Your honest review helps other people find us, and helps us get better.</p>
+<p style="margin:0 0 6px"><a href="${esc(url)}" style="display:inline-block;background:#5b4bd6;color:#fff;padding:13px 24px;border-radius:999px;text-decoration:none;font-weight:bold;font-size:15px">&#9733; Leave a review</a></p>
+<p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:#3d3a4f">Something not right? Just reply to this email and it comes straight to us.</p>
+<p style="margin:22px 0 0;font-size:12px;line-height:1.6;color:#8a869c">You're getting this one-off email because you booked with ${esc(biz)} through their website. <a href="https://webescapade.com/sites/review-optout.html?t=${encodeURIComponent(token)}" style="color:#8a869c">Don't send me review requests</a>.</p>
+</td></tr></table></td></tr></table></body></html>`;
+}
+
 function rowsFor(b: any, cfg: any, withContact: boolean): [string, string][] {
   const r: [string, string][] = [["When", when(b, cfg)]];
   if (b.kind === "restaurant") r.push(["Guests", String(b.party || "")]);
+  else if (b.kind === "salon") { r.push(["Service", b.job || ""]); r.push(["With", b.staff_name || "Our team"]); }
   else { r.push(["Job", b.job || ""]); if (withContact) r.push(["Address", b.address || ""]); }
   r.push(["Name", b.name || ""]);
   if (withContact) { r.push(["Phone", b.phone || ""]); r.push(["Email", b.email || ""]); }
-  if (b.details) r.push([b.kind === "restaurant" ? "Notes" : "Details", b.details]);
+  if (b.details) r.push([b.kind === "trade" ? "Details" : "Notes", b.details]);
   r.push(["Reference", b.ref || ""]);
   return r;
 }
@@ -79,24 +101,27 @@ Deno.serve(async (req) => {
     if (action === "book") {
       if (b.company) return json({ ok: true, spam: true }); // honeypot
       const slug = String(b.slug || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 80), el = String(b.el || "").slice(0, 40);
-      const p = { date: b.date, time: b.time, win: b.win, party: b.party, job: b.job, name: b.name, email: b.email, phone: b.phone, address: b.address, details: b.details, optin: b.optin === true };
+      const p = { date: b.date, time: b.time, win: b.win, party: b.party, job: b.job, staff: b.staff, name: b.name, email: b.email, phone: b.phone, address: b.address, details: b.details, optin: b.optin === true };
       const r = await rpc("builder_bk_create", { p_slug: slug, p_el: el, p });
       if (!r?.ok) return json({ ok: false, error: r?.error || "Booking failed.", full: !!r?.full });
       const bk = r.booking, cfg = r.cfg || {}, biz = r.site_name || "Our business";
-      const req_ = bk.status === "requested";
+      const req_ = bk.status === "requested", salon = bk.kind === "salon";
       await send(bk.email, req_ ? `We've received your booking request — ${biz}` : `Your booking is confirmed — ${biz}`,
         mail(req_ ? "Thanks — we've received your request" : "Your booking is confirmed",
           req_ ? `Hi ${esc(bk.name)}, thank you for booking with ${esc(biz)}. We'll confirm your booking by email shortly.` : `Hi ${esc(bk.name)}, we look forward to seeing you. Here are your booking details.`,
           rowsFor(bk, cfg, false), { t: "View or cancel my booking", u: MANAGE + bk.token },
           `Need to change something? Simply reply to this email. Booked through ${esc(biz)}'s website.`, biz),
         r.owner_email, biz);
-      await send(r.owner_email, req_ ? `New booking request: ${bk.job || ""} — ${when(bk, cfg)}` : `New booking: ${bk.party} guest${bk.party == 1 ? "" : "s"} — ${when(bk, cfg)}`,
+      const subj = req_ ? `New booking request: ${bk.job || ""} — ${when(bk, cfg)}`
+        : salon ? `New booking: ${bk.job || "Appointment"}${bk.staff_name ? ` with ${bk.staff_name}` : ""} — ${when(bk, cfg)}`
+        : `New booking: ${bk.party} guest${bk.party == 1 ? "" : "s"} — ${when(bk, cfg)}`;
+      await send(r.owner_email, subj,
         mail(req_ ? "New booking request" : "New booking",
-          req_ ? "Someone asked to book a job through your website. Open your dashboard to accept or decline — the customer is emailed straight away." : "A new booking just came in through your website. It's confirmed and the guest has been emailed.",
+          req_ ? "Someone asked to book a job through your website. Open your dashboard to accept or decline — the customer is emailed straight away." : `A new booking just came in through your website. It's confirmed and the ${salon ? "client" : "guest"} has been emailed.`,
           rowsFor(bk, cfg, true), { t: req_ ? "Accept or decline" : "See my bookings", u: DASH },
           "Reply to this email to contact the customer directly. Sent by your Webescapade website.", biz),
         bk.email, "Webescapade bookings");
-      return json({ ok: true, status: bk.status, ref: bk.ref, when: when(bk, cfg) });
+      return json({ ok: true, status: bk.status, ref: bk.ref, when: when(bk, cfg), staff_name: bk.staff_name || null });
     }
 
     if (action === "view" || action === "cancel") {
@@ -112,7 +137,7 @@ Deno.serve(async (req) => {
             "Reply to this email if this was a mistake.", biz), r.owner_email, biz);
       }
       return json({ ok: true, site_name: biz, site_slug: r.site_slug, when: when(bk, cfg),
-        booking: { ref: bk.ref, kind: bk.kind, status: bk.status, party: bk.party, job: bk.job, name: bk.name } });
+        booking: { ref: bk.ref, kind: bk.kind, status: bk.status, party: bk.party, job: bk.job, name: bk.name, staff_name: bk.staff_name || null } });
     }
 
     if (action === "decide") {
@@ -131,6 +156,31 @@ Deno.serve(async (req) => {
       let emailed = false;
       if (t) emailed = await send(bk.email, t[0], mail(t[1], t[2], rowsFor(bk, cfg, false), bk.status === "confirmed" ? { t: "View or cancel my booking", u: MANAGE + bk.token } : null, "Reply to this email to contact us.", biz), r.owner_email, biz);
       return json({ ok: true, booking: bk, emailed });
+    }
+    if (action === "review_test") {
+      // the website owner, signed in: a sample review email to their own address
+      const auth = req.headers.get("Authorization") || "";
+      const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: ANON || SR, Authorization: auth } });
+      const user = u.ok ? await u.json() : null;
+      if (!user?.email) return json({ ok: false, error: "Please sign in again." }, 401);
+      const url = String(b.url || "");
+      if (!/^https:\/\/\S+$/.test(url)) return json({ ok: false, error: "Add your Google review link first (it starts with https://)." });
+      const biz = String(b.site || "Your business").replace(/\s+/g, " ").trim().slice(0, 80) || "Your business";
+      const ok = await send(user.email, `[Test] How was your visit to ${biz}?`, reviewMail("Sam", biz, new Date().toISOString().slice(0, 10), url, String(b.msg || ""), "test"), user.email, biz);
+      return json(ok ? { ok: true, to: user.email } : { ok: false, error: "The test didn't send. Please try again." });
+    }
+
+    if (action === "reviews_run") {
+      // every 30 minutes, from the database scheduler, with the x-svc-hook secret
+      if ((await rpc("svc_hook_ok", { p_secret: req.headers.get("x-svc-hook") ?? "" })) !== true) return json({ ok: false, error: "forbidden" }, 401);
+      const due: any[] = (await rpc("builder_review_due", { p_limit: 40 })) || [];
+      const done: string[] = []; let sent = 0;
+      for (const d of due) {
+        const ok = await send(d.email, `How was your visit to ${d.site_name}?`, reviewMail(d.name, d.site_name, d.bdate, d.url, d.msg || "", d.token), d.owner_email, d.site_name);
+        done.push(d.id); if (ok) sent++;
+      }
+      if (done.length) await rpc("builder_review_mark", { p_ids: done });
+      return json({ ok: true, due: due.length, sent });
     }
     return json({ ok: false, error: "Unknown action" }, 400);
   } catch (e) {
