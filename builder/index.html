@@ -651,6 +651,27 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 .nw-img i{width:84px;height:56px;border-radius:8px;background:#26243a center/cover no-repeat}
 @media(max-width:560px){.nw-row{grid-template-columns:1fr}.nw-ai{flex-direction:column;align-items:stretch}}
 
+/* Loyalty screen (staff) */
+.ly .bkm-h{align-items:center}
+.ly-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.ly-sum>div{background:#1b1b28;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.ly-sum b{font-size:20px}.ly-sum small{color:#9a98b2;font-size:12px}
+.ly-sum .ly-rule b{font-size:14px}
+.ly-find{display:flex;gap:8px;margin-bottom:12px}.ly-find .inp{flex:1;font-size:18px;letter-spacing:2px;text-transform:uppercase}
+.ly-cam{margin-bottom:12px;text-align:center}.ly-cam video{width:100%;max-height:300px;border-radius:14px;background:#000;object-fit:cover}.ly-cam p{color:#9a98b2;font-size:13px;margin:6px 0}
+.ly-c{background:#1b1b28;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.ly-c.flash{animation:lyFlash .6s ease}@keyframes lyFlash{0%{box-shadow:0 0 0 0 rgba(139,92,246,.7)}100%{box-shadow:0 0 0 18px rgba(139,92,246,0)}}
+.ly-c.full{border-color:#e3b341}
+.ly-ch{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ly-ch b{font-size:22px}.ly-ch span{color:#9a98b2;font-size:13px}
+.ly-dots .wb-ly-dots{max-width:none}
+.ly-n{margin:0}.ly-ready{margin:0;font-weight:700;color:#f2c94c}
+.ly-acts{display:flex;gap:8px;flex-wrap:wrap}.ly-big{font-size:17px;padding:14px 26px}.ly-give{background:#e3b341;color:#1b1b28;border-color:#e3b341}
+.ly-none{color:#f5c08a}
+.ly-rh{margin:6px 0 8px}
+.ly-list{display:grid;gap:6px;max-height:300px;overflow:auto}
+.ly-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;text-align:left;background:#17171f;border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;color:#ececf4;font:14px Inter,system-ui,sans-serif;cursor:pointer}
+.ly-row span{font-family:ui-monospace,Menlo,monospace;color:#9a98b2}.ly-row em{font-style:normal;font-weight:600}
+@media(max-width:640px){.ly-sum{grid-template-columns:1fr 1fr}}
+
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
 .hub{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -1009,7 +1030,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews', 'news'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews', 'news', 'loyalty'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -1145,8 +1166,8 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
     if (cols.length > 1) return [].concat(...cols.map(order));
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
-  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1, news: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1, news: 1 };
+  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1, news: 1, loyalty: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1, news: 1, loyalty: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -1753,6 +1774,13 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
         c.style.cssText = '--rv-fg:' + color(s.color, 'var(--c-text)') + ';--rv-bg:' + color(s.bg, 'var(--c-surface)') + ';--rv-acc:' + color(s.accent, 'var(--c-accent)') + ';--rv-on:' + color(s.onAccent, 'var(--c-onaccent)') +
           ';--rv-star:' + color(s.star, '#f5b301') + ';--rv-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--rv-r:' + num(s.radius, 0, 40, 20) + 'px;--rv-align:' + (s.align === 'left' ? 'left' : 'center') + ';--rv-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
         if (WB.reviewsBlock) WB.reviewsBlock(c, el, ctx);
+        break;
+      }
+      case 'loyalty': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-ly';
+        c.style.cssText = '--ly-fg:' + color(s.color, 'var(--c-text)') + ';--ly-bg:' + color(s.bg, 'var(--c-surface)') + ';--ly-acc:' + color(s.accent, 'var(--c-accent)') + ';--ly-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--ly-field:' + color(s.field, 'var(--c-bg)') + ';--ly-r:' + num(s.radius, 0, 40, 24) + 'px';
+        if (WB.loyaltyBlock) WB.loyaltyBlock(c, el, ctx, w);
         break;
       }
       case 'news': {
@@ -3545,7 +3573,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.NEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.NEWS_CSS || '') + (WB.LOY_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -5484,6 +5512,180 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
 })();
 
 /* =====================================================================
+   Webescapade Site Builder — Loyalty card (Platinum).
+   A stamp card on the guest's phone: "Collect 9 stamps, the 10th is free".
+   Guests get their card from the Loyalty block (first name + email); the card
+   (stamps, a QR code and a short code) shows in the block on their phone and on
+   its own page (sites/loyalty.html?c=…), and the link is emailed to them.
+   Staff add stamps on the Loyalty screen (dashboard → ⭐ Loyalty): scan the QR
+   or type the code, press +1, and "Give reward" when the card is full.
+   Live site → builder-loyalty edge function + builder_l_* RPCs. Preview / demo → localStorage.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const WB = window.WB = window.WB || {};
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return Math.max(lo, Math.min(hi, isNaN(n) ? d : n)); };
+
+  WB.LOY_DEFAULTS = { title: 'Our loyalty card', text: 'Get a stamp every time you visit. It lives on your phone, so there’s no card to lose.', goal: '10', reward: 'Your 10th coffee is on us', btn: 'Get my card', icon: '☕' };
+  WB.loyCfg = (c) => Object.assign({}, WB.LOY_DEFAULTS, c && typeof c === 'object' ? c : {});
+  WB.loyGoal = (c) => num(WB.loyCfg(c).goal, 10, 3, 20);
+  WB.loyFind = (site) => { let f = null; ((site && site.pages) || []).forEach((p) => (p.sections || []).forEach((s) => (s.els || []).forEach((e) => { if (!f && e.t === 'loyalty') f = e; }))); return f; };
+  WB.LOY_CARD_URL = 'https://webescapade.com/sites/loyalty.html?c=';
+  WB.LOY_QR_LIB = 'https://webescapade.com/builder/lib/qrcode.js';
+
+  /* ---------- demo store (Preview and the demo dashboard share it, keyed by the website name) ---------- */
+  WB.loyLocal = function (key, cfgFn) {
+    const K = 'wb.loy.' + String(key || 'demo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const load = () => { let d = null; try { d = JSON.parse(localStorage.getItem(K)); } catch (e) { /* none */ } return d && d.cards ? d : { cards: [], events: [] }; };
+    const save = (d) => { try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) { /* full */ } };
+    const cfg = () => WB.loyCfg(cfgFn ? cfgFn() : {});
+    const out = (r) => ({ id: r.id, name: r.name, code: r.code, stamps: r.stamps, rewards: r.rewards, goal: WB.loyGoal(cfg()), reward: cfg().reward, last_at: r.last_at, created_at: r.created_at });
+    const rnd = (n, set) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join('');
+    return {
+      async join(name, email, optin) {
+        await new Promise((r) => setTimeout(r, 500));
+        name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40); email = String(email || '').trim().toLowerCase();
+        if (!name) throw new Error('Please enter your first name.');
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) throw new Error('Please check your email address.');
+        const d = load(); const ex = d.cards.find((c) => c.email === email);
+        if (ex) return { ok: true, sent: true };
+        const r = { id: rnd(12, 'abcdefghijkmnpqrstuvwxyz23456789'), token: rnd(64, 'abcdef0123456789'), code: rnd(6, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), name, email, marketing_ok: !!optin, stamps: 0, rewards: 0, created_at: new Date().toISOString(), last_at: null };
+        d.cards.push(r); save(d); return { ok: true, token: r.token, card: out(r) };
+      },
+      async card(token) { const r = load().cards.find((c) => c.token === token); if (!r) throw new Error('This card could not be found.'); return Object.assign(out(r), { title: cfg().title }); },
+      async find(q) {
+        q = String(q || '').trim(); const m = q.match(/[?&]c=([A-Za-z0-9]+)/); if (m) q = m[1];
+        const d = load(); const r = q.length === 64 ? d.cards.find((c) => c.token === q) : d.cards.find((c) => c.code === q.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+        return r ? { ok: true, card: out(r) } : { ok: false };
+      },
+      async stamp(id, n) {
+        const d = load(); const r = d.cards.find((c) => c.id === id); if (!r) throw new Error('This card could not be found.');
+        r.stamps = Math.max(0, Math.min(WB.loyGoal(cfg()) * 3, r.stamps + n)); r.last_at = new Date().toISOString(); d.events.push({ kind: 'stamp', n, at: r.last_at }); save(d); return { ok: true, card: out(r) };
+      },
+      async redeem(id) {
+        const d = load(); const r = d.cards.find((c) => c.id === id); const g = WB.loyGoal(cfg());
+        if (!r || r.stamps < g) throw new Error('This card doesn’t have enough stamps yet.');
+        r.stamps -= g; r.rewards += 1; r.last_at = new Date().toISOString(); d.events.push({ kind: 'reward', n: 1, at: r.last_at }); save(d); return { ok: true, card: out(r) };
+      },
+      async list() {
+        const d = load(), since = Date.now() - 30 * 864e5, c = cfg();
+        return { goal: WB.loyGoal(c), reward: c.reward, members: d.cards.length,
+          stamps_30: d.events.filter((e) => e.kind === 'stamp' && Date.parse(e.at) > since).reduce((a, e) => a + e.n, 0),
+          rewards_30: d.events.filter((e) => e.kind === 'reward' && Date.parse(e.at) > since).length,
+          recent: d.cards.slice().sort((a, b) => Date.parse(b.last_at || b.created_at) - Date.parse(a.last_at || a.created_at)).slice(0, 30).map(out) };
+      }
+    };
+  };
+  function liveApi(B) {
+    const rpc = (fn, body) => fetch(B.rest + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key }, body: JSON.stringify(body) })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j && j.message) || 'Something went wrong. Please try again.'); return j; });
+    return {
+      join: (name, email, optin) => fetch(B.rest + '/functions/v1/builder-loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key }, body: JSON.stringify({ action: 'join', slug: B.slug, name, email, optin: !!optin }) })
+        .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t work. Please try again.'); return j; }),
+      card: (token) => rpc('builder_l_card', { p_token: token })
+    };
+  }
+
+  /* ---------- drawing helpers (also used by the Loyalty screen) ---------- */
+  WB.loyDots = function (goal, have, icon) {
+    let h = '';
+    for (let i = 0; i < goal; i++) h += '<i class="wb-ly-d' + (i < have ? ' on' : '') + (i === goal - 1 ? ' gift' : '') + '">' + (i === goal - 1 ? '🎁' : (i < have ? esc(icon || '★') : '')) + '</i>';
+    return '<div class="wb-ly-dots" style="--ly-n:' + Math.min(goal, 10) + '">' + h + '</div>';
+  };
+  let qrP = null;
+  WB.loyQr = function (text) { // an SVG QR code, or '' if the QR maker can't load
+    const make = () => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } };
+    if (window.qrcode) return Promise.resolve(make());
+    if (WB.__hub && WB.__hub.loadQrLib) return WB.__hub.loadQrLib().then(make, () => '');
+    qrP = qrP || new Promise((ok) => { const s = document.createElement('script'); s.src = WB.LOY_QR_LIB; s.onload = () => ok(); s.onerror = () => ok(); document.head.appendChild(s); });
+    return qrP.then(make);
+  };
+
+  /* ---------- the block ---------- */
+  WB.loyaltyBlock = function (box, el, ctx, w) {
+    const c = WB.loyCfg(el.c), goal = WB.loyGoal(c), B = ctx.booking || {};
+    const still = !!(ctx.editor || ctx.thumb);
+    const grow = () => { if (w && WB.growSection) WB.growSection(w); };
+    const key = 'wb.loy.card.' + (B.slug || B.local || (ctx.site && ctx.site.name) || 'demo');
+    const api = B.live ? liveApi(B) : WB.loyLocal((ctx.site && ctx.site.name) || 'demo', () => (WB.loyFind(ctx.site) || {}).c);
+    const mine = () => { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } };
+    const head = '<div class="wb-ly-top"><span class="wb-ly-ic">' + esc(c.icon || '☕') + '</span><h3 class="wb-ly-h">' + esc(c.title) + '</h3></div>';
+    if (!still && B.plan && B.plan !== 'platinum') { box.innerHTML = '<div class="wb-ly-card">' + head + '<p class="wb-ly-p">' + (B.preview ? 'The loyalty card is a Platinum feature. Upgrade to switch it on.' : 'Our loyalty card isn’t available right now. Please ask us at the counter.') + '</p></div>'; return grow(); }
+    const promo = (msg) => {
+      box.innerHTML = '<div class="wb-ly-card">' + head + '<p class="wb-ly-p">' + esc(c.text) + '</p>' + WB.loyDots(goal, still ? Math.min(goal - 1, 3) : 0, c.icon) +
+        '<p class="wb-ly-rw">🎁 ' + esc(c.reward) + '</p>' + (msg ? '<p class="wb-ly-ok">' + msg + '</p>' : '') + '<button type="button" class="wb-ly-b" data-ly="join">' + esc(c.btn) + '</button></div>';
+      if (still) box.querySelectorAll('button').forEach((n) => { n.disabled = true; n.tabIndex = -1; });
+      else box.querySelector('[data-ly="join"]').onclick = form;
+      grow();
+    };
+    const form = () => {
+      box.innerHTML = '<form class="wb-ly-card wb-ly-f">' + head + '<p class="wb-ly-p">Your card is free. We’ll also email you the link so you never lose it.</p>' +
+        '<label><span>First name</span><input name="n" maxlength="40" autocomplete="given-name" required></label>' +
+        '<label><span>Email</span><input name="e" type="email" maxlength="160" autocomplete="email" required></label>' +
+        '<label class="wb-ly-chk"><input type="checkbox" name="o"> Keep me posted with news and offers</label>' +
+        '<p class="wb-ly-err" aria-live="polite"></p><button class="wb-ly-b">Get my card</button><button type="button" class="wb-ly-x" data-ly="back">Not now</button></form>';
+      const f = box.querySelector('form');
+      f.querySelector('[data-ly="back"]').onclick = () => promo();
+      f.onsubmit = async (e) => {
+        e.preventDefault(); const btn = f.querySelector('.wb-ly-b'), err = f.querySelector('.wb-ly-err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'One moment…';
+        try {
+          const r = await api.join(f.n.value, f.e.value, f.o.checked);
+          if (r.token) { try { localStorage.setItem(key, r.token); } catch (x) { /* private mode */ } show(Object.assign({ title: c.title }, r.card), r.token, true); }
+          else promo('You already have a card. We’ve emailed you the link to it.');
+        } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Get my card'; }
+        grow();
+      };
+      grow(); setTimeout(() => { try { f.n.focus(); } catch (x) { /* ignore */ } }, 30);
+    };
+    const show = (card, token, fresh) => {
+      const g = card.goal || goal, have = Math.min(g, card.stamps | 0), full = (card.stamps | 0) >= g;
+      const url = WB.LOY_CARD_URL + token;
+      box.innerHTML = '<div class="wb-ly-card wb-ly-mine">' + head + (fresh ? '<p class="wb-ly-ok">Welcome, ' + esc(card.name) + '! Your card is ready.</p>' : '<p class="wb-ly-p">Hi ' + esc(card.name) + ', here’s your card.</p>') +
+        WB.loyDots(g, have, c.icon) + '<p class="wb-ly-n"><b>' + have + ' of ' + g + '</b> stamps' + (card.rewards ? ' · ' + card.rewards + ' reward' + (card.rewards === 1 ? '' : 's') + ' enjoyed' : '') + '</p>' +
+        (full ? '<p class="wb-ly-full">🎉 Your reward is ready: ' + esc(card.reward || c.reward) + '</p>' : '<p class="wb-ly-rw">🎁 ' + esc(card.reward || c.reward) + '</p>') +
+        '<div class="wb-ly-qr"><div class="wb-ly-qrc"></div><div><small>Show this at the counter</small><b>' + esc(String(card.code || '').replace(/^(...)/, '$1 ')) + '</b>' +
+        (B.live ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">Open my card ↗</a>' : '') + '</div></div></div>';
+      WB.loyQr(url).then((svg) => { const q = box.querySelector('.wb-ly-qrc'); if (q) { if (svg) q.innerHTML = svg; else q.remove(); } grow(); });
+      grow();
+    };
+    const tok = still ? '' : mine();
+    if (!tok) return promo();
+    promo();
+    api.card(tok).then((card) => show(card, tok, false)).catch(() => { try { localStorage.removeItem(key); } catch (x) { /* ignore */ } promo(); });
+  };
+
+  WB.LOY_CSS = `
+.wb-ly{font-family:var(--f-body);color:var(--ly-fg)}
+.wb-ly-card{background:var(--ly-bg);border-radius:var(--ly-r,24px);padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
+.wb-ly-top{display:flex;flex-direction:column;align-items:center;gap:8px}
+.wb-ly-ic{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:color-mix(in srgb,var(--ly-acc) 14%,transparent)}
+.wb-ly-h{margin:0;font:600 28px/1.2 var(--f-head)}
+.wb-ly-p{margin:0;font-size:16px;line-height:1.55;opacity:.85;max-width:460px}
+.wb-ly-dots{display:grid;grid-template-columns:repeat(var(--ly-n,10),minmax(0,1fr));gap:8px;width:100%;max-width:520px;margin:4px 0}
+.wb-ly-d{aspect-ratio:1;border-radius:50%;border:2px dashed color-mix(in srgb,var(--ly-fg) 28%,transparent);display:grid;place-items:center;font-style:normal;font-size:clamp(12px,2.6vw,20px);transition:transform .3s}
+.wb-ly-d.on{border:0;background:var(--ly-acc);color:var(--ly-on);animation:wbLyIn .45s cubic-bezier(.3,1.5,.5,1) both}
+.wb-ly-d.gift{border-style:solid;border-color:var(--ly-acc)}
+@keyframes wbLyIn{from{transform:scale(.4);opacity:0}}
+.wb-ly-rw{margin:0;font-weight:600;font-size:15.5px}
+.wb-ly-full{margin:0;font-weight:700;font-size:16px;padding:10px 16px;border-radius:14px;background:color-mix(in srgb,var(--ly-acc) 16%,transparent)}
+.wb-ly-n{margin:0;font-size:15px}
+.wb-ly-ok{margin:0;font-weight:600;color:var(--ly-acc)}
+.wb-ly-b{font:600 16px var(--f-body);padding:14px 28px;border-radius:999px;border:0;background:var(--ly-acc);color:var(--ly-on);cursor:pointer;transition:transform .2s}
+.wb-ly-b:hover{transform:translateY(-2px)}.wb-ly-b:disabled{opacity:.6;transform:none}
+.wb-ly-x{background:none;border:0;color:var(--ly-fg);opacity:.7;font:500 14px var(--f-body);cursor:pointer;text-decoration:underline}
+.wb-ly-f label{display:flex;flex-direction:column;gap:5px;width:100%;max-width:380px;text-align:left;font-size:13px;font-weight:600}
+.wb-ly-f input:not([type=checkbox]){font:16px var(--f-body);padding:12px 14px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--ly-fg) 18%,transparent);background:var(--ly-field,#fff);color:var(--ly-fg)}
+.wb-ly-f .wb-ly-chk{flex-direction:row;align-items:center;gap:8px;font-weight:500;font-size:14px}
+.wb-ly-err{margin:0;color:#d64545;font-size:14px;min-height:1em}
+.wb-ly-qr{display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:16px;background:#fff;color:#1d1b2e;text-align:left}
+.wb-ly-qrc{width:112px;height:112px}.wb-ly-qrc svg{width:100%;height:100%;display:block}
+.wb-ly-qr small{display:block;font-size:12px;color:#77738a}.wb-ly-qr b{display:block;font:700 24px/1.2 ui-monospace,Menlo,monospace;letter-spacing:2px;margin:2px 0 6px}
+.wb-ly-qr a{font-size:13.5px;font-weight:600;color:#5b4bd6}
+`;
+})();
+
+/* =====================================================================
    Webescapade Site Builder — "Bring a photo to life".
    Gentle, looping effects drawn over any photo, right in the browser:
    slow camera drift, a light sweep, rising steam, sparkles, falling
@@ -6717,6 +6919,10 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
   L.reviews = { label: 'Reviews + “Leave a review”', group: 'Business', make: () => sec('Reviews', 560, { type: 'color', color: '@bg' }, [
     E('reviews', 60, 70, 1080, 420, {}, Object.assign(JSON.parse(JSON.stringify(WB.REV_DEFAULTS || {})), { items: [{ name: '', stars: 5, src: 'Google review', text: '' }] }), A('fadeUp', 0.1))
   ], { anchor: 'reviews' }) };
+
+  L.loyalty = { label: 'Loyalty card', group: 'Business', make: () => sec('Loyalty card', 620, { type: 'color', color: '@bg' }, [
+    E('loyalty', 300, 60, 600, 480, {}, JSON.parse(JSON.stringify(WB.LOY_DEFAULTS || {})), A('fadeUp', 0.1))
+  ], { anchor: 'loyalty' }) };
 
   L.news = { label: 'News & offers', group: 'Business', make: () => sec('News & offers', 620, { type: 'color', color: '@bg' }, [
     E('news', 60, 70, 1080, 480, {}, JSON.parse(JSON.stringify(WB.NEWS_DEFAULTS || {})), A('fadeUp', 0.1))
@@ -9742,6 +9948,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async domains() { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf('wb.domain.') === 0) { try { const v = JSON.parse(localStorage.getItem(k)); out.push({ site: k.slice(10), domain: v.domain, status: v.status }); } catch (e) { /* skip */ } } } return out; },
       domain(row) { return WB.domainLocal(row); },
       async help(p) { return WB.helpLocal(p); },
+      loyalty(row) { const dr = () => { let d = null; try { d = (JSON.parse(localStorage.getItem('wb.site.' + row.id)) || {}).draft; } catch (e) { /* none */ } return d || row.draft; }; return WB.loyLocal((dr() && dr().name) || row.name, () => (WB.loyFind(dr()) || {}).c); },
       queue(row) { const dr = () => { let d = null; try { d = (JSON.parse(localStorage.getItem('wb.site.' + row.id)) || {}).draft; } catch (e) { /* none */ } return d || row.draft; }; return WB.qqLocal(row.id, () => (WB.qqFind(dr()) || {}).c, () => WB.salonGet(dr())); },
       async deleteMessage(row, m) { const a = (await this.messages(row)).filter((x) => x.id !== m.id); localStorage.setItem('wb.msg.' + row.slug, JSON.stringify(a)); },
       async unread() { const out = {}; try { idx().forEach((r) => { const a = JSON.parse(localStorage.getItem('wb.msg.' + r.slug) || '[]'); const n = a.filter((x) => !x.read_at).length; if (n) out[r.id] = n; }); } catch (e) { /* none */ } return out; },
@@ -9842,6 +10049,11 @@ WB.AI_DEMO_PLAN = function (a) {
       return { status: () => call('builder_tables_status', { p_site: row.id }), start: (name, n, pay) => call('builder_tables_start', { p_site: row.id, p_name: name, p_tables: n, p_pay: pay }),
         link: (venue) => call('builder_tables_link', { p_site: row.id, p_venue: venue }), unlink: () => call('builder_tables_unlink', { p_site: row.id }),
         setPassword: async (pw) => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw friendly(error); } };
+    },
+    loyalty(row) {
+      const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw friendly(error); return data; };
+      return { find: (q) => call('builder_l_find', { p_site: row.id, p_q: q }), stamp: (id, n) => call('builder_l_stamp', { p_site: row.id, p_card: id, p_n: n }),
+        redeem: (id) => call('builder_l_redeem', { p_site: row.id, p_card: id }), list: () => call('builder_l_list', { p_site: row.id }) };
     },
     queue(row) {
       const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw friendly(error); return data; };
@@ -10061,7 +10273,7 @@ WB.AI_DEMO_PLAN = function (a) {
       const c = frag('<div class="scard"><div class="thumb"><div class="tpv"></div><span class="tletter">' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</span><small class="' + (r.published_at ? 'live' : '') + '">' + (r.published_at ? '● LIVE' : 'DRAFT') + '</small></div>' +
         '<div class="meta"><b>' + esc(r.name) + '</b><span>/' + esc(r.slug) + ' · edited ' + new Date(r.updated_at).toLocaleDateString() + '</span></div>' +
         '<div class="acts"><button class="btn sm pri" data-a="edit">' + I('edit') + 'Edit</button>' + (r.published_at ? '<button class="btn sm" data-a="view">' + I('ext') + 'View</button>' : '') +
-        (WB.siteHas && (WB.siteHas(r).bk || WB.siteHas(r).q) ? '<button class="btn sm desk" data-a="desk" title="Bookings and the queue, live, on one screen">🛎 Front desk</button>' : '') + '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + '<button class="btn sm" data-a="roster" title="Staff roster with a Fair Work pay check">' + I('cal') + 'Staff roster</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
+        (WB.siteHas && (WB.siteHas(r).bk || WB.siteHas(r).q) ? '<button class="btn sm desk" data-a="desk" title="Bookings and the queue, live, on one screen">🛎 Front desk</button>' : '') + '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + '<button class="btn sm" data-a="roster" title="Staff roster with a Fair Work pay check">' + I('cal') + 'Staff roster</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"loyalty"') >= 0 ? '<button class="btn sm" data-a="loyalty" title="Add stamps to guests’ loyalty cards">⭐ Loyalty</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
       c.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-a]'); const a = b ? b.dataset.a : (ev.target.closest('.thumb') ? 'edit' : null);
         if (a === 'edit') openEditor(r.id);
@@ -10070,6 +10282,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (a === 'bk') WB.openBookings(r);
         if (a === 'desk') WB.openDesk(r);
         if (a === 'queue') WB.openQueue(r);
+        if (a === 'loyalty') WB.openLoyalty(r);
         if (a === 'tables') WB.openTables(r);
         if (a === 'domain') WB.openDomain(r);
         if (a === 'hub') WB.openHub(r);
@@ -10508,7 +10721,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'], ['books', 'Salon booking', 'cal'],
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'], ['qsalon', 'Salon walk-in queue', 'users'],
-    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['reviews', 'Reviews', 'star'], ['news', 'News & offers', 'pages'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video'], ['spin', '360° spin', 'spin']
+    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['reviews', 'Reviews', 'star'], ['news', 'News & offers', 'pages'], ['loyalty', 'Loyalty card', 'star'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video'], ['spin', '360° spin', 'spin']
   ];
   // a form that grew (more fields or questions) makes its section taller so it never runs into the next one
   function fitFormSec(f) {
@@ -10565,6 +10778,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'pop': return E('pop', 600, 600, { radius: 28, bg: '@surface', accent: '@accent' }, { bg: WB.backdropUrl ? WB.backdropUrl('side-blush') : '', src: 'https://webescapade.com/builder/samples/fd-cut-cake.webp', alt: '', px: 50, py: 52, size: 58, depth: 'normal', shadow: true, glow: false, tilt: true });
       case 'spin': return E('spin', 560, 560, { radius: 24, bg: '#ffffff' }, { atlas: 'https://webescapade.com/builder/samples/spin-mug.jpg', sample: true, n: 36, cols: 6, rows: 6, auto: true, hint: true, fit: 'contain', peek: 0, alt: '' });
       case 'scrub': return E('scrub', 960, 540, { radius: 24, bg: '#000000' }, { atlas: '', n: 48, cols: 8, rows: 6, pin: true, len: 'normal', fit: 'cover', peek: 0 });
+      case 'loyalty': return E('loyalty', 600, 480, {}, JSON.parse(JSON.stringify(WB.LOY_DEFAULTS)));
       case 'news': return E('news', 1100, 460, {}, JSON.parse(JSON.stringify(WB.NEWS_DEFAULTS)));
       case 'reviews': return E('reviews', 1100, 420, {}, Object.assign(JSON.parse(JSON.stringify(WB.REV_DEFAULTS)), { items: [{ name: '', stars: 5, src: 'Google review', text: '' }] }));
       case 'open': return Object.assign(E('open', 340, 48, {}, JSON.parse(JSON.stringify(WB.OH_DEFAULTS))), { a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
@@ -11781,6 +11995,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (/^q(col|paint|move)$/.test(kind) && S.plan !== 'platinum') return upgradeModal({ title: 'Colour visualiser and estimates are Platinum features', text: 'Let customers <b>try paint colours</b> in a kitchen, bedroom, bathroom, lounge or outside, and get an <b>instant painting or moving estimate</b> from your own prices. Their request arrives in your Messages with every detail. These come with <b>Platinum</b>.' });
       if ((kind === 'queue' || kind === 'qsalon') && S.plan !== 'platinum') return upgradeModal({ title: 'Scan & Queue is a Platinum feature', text: 'Guests <b>scan a QR code</b> at the door, put their name down and watch their place in line on their phone. You see everyone waiting on your <b>Queue board</b>, press <b>Call</b> when a table is free, and their phone rings. Scan &amp; Queue comes with <b>Platinum</b>.' });
       if ((kind === 'bookr' || kind === 'bookt' || kind === 'books') && S.plan !== 'platinum') return upgradeModal({ title: 'Booking forms are a Platinum feature', text: 'Add a <b>table booking</b> or <b>job booking</b> form right on your page, with live availability, instant confirmations or requests you accept, and emails to you and your customer. Booking forms come with <b>Platinum</b>.' });
+      if (kind === 'loyalty' && S.plan !== 'platinum') return upgradeModal({ title: 'The loyalty card is a Platinum feature', text: 'Give your regulars a <b>stamp card on their phone</b>: “collect 9 stamps, the 10th is free”. They get it from your website, and your staff add stamps by scanning it on the counter tablet. The loyalty card comes with <b>Platinum</b>.' });
       let sec = targetSection();
       if (!sec) { const ns = WB.makeSection('blank'); page().sections.push(ns); sec = ns; }
       const el = newElement(kind, S.site);
@@ -12867,6 +13082,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'fnlay' && f) { const k = b.dataset.r; return change(() => { const q = WB.qtCfg(f.el.c); let arr = (q.layouts || []).slice(); const i = arr.indexOf(k); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(k); f.el.c.layouts = WB.FN_LAYOUTS.map((l) => l[0]).filter((x) => arr.indexOf(x) >= 0); }); }
       if (a === 'lookadd' && f) return change(() => { const sp = f.el.c.spots = Array.isArray(f.el.c.spots) ? f.el.c.spots : []; sp.push({ x: 50, y: 50, pid: '', title: 'New item', price: '', href: '' }); });
       if (a === 'lookdel' && f) return change(() => { f.el.c.spots.splice(+b.dataset.i, 1); });
+      if (a === 'loyboard') return WB.openLoyalty(S.row);
       if (a === 'newsnew') return postModal('');
       if (a === 'newsedit') return postModal(b.dataset.id);
       if (a === 'newsmgr') { S.tab = 'pages'; renderLeft(); if (window.innerWidth <= 820) root.classList.add('show-left'); return; }
@@ -12970,7 +13186,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (sec) { insp.innerHTML = sectionPanel(sec); return; }
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
-    const TYPE_NAME = { news: 'News & offers', reviews: 'Reviews', spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const TYPE_NAME = { loyalty: 'Loyalty card', news: 'News & offers', reviews: 'Reviews', spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)'], ['revCircle', 'Reveal: circle grows'], ['revWipe', 'Reveal: diagonal wipe'], ['revBlinds', 'Reveal: blinds'], ['revUp', 'Reveal: curtain up'], ['revSplit', 'Reveal: open from the middle']];
@@ -13204,6 +13420,20 @@ WB.AI_DEMO_PLAN = function (a) {
           row('Dots', C.color('el', 's.accent', s.accent || '#ffffff')) + row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Card text', C.color('el', 's.color', s.color || '@text')) +
           row('Corners', C.range('el', 's.radius', s.radius == null ? 24 : s.radius, 0, 60, 1, pxF)) + row('Shop button text', C.text('el', 'c.label', lc.label || '', 'Add to cart')) +
           '<div class="i-note">Press <b>Preview</b> and tap a dot to try it.</div>');
+      }
+      if (t === 'loyalty') {
+        const lc = WB.loyCfg(el.c);
+        h += grp('ly', 'Loyalty card', '<div class="i-note" style="margin-top:0">Guests get a free stamp card on their phone from this block. Your staff add a stamp each visit on the <b>⭐ Loyalty</b> screen: scan the card’s QR code or type its code.</div>' +
+          row('Stamps for a reward', C.seg('el', 'c.goal', String(WB.loyGoal(lc)), [['5', '5'], ['6', '6'], ['8', '8'], ['10', '10'], ['12', '12']])) +
+          row('The reward', C.text('el', 'c.reward', lc.reward, 'e.g. Your 10th coffee is on us')) +
+          row('Heading', C.text('el', 'c.title', lc.title, 'Our loyalty card')) + row('Text', C.area('el', 'c.text', lc.text, 'Get a stamp every time you visit.')) +
+          row('Button', C.text('el', 'c.btn', lc.btn, 'Get my card')) +
+          row('Icon', C.seg('el', 'c.icon', lc.icon || '☕', [['☕', '☕'], ['🍽', '🍽'], ['🧁', '🧁'], ['💅', '💅'], ['✂️', '✂️'], ['⭐', '⭐']])) +
+          '<div class="pane" style="padding-top:4px"><button class="btn sm pri" data-ia="loyboard">⭐ Open the Loyalty screen</button></div>' +
+          '<div class="i-note">Write a reward you can honour. Changes to the rule apply after you press <b>Publish</b>. The ⭐ Loyalty button also appears on your website’s card in Your websites.</div>');
+        h += grp('lyl', 'Look', row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Text', C.color('el', 's.color', s.color || '@text')) +
+          row('Stamps & button', C.color('el', 's.accent', s.accent || '@accent')) + row('Button text', C.color('el', 's.onAccent', s.onAccent || '@onaccent')) +
+          row('Corners', C.range('el', 's.radius', s.radius == null ? 24 : s.radius, 0, 40, 1, pxF)));
       }
       if (t === 'news') {
         const nc = Object.assign({}, WB.NEWS_DEFAULTS, el.c || {}); const ps = WB.newsPosts(S.site, true);
@@ -15009,6 +15239,93 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
 })();
 
 /* =====================================================================
+   Webescapade Site Builder — Loyalty screen for staff (dashboard → ⭐ Loyalty).
+   Scan the guest's card QR with the tablet camera (or type the 6-letter code),
+   then +1 stamp, or "Give reward" when the card is full. Undo takes a stamp back.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const D = () => WB.__hub;
+  WB.openLoyalty = function (row) {
+    const { modal, Store, esc, toast, $ } = D();
+    const api = Store.loyalty(row);
+    let card = null, stream = null, scanT = null, busy = false, info = null;
+    const m = modal('<div class="ly"><div class="bkm-h"><div><small>LOYALTY CARD</small><h2>' + esc(row.name || 'Website') + '</h2></div><button class="btn sm" data-l="full" title="Full screen">⛶</button><button class="btn sm ghost" data-x>Close</button></div>' +
+      '<div class="ly-sum"></div>' +
+      '<form class="ly-find"><input class="inp" name="q" placeholder="Card code, e.g. K7P 4QX" maxlength="80" autocomplete="off" autocapitalize="characters"><button class="btn sm pri">Find</button><button type="button" class="btn sm" data-l="scan">📷 Scan</button></form>' +
+      '<div class="ly-cam" hidden><video playsinline muted></video><p>Point the camera at the guest’s card QR code</p><button type="button" class="btn sm ghost" data-l="stop">Stop camera</button></div>' +
+      '<div class="ly-card"></div><h4 class="ly-rh">Recent cards</h4><div class="ly-list"><p class="muted">Loading…</p></div></div>',
+    { wide: true, sticky: true, onClose: () => stopCam() });
+    $('[data-x]', m).onclick = () => m.close();
+    $('[data-l="full"]', m).onclick = () => { const el = $('.modal', m); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); };
+    const f = $('.ly-find', m), box = $('.ly-card', m);
+    f.onsubmit = (e) => { e.preventDefault(); find(f.q.value); };
+
+    async function find(q) {
+      q = String(q || '').trim(); if (!q) return f.q.focus();
+      try { const r = await api.find(q); if (!r.ok) { card = null; box.innerHTML = '<p class="ly-none">No card with that code. Check the letters, or ask the guest to open their card.</p>'; return; } card = r.card; f.q.value = ''; drawCard(); }
+      catch (x) { toast(x.message, 'bad', 5000); }
+    }
+    function drawCard(flash) {
+      if (!card) { box.innerHTML = ''; return; }
+      const g = card.goal, full = card.stamps >= g;
+      box.innerHTML = '<div class="ly-c' + (full ? ' full' : '') + (flash ? ' flash' : '') + '"><div class="ly-ch"><b>' + esc(card.name) + '</b><span>Card ' + esc(String(card.code).replace(/^(...)/, '$1 ')) + (card.rewards ? ' · ' + card.rewards + ' reward' + (card.rewards === 1 ? '' : 's') + ' so far' : '') + '</span></div>' +
+        '<div class="wb-ly ly-dots" style="--ly-fg:#ececf4;--ly-acc:#8b5cf6;--ly-on:#fff">' + WB.loyDots(g, Math.min(g, card.stamps), '★') + '</div>' +
+        '<p class="ly-n"><b>' + card.stamps + ' of ' + g + '</b> stamps' + (card.stamps > g ? ' (extra stamps carry over)' : '') + '</p>' +
+        (full ? '<p class="ly-ready">🎉 Reward ready: ' + esc(card.reward || 'their reward') + '</p>' : '') +
+        '<div class="ly-acts"><button class="btn pri ly-big" data-s="1">+1 stamp</button><button class="btn" data-s="2">+2</button>' +
+        (full ? '<button class="btn ly-give" data-l="give">🎁 Give reward</button>' : '') + '<button class="btn ghost" data-s="-1">Undo 1</button><button class="btn ghost" data-l="done">Done</button></div></div>';
+      box.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => stamp(+b.dataset.s); });
+      const gv = box.querySelector('[data-l="give"]'); if (gv) gv.onclick = give;
+      box.querySelector('[data-l="done"]').onclick = () => { card = null; drawCard(); list(); f.q.focus(); };
+    }
+    async function stamp(n) {
+      if (busy || !card) return; busy = true;
+      try { const r = await api.stamp(card.id, n); card = r.card; drawCard(n > 0); if (n > 0) toast(n === 1 ? 'Stamp added' : n + ' stamps added', 'ok', 1800); list(); }
+      catch (x) { toast(x.message, 'bad', 5000); }
+      busy = false;
+    }
+    async function give() {
+      if (busy || !card) return; busy = true;
+      try { const r = await api.redeem(card.id); card = r.card; drawCard(); toast('Reward given. The card starts again.', 'ok', 3500); list(); }
+      catch (x) { toast(x.message, 'bad', 5000); }
+      busy = false;
+    }
+    async function list() {
+      try {
+        info = await api.list();
+        $('.ly-sum', m).innerHTML = '<div><b>' + info.members + '</b><small>card' + (info.members === 1 ? '' : 's') + '</small></div><div><b>' + info.stamps_30 + '</b><small>stamps, last 30 days</small></div><div><b>' + info.rewards_30 + '</b><small>rewards, last 30 days</small></div><div class="ly-rule"><small>Rule</small><b>' + info.goal + ' stamps → ' + esc(info.reward || 'reward') + '</b></div>';
+        const L = $('.ly-list', m);
+        L.innerHTML = info.recent.length ? info.recent.map((c) => '<button type="button" class="ly-row" data-code="' + esc(c.code) + '"><b>' + esc(c.name) + '</b><span>' + esc(String(c.code).replace(/^(...)/, '$1 ')) + '</span><em>' + c.stamps + ' / ' + c.goal + (c.stamps >= c.goal ? ' 🎁' : '') + '</em></button>').join('')
+          : '<p class="muted">No cards yet. Guests get theirs from the Loyalty block on your website.</p>';
+        L.querySelectorAll('[data-code]').forEach((b) => { b.onclick = () => find(b.dataset.code); });
+      } catch (x) { $('.ly-list', m).innerHTML = '<p class="muted">' + esc(x.message) + '</p>'; }
+    }
+
+    /* camera scanning (where the browser can read QR codes) */
+    const cam = $('.ly-cam', m), vid = $('video', cam);
+    function stopCam() { clearTimeout(scanT); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; if (cam) cam.hidden = true; }
+    $('[data-l="stop"]', m).onclick = stopCam;
+    $('[data-l="scan"]', m).onclick = async () => {
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices) return toast('This browser can’t scan codes. Type the 6-letter code from the guest’s card instead.', 'bad', 6000);
+      try {
+        const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        vid.srcObject = stream; await vid.play(); cam.hidden = false;
+        const tick = async () => {
+          if (!stream) return;
+          try { const r = await det.detect(vid); if (r && r[0] && r[0].rawValue) { stopCam(); return find(r[0].rawValue); } } catch (x) { /* keep trying */ }
+          scanT = setTimeout(tick, 250);
+        };
+        tick();
+      } catch (x) { stopCam(); toast('The camera didn’t start. Allow camera access, or type the code instead.', 'bad', 6000); }
+    };
+    list(); setTimeout(() => f.q.focus(), 60);
+    return m;
+  };
+})();
+
+/* =====================================================================
    Webescapade Site Builder — Order & pay at the table (Restaurant Deluxe).
    Opened from the "Table ordering" button on a website card.
    Restaurant Deluxe: $69 / month (+$29 pay at the table), setup fee + GST,
@@ -15460,7 +15777,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   const LESSONS = [['xKKhU8QLnG8', 'Getting started'], ['lH0xCeD1RCE', 'Text & photos'], ['54onfcv6Qrk', 'Sections & components'], ['siX19L462rg', 'Your look'], ['mrerFNhOi1A', 'Pages, menu & phones'], ['ZGktSt3G4X8', 'Platinum: bookings & AI'], ['g1kPhEfzYHs', 'Your online shop'], ['VduCIH5b7Yo', 'Import a menu or price list'], ['xb1Ic5CBR1k', 'Your website from your resume'], ['wduWjpCg4hA', 'Your live menu on your website'], ['islUhuxWorY', 'Build your website with AI'], ['9YCn4Wwr0vU', 'Showcase'], ['ug9tb06Gzck', 'Enhance your photos'], ['iUpmdaWVho8', 'Scan & Queue'], ['HaeIKC8VhkU', 'Areas & Just ask'], ['b-rLNH-AIKc', 'Order & pay at the table'], ['XL8bWu5Uokg', 'Get help while you build'], ['AZX0BG_sF4s', 'Motion feel'], ['grRMvZwZUmQ', 'Modern sections'], ['4QecGTHb1LU', 'Your own web address'], ['DGNlBaSlX0g', 'Scan & Collect'], ['1G9W20vsehk', 'Back office'], ['9DikVk-0Y94', 'Navigation menus'], ['v2sS4MfEdQI', 'New menu styles'], ['1os2S32EeW0', 'Contact forms'], ['V5E5_CvzeGM', 'Product display styles'], ['TJGydbEH2WU', 'Products & stock'], ['4dCBnH9LDeM', 'New image tools'], ['-puHcJ4eNro', 'Back office: the full guide'], ['xiJWlP_zqWs', 'Front desk'], ['t-ybFu-jrPk', 'Google & reviews'], ['PGlpzf6QPBQ', 'Automatic emails'], ['7jHsjpEG2Ls', 'News & offers + Do it for me']];
   WB.HELP_LESSONS = LESSONS;
   const TABS = { add: 'Add tab', sections: 'Sections tab', theme: 'Theme tab', pages: 'Pages tab', extras: 'Platinum tab', shop: 'Shop tab', settings: 'Site tab' };
-  const ADDN = { news: 'News & offers', reviews: 'Reviews', livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qsalon: 'Salon walk-in queue', books: 'Salon booking', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
+  const ADDN = { loyalty: 'Loyalty card', news: 'News & offers', reviews: 'Reviews', livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qsalon: 'Salon walk-in queue', books: 'Salon booking', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
   const LABEL = (a) => TABS[a] || (a.indexOf('add-') === 0 ? 'Add → ' + (ADDN[a.slice(4)] || a.slice(4)) : ({
     publish: 'Publish button', preview: 'Preview button', tables: 'Order & pay at the table', enhance: '✨ Enhance photo', 'import-menu': 'Import menu / price list', 'import-resume': 'Build from a resume',
     booking: 'Online bookings', chat: 'AI assistant', 'shop-qr': 'Shop QR code', 'shop-add': 'Add product', 'shop-orders': 'Shop orders', newsite: 'New website', insights: 'Insights & customers',

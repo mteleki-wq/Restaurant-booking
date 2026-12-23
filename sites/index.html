@@ -257,7 +257,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews', 'news'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews', 'news', 'loyalty'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -393,8 +393,8 @@ body{min-height:100vh}
     if (cols.length > 1) return [].concat(...cols.map(order));
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
-  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1, news: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1, news: 1 };
+  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1, news: 1, loyalty: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1, news: 1, loyalty: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -1001,6 +1001,13 @@ body{min-height:100vh}
         c.style.cssText = '--rv-fg:' + color(s.color, 'var(--c-text)') + ';--rv-bg:' + color(s.bg, 'var(--c-surface)') + ';--rv-acc:' + color(s.accent, 'var(--c-accent)') + ';--rv-on:' + color(s.onAccent, 'var(--c-onaccent)') +
           ';--rv-star:' + color(s.star, '#f5b301') + ';--rv-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--rv-r:' + num(s.radius, 0, 40, 20) + 'px;--rv-align:' + (s.align === 'left' ? 'left' : 'center') + ';--rv-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
         if (WB.reviewsBlock) WB.reviewsBlock(c, el, ctx);
+        break;
+      }
+      case 'loyalty': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-ly';
+        c.style.cssText = '--ly-fg:' + color(s.color, 'var(--c-text)') + ';--ly-bg:' + color(s.bg, 'var(--c-surface)') + ';--ly-acc:' + color(s.accent, 'var(--c-accent)') + ';--ly-on:' + color(s.onAccent, 'var(--c-onaccent)') + ';--ly-field:' + color(s.field, 'var(--c-bg)') + ';--ly-r:' + num(s.radius, 0, 40, 24) + 'px';
+        if (WB.loyaltyBlock) WB.loyaltyBlock(c, el, ctx, w);
         break;
       }
       case 'news': {
@@ -2793,7 +2800,7 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.NEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.NEWS_CSS || '') + (WB.LOY_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -4728,6 +4735,180 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
 .wb-nw-sh a,.wb-nw-sh button{font:600 14px var(--f-body);padding:9px 16px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--c-text) 20%,transparent);background:transparent;color:var(--c-text);text-decoration:none;cursor:pointer}
 .wb-nw-sh .wb-nw-fb{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-onaccent)}
 .wb-nw-ok{min-height:1.4em;font-size:14px;opacity:.8;margin:12px 0 0;word-break:break-all}
+`;
+})();
+
+/* =====================================================================
+   Webescapade Site Builder — Loyalty card (Platinum).
+   A stamp card on the guest's phone: "Collect 9 stamps, the 10th is free".
+   Guests get their card from the Loyalty block (first name + email); the card
+   (stamps, a QR code and a short code) shows in the block on their phone and on
+   its own page (sites/loyalty.html?c=…), and the link is emailed to them.
+   Staff add stamps on the Loyalty screen (dashboard → ⭐ Loyalty): scan the QR
+   or type the code, press +1, and "Give reward" when the card is full.
+   Live site → builder-loyalty edge function + builder_l_* RPCs. Preview / demo → localStorage.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const WB = window.WB = window.WB || {};
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const num = (v, d, lo, hi) => { const n = parseInt(v, 10); return Math.max(lo, Math.min(hi, isNaN(n) ? d : n)); };
+
+  WB.LOY_DEFAULTS = { title: 'Our loyalty card', text: 'Get a stamp every time you visit. It lives on your phone, so there’s no card to lose.', goal: '10', reward: 'Your 10th coffee is on us', btn: 'Get my card', icon: '☕' };
+  WB.loyCfg = (c) => Object.assign({}, WB.LOY_DEFAULTS, c && typeof c === 'object' ? c : {});
+  WB.loyGoal = (c) => num(WB.loyCfg(c).goal, 10, 3, 20);
+  WB.loyFind = (site) => { let f = null; ((site && site.pages) || []).forEach((p) => (p.sections || []).forEach((s) => (s.els || []).forEach((e) => { if (!f && e.t === 'loyalty') f = e; }))); return f; };
+  WB.LOY_CARD_URL = 'https://webescapade.com/sites/loyalty.html?c=';
+  WB.LOY_QR_LIB = 'https://webescapade.com/builder/lib/qrcode.js';
+
+  /* ---------- demo store (Preview and the demo dashboard share it, keyed by the website name) ---------- */
+  WB.loyLocal = function (key, cfgFn) {
+    const K = 'wb.loy.' + String(key || 'demo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const load = () => { let d = null; try { d = JSON.parse(localStorage.getItem(K)); } catch (e) { /* none */ } return d && d.cards ? d : { cards: [], events: [] }; };
+    const save = (d) => { try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) { /* full */ } };
+    const cfg = () => WB.loyCfg(cfgFn ? cfgFn() : {});
+    const out = (r) => ({ id: r.id, name: r.name, code: r.code, stamps: r.stamps, rewards: r.rewards, goal: WB.loyGoal(cfg()), reward: cfg().reward, last_at: r.last_at, created_at: r.created_at });
+    const rnd = (n, set) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join('');
+    return {
+      async join(name, email, optin) {
+        await new Promise((r) => setTimeout(r, 500));
+        name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40); email = String(email || '').trim().toLowerCase();
+        if (!name) throw new Error('Please enter your first name.');
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) throw new Error('Please check your email address.');
+        const d = load(); const ex = d.cards.find((c) => c.email === email);
+        if (ex) return { ok: true, sent: true };
+        const r = { id: rnd(12, 'abcdefghijkmnpqrstuvwxyz23456789'), token: rnd(64, 'abcdef0123456789'), code: rnd(6, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), name, email, marketing_ok: !!optin, stamps: 0, rewards: 0, created_at: new Date().toISOString(), last_at: null };
+        d.cards.push(r); save(d); return { ok: true, token: r.token, card: out(r) };
+      },
+      async card(token) { const r = load().cards.find((c) => c.token === token); if (!r) throw new Error('This card could not be found.'); return Object.assign(out(r), { title: cfg().title }); },
+      async find(q) {
+        q = String(q || '').trim(); const m = q.match(/[?&]c=([A-Za-z0-9]+)/); if (m) q = m[1];
+        const d = load(); const r = q.length === 64 ? d.cards.find((c) => c.token === q) : d.cards.find((c) => c.code === q.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+        return r ? { ok: true, card: out(r) } : { ok: false };
+      },
+      async stamp(id, n) {
+        const d = load(); const r = d.cards.find((c) => c.id === id); if (!r) throw new Error('This card could not be found.');
+        r.stamps = Math.max(0, Math.min(WB.loyGoal(cfg()) * 3, r.stamps + n)); r.last_at = new Date().toISOString(); d.events.push({ kind: 'stamp', n, at: r.last_at }); save(d); return { ok: true, card: out(r) };
+      },
+      async redeem(id) {
+        const d = load(); const r = d.cards.find((c) => c.id === id); const g = WB.loyGoal(cfg());
+        if (!r || r.stamps < g) throw new Error('This card doesn’t have enough stamps yet.');
+        r.stamps -= g; r.rewards += 1; r.last_at = new Date().toISOString(); d.events.push({ kind: 'reward', n: 1, at: r.last_at }); save(d); return { ok: true, card: out(r) };
+      },
+      async list() {
+        const d = load(), since = Date.now() - 30 * 864e5, c = cfg();
+        return { goal: WB.loyGoal(c), reward: c.reward, members: d.cards.length,
+          stamps_30: d.events.filter((e) => e.kind === 'stamp' && Date.parse(e.at) > since).reduce((a, e) => a + e.n, 0),
+          rewards_30: d.events.filter((e) => e.kind === 'reward' && Date.parse(e.at) > since).length,
+          recent: d.cards.slice().sort((a, b) => Date.parse(b.last_at || b.created_at) - Date.parse(a.last_at || a.created_at)).slice(0, 30).map(out) };
+      }
+    };
+  };
+  function liveApi(B) {
+    const rpc = (fn, body) => fetch(B.rest + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key }, body: JSON.stringify(body) })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j && j.message) || 'Something went wrong. Please try again.'); return j; });
+    return {
+      join: (name, email, optin) => fetch(B.rest + '/functions/v1/builder-loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: B.key, Authorization: 'Bearer ' + B.key }, body: JSON.stringify({ action: 'join', slug: B.slug, name, email, optin: !!optin }) })
+        .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t work. Please try again.'); return j; }),
+      card: (token) => rpc('builder_l_card', { p_token: token })
+    };
+  }
+
+  /* ---------- drawing helpers (also used by the Loyalty screen) ---------- */
+  WB.loyDots = function (goal, have, icon) {
+    let h = '';
+    for (let i = 0; i < goal; i++) h += '<i class="wb-ly-d' + (i < have ? ' on' : '') + (i === goal - 1 ? ' gift' : '') + '">' + (i === goal - 1 ? '🎁' : (i < have ? esc(icon || '★') : '')) + '</i>';
+    return '<div class="wb-ly-dots" style="--ly-n:' + Math.min(goal, 10) + '">' + h + '</div>';
+  };
+  let qrP = null;
+  WB.loyQr = function (text) { // an SVG QR code, or '' if the QR maker can't load
+    const make = () => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } };
+    if (window.qrcode) return Promise.resolve(make());
+    if (WB.__hub && WB.__hub.loadQrLib) return WB.__hub.loadQrLib().then(make, () => '');
+    qrP = qrP || new Promise((ok) => { const s = document.createElement('script'); s.src = WB.LOY_QR_LIB; s.onload = () => ok(); s.onerror = () => ok(); document.head.appendChild(s); });
+    return qrP.then(make);
+  };
+
+  /* ---------- the block ---------- */
+  WB.loyaltyBlock = function (box, el, ctx, w) {
+    const c = WB.loyCfg(el.c), goal = WB.loyGoal(c), B = ctx.booking || {};
+    const still = !!(ctx.editor || ctx.thumb);
+    const grow = () => { if (w && WB.growSection) WB.growSection(w); };
+    const key = 'wb.loy.card.' + (B.slug || B.local || (ctx.site && ctx.site.name) || 'demo');
+    const api = B.live ? liveApi(B) : WB.loyLocal((ctx.site && ctx.site.name) || 'demo', () => (WB.loyFind(ctx.site) || {}).c);
+    const mine = () => { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } };
+    const head = '<div class="wb-ly-top"><span class="wb-ly-ic">' + esc(c.icon || '☕') + '</span><h3 class="wb-ly-h">' + esc(c.title) + '</h3></div>';
+    if (!still && B.plan && B.plan !== 'platinum') { box.innerHTML = '<div class="wb-ly-card">' + head + '<p class="wb-ly-p">' + (B.preview ? 'The loyalty card is a Platinum feature. Upgrade to switch it on.' : 'Our loyalty card isn’t available right now. Please ask us at the counter.') + '</p></div>'; return grow(); }
+    const promo = (msg) => {
+      box.innerHTML = '<div class="wb-ly-card">' + head + '<p class="wb-ly-p">' + esc(c.text) + '</p>' + WB.loyDots(goal, still ? Math.min(goal - 1, 3) : 0, c.icon) +
+        '<p class="wb-ly-rw">🎁 ' + esc(c.reward) + '</p>' + (msg ? '<p class="wb-ly-ok">' + msg + '</p>' : '') + '<button type="button" class="wb-ly-b" data-ly="join">' + esc(c.btn) + '</button></div>';
+      if (still) box.querySelectorAll('button').forEach((n) => { n.disabled = true; n.tabIndex = -1; });
+      else box.querySelector('[data-ly="join"]').onclick = form;
+      grow();
+    };
+    const form = () => {
+      box.innerHTML = '<form class="wb-ly-card wb-ly-f">' + head + '<p class="wb-ly-p">Your card is free. We’ll also email you the link so you never lose it.</p>' +
+        '<label><span>First name</span><input name="n" maxlength="40" autocomplete="given-name" required></label>' +
+        '<label><span>Email</span><input name="e" type="email" maxlength="160" autocomplete="email" required></label>' +
+        '<label class="wb-ly-chk"><input type="checkbox" name="o"> Keep me posted with news and offers</label>' +
+        '<p class="wb-ly-err" aria-live="polite"></p><button class="wb-ly-b">Get my card</button><button type="button" class="wb-ly-x" data-ly="back">Not now</button></form>';
+      const f = box.querySelector('form');
+      f.querySelector('[data-ly="back"]').onclick = () => promo();
+      f.onsubmit = async (e) => {
+        e.preventDefault(); const btn = f.querySelector('.wb-ly-b'), err = f.querySelector('.wb-ly-err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'One moment…';
+        try {
+          const r = await api.join(f.n.value, f.e.value, f.o.checked);
+          if (r.token) { try { localStorage.setItem(key, r.token); } catch (x) { /* private mode */ } show(Object.assign({ title: c.title }, r.card), r.token, true); }
+          else promo('You already have a card. We’ve emailed you the link to it.');
+        } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Get my card'; }
+        grow();
+      };
+      grow(); setTimeout(() => { try { f.n.focus(); } catch (x) { /* ignore */ } }, 30);
+    };
+    const show = (card, token, fresh) => {
+      const g = card.goal || goal, have = Math.min(g, card.stamps | 0), full = (card.stamps | 0) >= g;
+      const url = WB.LOY_CARD_URL + token;
+      box.innerHTML = '<div class="wb-ly-card wb-ly-mine">' + head + (fresh ? '<p class="wb-ly-ok">Welcome, ' + esc(card.name) + '! Your card is ready.</p>' : '<p class="wb-ly-p">Hi ' + esc(card.name) + ', here’s your card.</p>') +
+        WB.loyDots(g, have, c.icon) + '<p class="wb-ly-n"><b>' + have + ' of ' + g + '</b> stamps' + (card.rewards ? ' · ' + card.rewards + ' reward' + (card.rewards === 1 ? '' : 's') + ' enjoyed' : '') + '</p>' +
+        (full ? '<p class="wb-ly-full">🎉 Your reward is ready: ' + esc(card.reward || c.reward) + '</p>' : '<p class="wb-ly-rw">🎁 ' + esc(card.reward || c.reward) + '</p>') +
+        '<div class="wb-ly-qr"><div class="wb-ly-qrc"></div><div><small>Show this at the counter</small><b>' + esc(String(card.code || '').replace(/^(...)/, '$1 ')) + '</b>' +
+        (B.live ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">Open my card ↗</a>' : '') + '</div></div></div>';
+      WB.loyQr(url).then((svg) => { const q = box.querySelector('.wb-ly-qrc'); if (q) { if (svg) q.innerHTML = svg; else q.remove(); } grow(); });
+      grow();
+    };
+    const tok = still ? '' : mine();
+    if (!tok) return promo();
+    promo();
+    api.card(tok).then((card) => show(card, tok, false)).catch(() => { try { localStorage.removeItem(key); } catch (x) { /* ignore */ } promo(); });
+  };
+
+  WB.LOY_CSS = `
+.wb-ly{font-family:var(--f-body);color:var(--ly-fg)}
+.wb-ly-card{background:var(--ly-bg);border-radius:var(--ly-r,24px);padding:28px 26px;box-shadow:0 18px 50px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
+.wb-ly-top{display:flex;flex-direction:column;align-items:center;gap:8px}
+.wb-ly-ic{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:color-mix(in srgb,var(--ly-acc) 14%,transparent)}
+.wb-ly-h{margin:0;font:600 28px/1.2 var(--f-head)}
+.wb-ly-p{margin:0;font-size:16px;line-height:1.55;opacity:.85;max-width:460px}
+.wb-ly-dots{display:grid;grid-template-columns:repeat(var(--ly-n,10),minmax(0,1fr));gap:8px;width:100%;max-width:520px;margin:4px 0}
+.wb-ly-d{aspect-ratio:1;border-radius:50%;border:2px dashed color-mix(in srgb,var(--ly-fg) 28%,transparent);display:grid;place-items:center;font-style:normal;font-size:clamp(12px,2.6vw,20px);transition:transform .3s}
+.wb-ly-d.on{border:0;background:var(--ly-acc);color:var(--ly-on);animation:wbLyIn .45s cubic-bezier(.3,1.5,.5,1) both}
+.wb-ly-d.gift{border-style:solid;border-color:var(--ly-acc)}
+@keyframes wbLyIn{from{transform:scale(.4);opacity:0}}
+.wb-ly-rw{margin:0;font-weight:600;font-size:15.5px}
+.wb-ly-full{margin:0;font-weight:700;font-size:16px;padding:10px 16px;border-radius:14px;background:color-mix(in srgb,var(--ly-acc) 16%,transparent)}
+.wb-ly-n{margin:0;font-size:15px}
+.wb-ly-ok{margin:0;font-weight:600;color:var(--ly-acc)}
+.wb-ly-b{font:600 16px var(--f-body);padding:14px 28px;border-radius:999px;border:0;background:var(--ly-acc);color:var(--ly-on);cursor:pointer;transition:transform .2s}
+.wb-ly-b:hover{transform:translateY(-2px)}.wb-ly-b:disabled{opacity:.6;transform:none}
+.wb-ly-x{background:none;border:0;color:var(--ly-fg);opacity:.7;font:500 14px var(--f-body);cursor:pointer;text-decoration:underline}
+.wb-ly-f label{display:flex;flex-direction:column;gap:5px;width:100%;max-width:380px;text-align:left;font-size:13px;font-weight:600}
+.wb-ly-f input:not([type=checkbox]){font:16px var(--f-body);padding:12px 14px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--ly-fg) 18%,transparent);background:var(--ly-field,#fff);color:var(--ly-fg)}
+.wb-ly-f .wb-ly-chk{flex-direction:row;align-items:center;gap:8px;font-weight:500;font-size:14px}
+.wb-ly-err{margin:0;color:#d64545;font-size:14px;min-height:1em}
+.wb-ly-qr{display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:16px;background:#fff;color:#1d1b2e;text-align:left}
+.wb-ly-qrc{width:112px;height:112px}.wb-ly-qrc svg{width:100%;height:100%;display:block}
+.wb-ly-qr small{display:block;font-size:12px;color:#77738a}.wb-ly-qr b{display:block;font:700 24px/1.2 ui-monospace,Menlo,monospace;letter-spacing:2px;margin:2px 0 6px}
+.wb-ly-qr a{font-size:13.5px;font-weight:600;color:#5b4bd6}
 `;
 })();
 
