@@ -5364,12 +5364,12 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     }));
     if (!ctx.editor) host.querySelectorAll('.wb-nw-c').forEach((a) => a.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-      e.preventDefault(); WB.newsOpen(ctx.site, a.dataset.post, { push: true });
+      e.preventDefault(); WB.newsOpen(ctx.site, a.dataset.post, { push: !document.querySelector('.ed') });
     }));
   };
 
   /* ---------- one post, full screen ---------- */
-  let ov = null, keep = null;
+  let ov = null, keep = null, pushed = false;
   function setMeta(attr, key, val) {
     let m = document.head.querySelector('meta[' + attr + '="' + key + '"]');
     if (!m) { m = document.createElement('meta'); m.setAttribute(attr, key); document.head.appendChild(m); }
@@ -5379,7 +5379,8 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     if (!ov) return;
     ov.remove(); ov = null; document.documentElement.classList.remove('wb-nw-lock');
     if (keep) { document.title = keep.title; setMeta('name', 'description', keep.desc); setMeta('property', 'og:title', keep.title); const l = document.getElementById('wb-ld-post'); if (l) l.remove(); keep = null; }
-    if (opts && opts.push) { try { history.pushState(null, '', WB.newsUrl('')); } catch (e) { /* file:// */ } }
+    if (opts && opts.push && !document.querySelector('.ed')) { try { if (pushed) history.pushState(null, '', WB.newsUrl('')); else if (/[?&]post=/.test(location.search)) history.replaceState(null, '', WB.newsUrl('')); } catch (e) { /* file:// */ } }
+    pushed = false;
   };
   WB.newsOpen = function (site, id, opts) {
     opts = opts || {};
@@ -5431,7 +5432,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       const tag = document.createElement('script'); tag.type = 'application/ld+json'; tag.id = 'wb-ld-post';
       tag.textContent = JSON.stringify(ld).replace(/</g, '\\u003c'); document.head.appendChild(tag);
     }
-    if (opts.push) { try { history.pushState({ post: p.id }, '', url); } catch (e) { /* file:// */ } }
+    if (opts.push) { try { history.pushState({ post: p.id }, '', url); pushed = true; } catch (e) { /* file:// */ } }
     return true;
   };
   // viewer: open ?post=… on load, follow Back / Forward
@@ -5464,7 +5465,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 @media (max-width:560px){.wb-nw-list .wb-nw-c{flex-direction:column}.wb-nw-list .wb-nw-i{width:auto;aspect-ratio:16/10}}
 .wb-nw-empty{grid-column:1/-1;padding:28px;border:2px dashed color-mix(in srgb,var(--nw-fg) 25%,transparent);border-radius:16px;text-align:center;opacity:.75;font-size:15px}
 html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
-.wb-nw-ov{position:fixed;inset:0;z-index:9000;overflow:auto;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);outline:0;animation:wbNwIn .35s ease}
+.wb-nw-ov{position:fixed;inset:0;z-index:100000;overflow:auto;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);outline:0;animation:wbNwIn .35s ease}
 @keyframes wbNwIn{from{opacity:0;transform:translateY(14px)}}
 .wb-nw-bar{position:sticky;top:0;z-index:2;padding:14px 20px;background:color-mix(in srgb,var(--c-bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid color-mix(in srgb,var(--c-text) 10%,transparent)}
 .wb-nw-back{font:600 15px var(--f-body);background:none;border:0;color:var(--c-text);cursor:pointer;padding:6px 0}
@@ -15583,6 +15584,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   function ctx() { const E = ED(); return { where: E ? 'editor' : 'dashboard', tab: E ? E.S.tab : '', plan: E ? (E.S.plan || '') : '' }; }
   const canDo = () => { const E = ED(); return !!(E && E.S.plan === 'platinum' && E.aiDo); };
   function draw() {
+    if (!box) return;
     const m = box.querySelector('.m');
     const doer = canDo();
     let h = '<div class="a"><p>' + (doer ? 'Hi! Ask me how to do anything, or ask me to <b>do it for you</b>: change words, colours or fonts, add a section, fill in your business details or write a news post. You can always undo.' : 'Hi! I’m here to help while you build. Ask me how to do anything, and I’ll show you where it is.') + '</p></div>';
