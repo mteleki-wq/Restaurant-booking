@@ -257,7 +257,7 @@ body{min-height:100vh}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews', 'news'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -393,8 +393,8 @@ body{min-height:100vh}
     if (cols.length > 1) return [].concat(...cols.map(order));
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
-  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1 };
+  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1, news: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1, news: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -1001,6 +1001,14 @@ body{min-height:100vh}
         c.style.cssText = '--rv-fg:' + color(s.color, 'var(--c-text)') + ';--rv-bg:' + color(s.bg, 'var(--c-surface)') + ';--rv-acc:' + color(s.accent, 'var(--c-accent)') + ';--rv-on:' + color(s.onAccent, 'var(--c-onaccent)') +
           ';--rv-star:' + color(s.star, '#f5b301') + ';--rv-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--rv-r:' + num(s.radius, 0, 40, 20) + 'px;--rv-align:' + (s.align === 'left' ? 'left' : 'center') + ';--rv-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
         if (WB.reviewsBlock) WB.reviewsBlock(c, el, ctx);
+        break;
+      }
+      case 'news': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-nw';
+        c.style.cssText = '--nw-fg:' + color(s.color, 'var(--c-text)') + ';--nw-bg:' + color(s.bg, 'var(--c-surface)') + ';--nw-acc:' + color(s.accent, 'var(--c-accent)') + ';--nw-on:' + color(s.onAccent, 'var(--c-onaccent)') +
+          ';--nw-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--nw-r:' + num(s.radius, 0, 40, 18) + 'px;--nw-align:' + (s.align === 'left' ? 'left' : 'center') + ';--nw-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
+        if (WB.newsBlock) { WB.newsBlock(c, el, ctx); WB.growSection(w); }
         break;
       }
       case 'ticker': {
@@ -2785,7 +2793,7 @@ body{min-height:100vh}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.NEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -4536,6 +4544,193 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 })();
 
 /* =====================================================================
+   Webescapade Site Builder — News & offers (everyone, free).
+   - Posts live in site.posts: [{ id, title, date:'YYYY-MM-DD', cat, img, text, on }]
+     and go live with the website when the owner presses Publish.
+   - WB.newsBlock(): the News & offers block (cards or list, category buttons).
+   - WB.newsOpen(): one post on its own (?post=<id>), with Facebook / Instagram /
+     share / copy-link buttons, its own page title and BlogPosting details for Google.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const esc = WB.esc;
+  const clean = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  WB.NEWS_CATS = ['News', 'Offers', 'Events'];
+  WB.NEWS_MAX = 60;
+  WB.NEWS_DEFAULTS = { title: 'News & offers', count: 6, cols: 3, filter: true, style: 'cards', more: 'Read more', cat: '' };
+
+  WB.newsPosts = function (site, all) {
+    const ps = Array.isArray(site && site.posts) ? site.posts : [];
+    return ps.filter((p) => p && p.id && clean(p.title, 200) && (all || p.on !== false))
+      .slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  };
+  WB.newsDate = function (d) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+    if (!m) return '';
+    try { return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; }
+  };
+  WB.newsToday = function () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  WB.newsExcerpt = function (t, n) { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };
+  // plain text → paragraphs; a blank line starts a new paragraph, web addresses become links
+  WB.newsBody = function (t) {
+    return String(t || '').replace(/\r/g, '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).slice(0, 60).map((p) =>
+      '<p>' + esc(p).replace(/\n/g, '<br>').replace(/\bhttps:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>') + '</p>').join('');
+  };
+  const img = (p) => (WB.safeImg ? WB.safeImg(p.img) : p.img) || '';
+
+  WB.newsUrl = function (id) {
+    try { const u = new URL(location.href); if (id) u.searchParams.set('post', id); else u.searchParams.delete('post'); u.hash = ''; return u.toString(); } catch (e) { return '?post=' + encodeURIComponent(id || ''); }
+  };
+
+  /* ---------- the block ---------- */
+  WB.newsBlock = function (host, el, ctx) {
+    const c = Object.assign({}, WB.NEWS_DEFAULTS, el.c || {});
+    let posts = WB.newsPosts(ctx.site || {});
+    if (c.cat) posts = posts.filter((p) => p.cat === c.cat);
+    const n = +c.count > 0 ? Math.min(60, +c.count) : 60;
+    posts = posts.slice(0, n);
+    const cats = [];
+    posts.forEach((p) => { const k = clean(p.cat, 30); if (k && cats.indexOf(k) < 0) cats.push(k); });
+    const list = c.style === 'list';
+    const anyImg = posts.some((p) => img(p));
+    const cards = posts.map((p) => {
+      const u = img(p), cat = clean(p.cat, 30), d = WB.newsDate(p.date);
+      return '<a class="wb-nw-c" href="' + esc(ctx.editor ? '#' : WB.newsUrl(p.id)) + '" data-post="' + esc(p.id) + '" data-cat="' + esc(cat) + '">' +
+        (u ? '<span class="wb-nw-i" style="background-image:url(&quot;' + esc(u) + '&quot;)"></span>' : (list || !anyImg ? '' : '<span class="wb-nw-i wb-nw-ni"></span>')) +
+        '<span class="wb-nw-t"><small>' + esc([cat, d].filter(Boolean).join(' · ')) + '</small><b>' + esc(clean(p.title, 140)) + '</b>' +
+        '<span class="wb-nw-x">' + esc(WB.newsExcerpt(p.text, list ? 220 : 130)) + '</span><em>' + esc(c.more || 'Read more') + ' →</em></span></a>';
+    }).join('');
+    const empty = !posts.length ? '<div class="wb-nw-empty">' + (ctx.editor ? 'No posts yet. Select this block and press <b>Write a post</b>, or use the <b>Pages</b> tab → News &amp; offers.' : 'News is on its way. Check back soon.') + '</div>' : '';
+    const filt = c.filter !== false && cats.length > 1 ? '<div class="wb-nw-f" role="group" aria-label="Show"><button type="button" class="on" data-nwf="">All</button>' + cats.map((k) => '<button type="button" data-nwf="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' : '';
+    host.innerHTML = (c.title ? '<h3 class="wb-nw-h">' + esc(c.title) + '</h3>' : '') + filt +
+      '<div class="wb-nw-g' + (list ? ' wb-nw-list' : '') + '" style="--nw-cols:' + Math.max(1, Math.min(4, +c.cols || 3)) + '">' + cards + empty + '</div>';
+    host.querySelectorAll('[data-nwf]').forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault();
+      host.querySelectorAll('[data-nwf]').forEach((x) => x.classList.toggle('on', x === b));
+      const k = b.dataset.nwf;
+      host.querySelectorAll('.wb-nw-c').forEach((a) => { a.style.display = !k || a.dataset.cat === k ? '' : 'none'; });
+    }));
+    if (!ctx.editor) host.querySelectorAll('.wb-nw-c').forEach((a) => a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); WB.newsOpen(ctx.site, a.dataset.post, { push: true });
+    }));
+  };
+
+  /* ---------- one post, full screen ---------- */
+  let ov = null, keep = null;
+  function setMeta(attr, key, val) {
+    let m = document.head.querySelector('meta[' + attr + '="' + key + '"]');
+    if (!m) { m = document.createElement('meta'); m.setAttribute(attr, key); document.head.appendChild(m); }
+    const old = m.getAttribute('content'); m.setAttribute('content', val || ''); return old;
+  }
+  WB.newsClose = function (opts) {
+    if (!ov) return;
+    ov.remove(); ov = null; document.documentElement.classList.remove('wb-nw-lock');
+    if (keep) { document.title = keep.title; setMeta('name', 'description', keep.desc); setMeta('property', 'og:title', keep.title); const l = document.getElementById('wb-ld-post'); if (l) l.remove(); keep = null; }
+    if (opts && opts.push) { try { history.pushState(null, '', WB.newsUrl('')); } catch (e) { /* file:// */ } }
+  };
+  WB.newsOpen = function (site, id, opts) {
+    opts = opts || {};
+    const p = WB.newsPosts(site).find((x) => x.id === id);
+    if (!p) return false;
+    if (ov) WB.newsClose();
+    const name = (site.settings && site.settings.title) || site.name || '';
+    const url = WB.newsUrl(p.id), u = img(p), cat = clean(p.cat, 30), d = WB.newsDate(p.date);
+    const share = encodeURIComponent(url);
+    ov = document.createElement('div');
+    ov.className = 'wb-nw-ov';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', clean(p.title, 140));
+    ov.setAttribute('style', (WB.themeVars ? WB.themeVars(site.theme) : ''));
+    const canShare = !!navigator.share;
+    ov.innerHTML = '<div class="wb-nw-bar"><button type="button" class="wb-nw-back" data-nwc>← ' + esc(name || 'Back') + '</button></div>' +
+      '<article class="wb-nw-a">' + (u ? '<img class="wb-nw-hero" src="' + esc(u) + '" alt="">' : '') +
+      '<div class="wb-nw-in"><small>' + esc([cat, d].filter(Boolean).join(' · ')) + '</small><h1>' + esc(clean(p.title, 140)) + '</h1><div class="wb-nw-body">' + WB.newsBody(p.text) + '</div>' +
+      '<div class="wb-nw-sh"><span>Share</span>' +
+      '<a class="wb-nw-fb" href="https://www.facebook.com/sharer/sharer.php?u=' + share + '" target="_blank" rel="noopener">Facebook</a>' +
+      '<button type="button" data-nwcopy="ig">Instagram</button>' +
+      (canShare ? '<button type="button" data-nwshare>More…</button>' : '') +
+      '<button type="button" data-nwcopy="">Copy link</button></div>' +
+      '<p class="wb-nw-ok" aria-live="polite"></p></div></article>';
+    document.body.appendChild(ov);
+    document.documentElement.classList.add('wb-nw-lock');
+    const ok = ov.querySelector('.wb-nw-ok');
+    const copy = async (ig) => {
+      let done = false;
+      try { await navigator.clipboard.writeText(url); done = true; } catch (e) { /* older browsers */ }
+      ok.textContent = done ? (ig ? 'Link copied. Paste it into your Instagram story or bio (Instagram doesn’t allow links in normal posts).' : 'Link copied.') : url;
+    };
+    ov.querySelectorAll('[data-nwcopy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.nwcopy === 'ig')));
+    const sb = ov.querySelector('[data-nwshare]');
+    if (sb) sb.addEventListener('click', () => { navigator.share({ title: clean(p.title, 140), text: WB.newsExcerpt(p.text, 120), url }).catch(() => {}); });
+    ov.querySelector('[data-nwc]').addEventListener('click', () => WB.newsClose({ push: true }));
+    ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') WB.newsClose({ push: true }); });
+    ov.tabIndex = -1; setTimeout(() => { try { ov.focus(); } catch (e) { /* ignore */ } }, 30);
+    // page title + description + details Google reads for an article
+    keep = { title: document.title, desc: (document.head.querySelector('meta[name="description"]') || {}).content || '' };
+    document.title = clean(p.title, 140) + (name ? ' — ' + name : '');
+    const ex = WB.newsExcerpt(p.text, 155);
+    setMeta('name', 'description', ex); setMeta('property', 'og:title', document.title);
+    if (!(site.settings && site.settings.noindex)) {
+      const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: clean(p.title, 110), description: ex, url, mainEntityOfPage: url,
+        publisher: { '@type': 'Organization', name: name || undefined } };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) ld.datePublished = p.date;
+      if (/^https:/.test(u)) ld.image = u;
+      if (cat) ld.articleSection = cat;
+      const tag = document.createElement('script'); tag.type = 'application/ld+json'; tag.id = 'wb-ld-post';
+      tag.textContent = JSON.stringify(ld).replace(/</g, '\\u003c'); document.head.appendChild(tag);
+    }
+    if (opts.push) { try { history.pushState({ post: p.id }, '', url); } catch (e) { /* file:// */ } }
+    return true;
+  };
+  // viewer: open ?post=… on load, follow Back / Forward
+  WB.newsRoute = function (site) {
+    const go = () => { let id = ''; try { id = new URL(location.href).searchParams.get('post') || ''; } catch (e) { /* none */ } if (id) WB.newsOpen(site, id); else WB.newsClose(); };
+    window.addEventListener('popstate', go);
+    go();
+  };
+
+  WB.NEWS_CSS = `
+.wb-nw{font-family:var(--f-body);color:var(--nw-fg);display:flex;flex-direction:column;gap:20px}
+.wb-nw-h{margin:0;font:600 calc(var(--nw-size,16px) * 1.9)/1.2 var(--f-head);text-align:var(--nw-align,center)}
+.wb-nw-f{display:flex;flex-wrap:wrap;gap:8px;justify-content:var(--nw-justify,center)}
+.wb-nw-f button{font:600 14px var(--f-body);padding:8px 16px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--nw-fg) 22%,transparent);background:transparent;color:var(--nw-fg);cursor:pointer}
+.wb-nw-f button.on{background:var(--nw-acc);border-color:var(--nw-acc);color:var(--nw-on)}
+.wb-nw-g{display:grid;grid-template-columns:repeat(var(--nw-cols,3),minmax(0,1fr));gap:20px}
+@media (max-width:760px){.wb-nw-g{grid-template-columns:1fr}}
+.wb-nw-c{display:flex;flex-direction:column;border-radius:var(--nw-r,18px);overflow:hidden;background:var(--nw-bg);color:var(--nw-fg);text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.07);transition:transform .25s,box-shadow .25s}
+.wb-nw-c:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(0,0,0,.12)}
+.wb-nw-i{display:block;aspect-ratio:16/10;background:center/cover no-repeat color-mix(in srgb,var(--nw-acc) 14%,var(--nw-bg))}
+.wb-nw-ni{background-image:linear-gradient(135deg,color-mix(in srgb,var(--nw-acc) 30%,transparent),color-mix(in srgb,var(--nw-acc) 8%,transparent))}
+.wb-nw-t{display:flex;flex-direction:column;gap:8px;padding:18px 20px 20px;flex:1}
+.wb-nw-t small{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.65;font-weight:600}
+.wb-nw-t b{font:600 calc(var(--nw-size,16px) * 1.2)/1.3 var(--f-head)}
+.wb-nw-x{font-size:var(--nw-size,16px);line-height:1.55;opacity:.85;flex:1}
+.wb-nw-t em{font-style:normal;font-weight:600;font-size:14.5px;color:var(--nw-acc)}
+.wb-nw-list{grid-template-columns:1fr}
+.wb-nw-list .wb-nw-c{flex-direction:row;align-items:stretch}
+.wb-nw-list .wb-nw-i{width:34%;min-width:150px;aspect-ratio:auto}
+@media (max-width:560px){.wb-nw-list .wb-nw-c{flex-direction:column}.wb-nw-list .wb-nw-i{width:auto;aspect-ratio:16/10}}
+.wb-nw-empty{grid-column:1/-1;padding:28px;border:2px dashed color-mix(in srgb,var(--nw-fg) 25%,transparent);border-radius:16px;text-align:center;opacity:.75;font-size:15px}
+html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
+.wb-nw-ov{position:fixed;inset:0;z-index:9000;overflow:auto;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);outline:0;animation:wbNwIn .35s ease}
+@keyframes wbNwIn{from{opacity:0;transform:translateY(14px)}}
+.wb-nw-bar{position:sticky;top:0;z-index:2;padding:14px 20px;background:color-mix(in srgb,var(--c-bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid color-mix(in srgb,var(--c-text) 10%,transparent)}
+.wb-nw-back{font:600 15px var(--f-body);background:none;border:0;color:var(--c-text);cursor:pointer;padding:6px 0}
+.wb-nw-a{max-width:760px;margin:0 auto;padding:28px 20px 80px}
+.wb-nw-hero{width:100%;max-height:460px;object-fit:cover;border-radius:calc(var(--radius,12px) + 6px);display:block;margin-bottom:26px}
+.wb-nw-in small{font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--c-accent)}
+.wb-nw-in h1{font:600 clamp(30px,5vw,46px)/1.15 var(--f-head);margin:10px 0 22px}
+.wb-nw-body{font-size:18px;line-height:1.75}
+.wb-nw-body p{margin:0 0 1.1em}.wb-nw-body a{color:var(--c-accent)}
+.wb-nw-sh{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:34px;padding-top:22px;border-top:1px solid color-mix(in srgb,var(--c-text) 12%,transparent)}
+.wb-nw-sh span{font-weight:600;margin-right:4px}
+.wb-nw-sh a,.wb-nw-sh button{font:600 14px var(--f-body);padding:9px 16px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--c-text) 20%,transparent);background:transparent;color:var(--c-text);text-decoration:none;cursor:pointer}
+.wb-nw-sh .wb-nw-fb{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-onaccent)}
+.wb-nw-ok{min-height:1.4em;font-size:14px;opacity:.8;margin:12px 0 0;word-break:break-all}
+`;
+})();
+
+/* =====================================================================
    Webescapade Site Builder — "Bring a photo to life".
    Gentle, looping effects drawn over any photo, right in the browser:
    slow camera drift, a light sweep, rising steam, sparkles, falling
@@ -5761,6 +5956,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     document.documentElement.style.background = WB.color(site.theme.colors.bg, '#ffffff');
     WB.loadFonts(site);
     draw();
+    try { if (WB.newsRoute && WB.newsPosts(site).length) WB.newsRoute(site); } catch (e) { console.warn(e); }
     try {
       WB.mountExtras(mount, site, { plan: state.plan, slug: data.slug, chatUrl: localId || !CFG.supabaseUrl ? '' : CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-chat', apiKey: CFG.supabaseKey });
       if (state.plan === 'platinum' && ((site.chat && site.chat.on) || WB.bookingUrl(site.booking))) document.body.classList.add('wb-has-x');

@@ -643,6 +643,14 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 .gck li.ok i{background:#1f9d62;color:#fff}.gck li.no i{background:#e39a1d;color:#1a1300}.gck li.opt i{background:#33334a;color:#aaa}
 .gck li div{display:flex;flex-direction:column}.gck li span{color:var(--ui-m)}.gck li.ok b{color:var(--ui-m);font-weight:500}
 
+/* News & offers post editor */
+.nw-ai{display:flex;gap:8px;align-items:center;margin:0 0 14px;padding:10px;border-radius:12px;background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.3)}
+.nw-ai .inp{flex:1;margin:0}
+.nw-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nw-img{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.nw-img i{width:84px;height:56px;border-radius:8px;background:#26243a center/cover no-repeat}
+@media(max-width:560px){.nw-row{grid-template-columns:1fr}.nw-ai{flex-direction:column;align-items:stretch}}
+
 /* ---------- business hub ---------- */
 .modal.hubm{width:min(1180px,100%);padding:0;max-height:calc(100vh - 30px);display:flex;flex-direction:column}
 .hub{display:flex;flex-direction:column;min-height:0;flex:1}
@@ -1001,7 +1009,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   WB.allSections = allSections;
 
   /* ---------- normalising (keeps saved data safe & complete) ---------- */
-  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews'];
+  WB.EL_TYPES = ['heading', 'text', 'button', 'image', 'shape', 'line', 'video', 'map', 'form', 'nav', 'social', 'product', 'shopgrid', 'cart', 'livemenu', 'booking', 'quote', 'queue', 'slides', 'compare', 'story', 'ticker', 'open', 'look', 'pop', 'scrub', 'spin', 'reviews', 'news'];
   function normEl(el) {
     if (!el || WB.EL_TYPES.indexOf(el.t) < 0) return null;
     el.id = el.id || uid('e');
@@ -1137,8 +1145,8 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
     if (cols.length > 1) return [].concat(...cols.map(order));
     return nodes.slice().sort((a, b) => (a.bx.y - b.bx.y) || (a.bx.x - b.bx.x));
   }
-  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1 };
-  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1 };
+  const FULL = { heading: 1, text: 1, form: 1, nav: 1, video: 1, map: 1, line: 1, shopgrid: 1, product: 1, livemenu: 1, booking: 1, slides: 1, compare: 1, story: 1, reviews: 1, news: 1 };
+  const AUTOH = { heading: 1, text: 1, form: 1, product: 1, shopgrid: 1, livemenu: 1, booking: 1, quote: 1, queue: 1, story: 1, open: 1, reviews: 1, news: 1 };
   WB.AUTOH = AUTOH;
   function flowSize(el, avail) {
     let w, h = el.h;
@@ -1745,6 +1753,14 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
         c.style.cssText = '--rv-fg:' + color(s.color, 'var(--c-text)') + ';--rv-bg:' + color(s.bg, 'var(--c-surface)') + ';--rv-acc:' + color(s.accent, 'var(--c-accent)') + ';--rv-on:' + color(s.onAccent, 'var(--c-onaccent)') +
           ';--rv-star:' + color(s.star, '#f5b301') + ';--rv-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--rv-r:' + num(s.radius, 0, 40, 20) + 'px;--rv-align:' + (s.align === 'left' ? 'left' : 'center') + ';--rv-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
         if (WB.reviewsBlock) WB.reviewsBlock(c, el, ctx);
+        break;
+      }
+      case 'news': {
+        c = document.createElement('div');
+        c.className = 'wb-c wb-nw';
+        c.style.cssText = '--nw-fg:' + color(s.color, 'var(--c-text)') + ';--nw-bg:' + color(s.bg, 'var(--c-surface)') + ';--nw-acc:' + color(s.accent, 'var(--c-accent)') + ';--nw-on:' + color(s.onAccent, 'var(--c-onaccent)') +
+          ';--nw-size:' + num(L.size || s.size, 12, 24, 16) + 'px;--nw-r:' + num(s.radius, 0, 40, 18) + 'px;--nw-align:' + (s.align === 'left' ? 'left' : 'center') + ';--nw-justify:' + (s.align === 'left' ? 'flex-start' : 'center');
+        if (WB.newsBlock) { WB.newsBlock(c, el, ctx); WB.growSection(w); }
         break;
       }
       case 'ticker': {
@@ -3529,7 +3545,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   WB.injectCSS = function (doc) {
     doc = doc || document;
     if (doc.getElementById('wb-base-css')) return;
-    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
+    const st = doc.createElement('style'); st.id = 'wb-base-css'; st.textContent = WB.CSS + (WB.BOOKFORM_CSS || '') + (WB.QUOTE_CSS || '') + (WB.FN_CSS || '') + (WB.QUEUE_CSS || '') + (WB.OPEN_CSS || '') + (WB.REVIEWS_CSS || '') + (WB.NEWS_CSS || '') + (WB.LIVE_CSS || '') + (WB.NAV_CSS || ''); doc.head.appendChild(st);
   };
 
   global.WB = WB;
@@ -5280,6 +5296,193 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 })();
 
 /* =====================================================================
+   Webescapade Site Builder — News & offers (everyone, free).
+   - Posts live in site.posts: [{ id, title, date:'YYYY-MM-DD', cat, img, text, on }]
+     and go live with the website when the owner presses Publish.
+   - WB.newsBlock(): the News & offers block (cards or list, category buttons).
+   - WB.newsOpen(): one post on its own (?post=<id>), with Facebook / Instagram /
+     share / copy-link buttons, its own page title and BlogPosting details for Google.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const esc = WB.esc;
+  const clean = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  WB.NEWS_CATS = ['News', 'Offers', 'Events'];
+  WB.NEWS_MAX = 60;
+  WB.NEWS_DEFAULTS = { title: 'News & offers', count: 6, cols: 3, filter: true, style: 'cards', more: 'Read more', cat: '' };
+
+  WB.newsPosts = function (site, all) {
+    const ps = Array.isArray(site && site.posts) ? site.posts : [];
+    return ps.filter((p) => p && p.id && clean(p.title, 200) && (all || p.on !== false))
+      .slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  };
+  WB.newsDate = function (d) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+    if (!m) return '';
+    try { return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; }
+  };
+  WB.newsToday = function () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  WB.newsExcerpt = function (t, n) { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };
+  // plain text → paragraphs; a blank line starts a new paragraph, web addresses become links
+  WB.newsBody = function (t) {
+    return String(t || '').replace(/\r/g, '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).slice(0, 60).map((p) =>
+      '<p>' + esc(p).replace(/\n/g, '<br>').replace(/\bhttps:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>') + '</p>').join('');
+  };
+  const img = (p) => (WB.safeImg ? WB.safeImg(p.img) : p.img) || '';
+
+  WB.newsUrl = function (id) {
+    try { const u = new URL(location.href); if (id) u.searchParams.set('post', id); else u.searchParams.delete('post'); u.hash = ''; return u.toString(); } catch (e) { return '?post=' + encodeURIComponent(id || ''); }
+  };
+
+  /* ---------- the block ---------- */
+  WB.newsBlock = function (host, el, ctx) {
+    const c = Object.assign({}, WB.NEWS_DEFAULTS, el.c || {});
+    let posts = WB.newsPosts(ctx.site || {});
+    if (c.cat) posts = posts.filter((p) => p.cat === c.cat);
+    const n = +c.count > 0 ? Math.min(60, +c.count) : 60;
+    posts = posts.slice(0, n);
+    const cats = [];
+    posts.forEach((p) => { const k = clean(p.cat, 30); if (k && cats.indexOf(k) < 0) cats.push(k); });
+    const list = c.style === 'list';
+    const anyImg = posts.some((p) => img(p));
+    const cards = posts.map((p) => {
+      const u = img(p), cat = clean(p.cat, 30), d = WB.newsDate(p.date);
+      return '<a class="wb-nw-c" href="' + esc(ctx.editor ? '#' : WB.newsUrl(p.id)) + '" data-post="' + esc(p.id) + '" data-cat="' + esc(cat) + '">' +
+        (u ? '<span class="wb-nw-i" style="background-image:url(&quot;' + esc(u) + '&quot;)"></span>' : (list || !anyImg ? '' : '<span class="wb-nw-i wb-nw-ni"></span>')) +
+        '<span class="wb-nw-t"><small>' + esc([cat, d].filter(Boolean).join(' · ')) + '</small><b>' + esc(clean(p.title, 140)) + '</b>' +
+        '<span class="wb-nw-x">' + esc(WB.newsExcerpt(p.text, list ? 220 : 130)) + '</span><em>' + esc(c.more || 'Read more') + ' →</em></span></a>';
+    }).join('');
+    const empty = !posts.length ? '<div class="wb-nw-empty">' + (ctx.editor ? 'No posts yet. Select this block and press <b>Write a post</b>, or use the <b>Pages</b> tab → News &amp; offers.' : 'News is on its way. Check back soon.') + '</div>' : '';
+    const filt = c.filter !== false && cats.length > 1 ? '<div class="wb-nw-f" role="group" aria-label="Show"><button type="button" class="on" data-nwf="">All</button>' + cats.map((k) => '<button type="button" data-nwf="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' : '';
+    host.innerHTML = (c.title ? '<h3 class="wb-nw-h">' + esc(c.title) + '</h3>' : '') + filt +
+      '<div class="wb-nw-g' + (list ? ' wb-nw-list' : '') + '" style="--nw-cols:' + Math.max(1, Math.min(4, +c.cols || 3)) + '">' + cards + empty + '</div>';
+    host.querySelectorAll('[data-nwf]').forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault();
+      host.querySelectorAll('[data-nwf]').forEach((x) => x.classList.toggle('on', x === b));
+      const k = b.dataset.nwf;
+      host.querySelectorAll('.wb-nw-c').forEach((a) => { a.style.display = !k || a.dataset.cat === k ? '' : 'none'; });
+    }));
+    if (!ctx.editor) host.querySelectorAll('.wb-nw-c').forEach((a) => a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); WB.newsOpen(ctx.site, a.dataset.post, { push: true });
+    }));
+  };
+
+  /* ---------- one post, full screen ---------- */
+  let ov = null, keep = null;
+  function setMeta(attr, key, val) {
+    let m = document.head.querySelector('meta[' + attr + '="' + key + '"]');
+    if (!m) { m = document.createElement('meta'); m.setAttribute(attr, key); document.head.appendChild(m); }
+    const old = m.getAttribute('content'); m.setAttribute('content', val || ''); return old;
+  }
+  WB.newsClose = function (opts) {
+    if (!ov) return;
+    ov.remove(); ov = null; document.documentElement.classList.remove('wb-nw-lock');
+    if (keep) { document.title = keep.title; setMeta('name', 'description', keep.desc); setMeta('property', 'og:title', keep.title); const l = document.getElementById('wb-ld-post'); if (l) l.remove(); keep = null; }
+    if (opts && opts.push) { try { history.pushState(null, '', WB.newsUrl('')); } catch (e) { /* file:// */ } }
+  };
+  WB.newsOpen = function (site, id, opts) {
+    opts = opts || {};
+    const p = WB.newsPosts(site).find((x) => x.id === id);
+    if (!p) return false;
+    if (ov) WB.newsClose();
+    const name = (site.settings && site.settings.title) || site.name || '';
+    const url = WB.newsUrl(p.id), u = img(p), cat = clean(p.cat, 30), d = WB.newsDate(p.date);
+    const share = encodeURIComponent(url);
+    ov = document.createElement('div');
+    ov.className = 'wb-nw-ov';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', clean(p.title, 140));
+    ov.setAttribute('style', (WB.themeVars ? WB.themeVars(site.theme) : ''));
+    const canShare = !!navigator.share;
+    ov.innerHTML = '<div class="wb-nw-bar"><button type="button" class="wb-nw-back" data-nwc>← ' + esc(name || 'Back') + '</button></div>' +
+      '<article class="wb-nw-a">' + (u ? '<img class="wb-nw-hero" src="' + esc(u) + '" alt="">' : '') +
+      '<div class="wb-nw-in"><small>' + esc([cat, d].filter(Boolean).join(' · ')) + '</small><h1>' + esc(clean(p.title, 140)) + '</h1><div class="wb-nw-body">' + WB.newsBody(p.text) + '</div>' +
+      '<div class="wb-nw-sh"><span>Share</span>' +
+      '<a class="wb-nw-fb" href="https://www.facebook.com/sharer/sharer.php?u=' + share + '" target="_blank" rel="noopener">Facebook</a>' +
+      '<button type="button" data-nwcopy="ig">Instagram</button>' +
+      (canShare ? '<button type="button" data-nwshare>More…</button>' : '') +
+      '<button type="button" data-nwcopy="">Copy link</button></div>' +
+      '<p class="wb-nw-ok" aria-live="polite"></p></div></article>';
+    document.body.appendChild(ov);
+    document.documentElement.classList.add('wb-nw-lock');
+    const ok = ov.querySelector('.wb-nw-ok');
+    const copy = async (ig) => {
+      let done = false;
+      try { await navigator.clipboard.writeText(url); done = true; } catch (e) { /* older browsers */ }
+      ok.textContent = done ? (ig ? 'Link copied. Paste it into your Instagram story or bio (Instagram doesn’t allow links in normal posts).' : 'Link copied.') : url;
+    };
+    ov.querySelectorAll('[data-nwcopy]').forEach((b) => b.addEventListener('click', () => copy(b.dataset.nwcopy === 'ig')));
+    const sb = ov.querySelector('[data-nwshare]');
+    if (sb) sb.addEventListener('click', () => { navigator.share({ title: clean(p.title, 140), text: WB.newsExcerpt(p.text, 120), url }).catch(() => {}); });
+    ov.querySelector('[data-nwc]').addEventListener('click', () => WB.newsClose({ push: true }));
+    ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') WB.newsClose({ push: true }); });
+    ov.tabIndex = -1; setTimeout(() => { try { ov.focus(); } catch (e) { /* ignore */ } }, 30);
+    // page title + description + details Google reads for an article
+    keep = { title: document.title, desc: (document.head.querySelector('meta[name="description"]') || {}).content || '' };
+    document.title = clean(p.title, 140) + (name ? ' — ' + name : '');
+    const ex = WB.newsExcerpt(p.text, 155);
+    setMeta('name', 'description', ex); setMeta('property', 'og:title', document.title);
+    if (!(site.settings && site.settings.noindex)) {
+      const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: clean(p.title, 110), description: ex, url, mainEntityOfPage: url,
+        publisher: { '@type': 'Organization', name: name || undefined } };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) ld.datePublished = p.date;
+      if (/^https:/.test(u)) ld.image = u;
+      if (cat) ld.articleSection = cat;
+      const tag = document.createElement('script'); tag.type = 'application/ld+json'; tag.id = 'wb-ld-post';
+      tag.textContent = JSON.stringify(ld).replace(/</g, '\\u003c'); document.head.appendChild(tag);
+    }
+    if (opts.push) { try { history.pushState({ post: p.id }, '', url); } catch (e) { /* file:// */ } }
+    return true;
+  };
+  // viewer: open ?post=… on load, follow Back / Forward
+  WB.newsRoute = function (site) {
+    const go = () => { let id = ''; try { id = new URL(location.href).searchParams.get('post') || ''; } catch (e) { /* none */ } if (id) WB.newsOpen(site, id); else WB.newsClose(); };
+    window.addEventListener('popstate', go);
+    go();
+  };
+
+  WB.NEWS_CSS = `
+.wb-nw{font-family:var(--f-body);color:var(--nw-fg);display:flex;flex-direction:column;gap:20px}
+.wb-nw-h{margin:0;font:600 calc(var(--nw-size,16px) * 1.9)/1.2 var(--f-head);text-align:var(--nw-align,center)}
+.wb-nw-f{display:flex;flex-wrap:wrap;gap:8px;justify-content:var(--nw-justify,center)}
+.wb-nw-f button{font:600 14px var(--f-body);padding:8px 16px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--nw-fg) 22%,transparent);background:transparent;color:var(--nw-fg);cursor:pointer}
+.wb-nw-f button.on{background:var(--nw-acc);border-color:var(--nw-acc);color:var(--nw-on)}
+.wb-nw-g{display:grid;grid-template-columns:repeat(var(--nw-cols,3),minmax(0,1fr));gap:20px}
+@media (max-width:760px){.wb-nw-g{grid-template-columns:1fr}}
+.wb-nw-c{display:flex;flex-direction:column;border-radius:var(--nw-r,18px);overflow:hidden;background:var(--nw-bg);color:var(--nw-fg);text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.07);transition:transform .25s,box-shadow .25s}
+.wb-nw-c:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(0,0,0,.12)}
+.wb-nw-i{display:block;aspect-ratio:16/10;background:center/cover no-repeat color-mix(in srgb,var(--nw-acc) 14%,var(--nw-bg))}
+.wb-nw-ni{background-image:linear-gradient(135deg,color-mix(in srgb,var(--nw-acc) 30%,transparent),color-mix(in srgb,var(--nw-acc) 8%,transparent))}
+.wb-nw-t{display:flex;flex-direction:column;gap:8px;padding:18px 20px 20px;flex:1}
+.wb-nw-t small{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.65;font-weight:600}
+.wb-nw-t b{font:600 calc(var(--nw-size,16px) * 1.2)/1.3 var(--f-head)}
+.wb-nw-x{font-size:var(--nw-size,16px);line-height:1.55;opacity:.85;flex:1}
+.wb-nw-t em{font-style:normal;font-weight:600;font-size:14.5px;color:var(--nw-acc)}
+.wb-nw-list{grid-template-columns:1fr}
+.wb-nw-list .wb-nw-c{flex-direction:row;align-items:stretch}
+.wb-nw-list .wb-nw-i{width:34%;min-width:150px;aspect-ratio:auto}
+@media (max-width:560px){.wb-nw-list .wb-nw-c{flex-direction:column}.wb-nw-list .wb-nw-i{width:auto;aspect-ratio:16/10}}
+.wb-nw-empty{grid-column:1/-1;padding:28px;border:2px dashed color-mix(in srgb,var(--nw-fg) 25%,transparent);border-radius:16px;text-align:center;opacity:.75;font-size:15px}
+html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
+.wb-nw-ov{position:fixed;inset:0;z-index:9000;overflow:auto;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);outline:0;animation:wbNwIn .35s ease}
+@keyframes wbNwIn{from{opacity:0;transform:translateY(14px)}}
+.wb-nw-bar{position:sticky;top:0;z-index:2;padding:14px 20px;background:color-mix(in srgb,var(--c-bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid color-mix(in srgb,var(--c-text) 10%,transparent)}
+.wb-nw-back{font:600 15px var(--f-body);background:none;border:0;color:var(--c-text);cursor:pointer;padding:6px 0}
+.wb-nw-a{max-width:760px;margin:0 auto;padding:28px 20px 80px}
+.wb-nw-hero{width:100%;max-height:460px;object-fit:cover;border-radius:calc(var(--radius,12px) + 6px);display:block;margin-bottom:26px}
+.wb-nw-in small{font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--c-accent)}
+.wb-nw-in h1{font:600 clamp(30px,5vw,46px)/1.15 var(--f-head);margin:10px 0 22px}
+.wb-nw-body{font-size:18px;line-height:1.75}
+.wb-nw-body p{margin:0 0 1.1em}.wb-nw-body a{color:var(--c-accent)}
+.wb-nw-sh{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:34px;padding-top:22px;border-top:1px solid color-mix(in srgb,var(--c-text) 12%,transparent)}
+.wb-nw-sh span{font-weight:600;margin-right:4px}
+.wb-nw-sh a,.wb-nw-sh button{font:600 14px var(--f-body);padding:9px 16px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--c-text) 20%,transparent);background:transparent;color:var(--c-text);text-decoration:none;cursor:pointer}
+.wb-nw-sh .wb-nw-fb{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-onaccent)}
+.wb-nw-ok{min-height:1.4em;font-size:14px;opacity:.8;margin:12px 0 0;word-break:break-all}
+`;
+})();
+
+/* =====================================================================
    Webescapade Site Builder — "Bring a photo to life".
    Gentle, looping effects drawn over any photo, right in the browser:
    slow camera drift, a light sweep, rising steam, sparkles, falling
@@ -6513,6 +6716,10 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
   L.reviews = { label: 'Reviews + “Leave a review”', group: 'Business', make: () => sec('Reviews', 560, { type: 'color', color: '@bg' }, [
     E('reviews', 60, 70, 1080, 420, {}, Object.assign(JSON.parse(JSON.stringify(WB.REV_DEFAULTS || {})), { items: [{ name: '', stars: 5, src: 'Google review', text: '' }] }), A('fadeUp', 0.1))
   ], { anchor: 'reviews' }) };
+
+  L.news = { label: 'News & offers', group: 'Business', make: () => sec('News & offers', 620, { type: 'color', color: '@bg' }, [
+    E('news', 60, 70, 1080, 480, {}, JSON.parse(JSON.stringify(WB.NEWS_DEFAULTS || {})), A('fadeUp', 0.1))
+  ], { anchor: 'news' }) };
 
   L.cta = { label: 'Call to action band', group: 'Content', make: (o) => {
     o = o || {};
@@ -10300,7 +10507,7 @@ WB.AI_DEMO_PLAN = function (a) {
     ['shopgrid', 'Product grid', 'grid'], ['product', 'Product', 'tag'], ['cart', 'Cart button', 'bag'], ['livemenu', 'Live menu', 'pages'],
     ['bookr', 'Table booking', 'cal'], ['bookt', 'Job booking', 'tool'], ['books', 'Salon booking', 'cal'],
     ['qcol', 'Colour visualiser', 'palette'], ['qpaint', 'Painting estimate', 'calc'], ['qmove', 'Moving estimate', 'truck'], ['qfunc', 'Function estimate', 'calc'], ['queue', 'Scan & Queue', 'users'], ['qsalon', 'Salon walk-in queue', 'users'],
-    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['reviews', 'Reviews', 'star'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video'], ['spin', '360° spin', 'spin']
+    ['slides', 'Highlights gallery', 'image'], ['compare', 'Before / after', 'copy'], ['story', 'Scroll story', 'layers'], ['ticker', 'Moving ticker', 'text'], ['open', 'Open now badge', 'cal'], ['reviews', 'Reviews', 'star'], ['news', 'News & offers', 'pages'], ['look', 'Shop the look', 'tag'], ['pop', 'Pop-out product', 'layers'], ['scrub', 'Scroll video', 'video'], ['spin', '360° spin', 'spin']
   ];
   // a form that grew (more fields or questions) makes its section taller so it never runs into the next one
   function fitFormSec(f) {
@@ -10357,6 +10564,7 @@ WB.AI_DEMO_PLAN = function (a) {
       case 'pop': return E('pop', 600, 600, { radius: 28, bg: '@surface', accent: '@accent' }, { bg: WB.backdropUrl ? WB.backdropUrl('side-blush') : '', src: 'https://webescapade.com/builder/samples/fd-cut-cake.webp', alt: '', px: 50, py: 52, size: 58, depth: 'normal', shadow: true, glow: false, tilt: true });
       case 'spin': return E('spin', 560, 560, { radius: 24, bg: '#ffffff' }, { atlas: 'https://webescapade.com/builder/samples/spin-mug.jpg', sample: true, n: 36, cols: 6, rows: 6, auto: true, hint: true, fit: 'contain', peek: 0, alt: '' });
       case 'scrub': return E('scrub', 960, 540, { radius: 24, bg: '#000000' }, { atlas: '', n: 48, cols: 8, rows: 6, pin: true, len: 'normal', fit: 'cover', peek: 0 });
+      case 'news': return E('news', 1100, 460, {}, JSON.parse(JSON.stringify(WB.NEWS_DEFAULTS)));
       case 'reviews': return E('reviews', 1100, 420, {}, Object.assign(JSON.parse(JSON.stringify(WB.REV_DEFAULTS)), { items: [{ name: '', stars: 5, src: 'Google review', text: '' }] }));
       case 'open': return Object.assign(E('open', 340, 48, {}, JSON.parse(JSON.stringify(WB.OH_DEFAULTS))), { a: { type: 'fadeUp', delay: 0, dur: 0.9 } });
       case 'ticker': return Object.assign(E('ticker', 1200, 70, { font: 'head', size: 30, weight: 600, color: '@onaccent', bg: '@accent', upper: true, ls: 1 }, { text: 'Fresh every day\nMade with care\nOrder ahead\nSee you soon', sep: '✦', speed: 'normal', dir: 'left', pause: true, soft: true, style: 'solid', tilt: 0 }), { a: { type: 'none' } });
@@ -11614,6 +11822,155 @@ WB.AI_DEMO_PLAN = function (a) {
     }
 
 
+    /* ---------- News & offers posts (site.posts, everyone) ---------- */
+    const newsAll = () => (Array.isArray(S.site.posts) ? S.site.posts : []);
+    function hasNewsBlock() { return [S.site.header, S.site.footer].concat(...S.site.pages.map((p) => p.sections)).filter(Boolean).some((sec) => (sec.els || []).some((e) => e.t === 'news')); }
+    const BRACKET = /\[[^\]\n]{2,60}\]/;
+    function savePost(p, isNew) {
+      change(() => {
+        const list = S.site.posts = newsAll().slice();
+        const i = list.findIndex((x) => x.id === p.id);
+        if (i >= 0) list[i] = p; else list.push(p);
+      }, { left: true });
+      if (isNew && !hasNewsBlock()) {
+        confirmBox('Show your posts on your website?', 'Add a News & offers section to this page so visitors can read your posts.', 'Add the section').then((ok) => { if (ok) insertSection('news'); else toast('Post saved. Add the News & offers block from the Add tab when you’re ready.', 'ok', 5000); });
+      } else toast('Post saved. Press Publish to show it on your website.', 'ok', 4500);
+    }
+    function postModal(id, preset) {
+      const cur = newsAll().find((x) => x.id === id);
+      if (!cur && newsAll().length >= WB.NEWS_MAX) return toast('You have ' + WB.NEWS_MAX + ' posts. Delete an old one first.', 'bad', 5000);
+      const p = Object.assign({ id: '', title: '', date: WB.newsToday(), cat: 'News', img: '', text: '', on: true }, cur ? JSON.parse(JSON.stringify(cur)) : {}, preset || {});
+      const cats = [...new Set(WB.NEWS_CATS.concat(newsAll().map((x) => x.cat).filter(Boolean)))];
+      const m = modal('<h2>' + (cur ? 'Edit post' : 'Write a post') + '</h2>' +
+        '<div class="nw-ai"><input class="inp" id="nw-brief" maxlength="400" placeholder="What’s it about? e.g. new winter menu from 1 June, 3 courses $65"><button class="btn sm" id="nw-ai">✨ Write it for me</button></div>' +
+        '<label class="field"><span>Title</span><input class="inp" id="nw-t" maxlength="140" placeholder="e.g. Our winter menu is here"></label>' +
+        '<div class="nw-row"><label class="field"><span>Date</span><input class="inp" type="date" id="nw-d"></label><label class="field"><span>Category</span><input class="inp" id="nw-c" list="nw-cats" maxlength="30" placeholder="News, Offers, Events…"><datalist id="nw-cats">' + cats.map((c) => '<option value="' + esc(c) + '">').join('') + '</datalist></label></div>' +
+        '<div class="field"><span>Photo</span><div class="nw-img" id="nw-img"></div></div>' +
+        '<label class="field"><span>Text</span><textarea class="inp" id="nw-x" rows="9" maxlength="6000" placeholder="Leave a blank line between paragraphs."></textarea></label>' +
+        '<label class="i-chk">Show on my website<input type="checkbox" id="nw-on"></label>' +
+        '<p class="i-note">New posts and changes go live when you press <b>Publish</b>. Each post gets its own link, with buttons to share it on Facebook and Instagram.</p>' +
+        '<div class="acts">' + (cur ? '<button class="btn ghost" id="nw-del" style="margin-right:auto;color:#f87171">Delete</button>' : '') + '<button class="btn ghost" data-x>Cancel</button><button class="btn pri" id="nw-save">Save post</button></div>', { wide: true, sticky: true });
+      const g = (x) => m.querySelector('#' + x);
+      g('nw-t').value = p.title; g('nw-d').value = p.date; g('nw-c').value = p.cat || ''; g('nw-x').value = p.text; g('nw-on').checked = p.on !== false;
+      const drawImg = () => { g('nw-img').innerHTML = p.img ? '<i style="background-image:url(&quot;' + esc(p.img) + '&quot;)"></i><button class="btn sm" data-ni="pick">Change</button><button class="btn sm ghost" data-ni="rm">Remove</button>' : '<button class="btn sm pri" data-ni="pick">' + I('image') + 'Add photo</button>'; };
+      drawImg();
+      g('nw-img').addEventListener('click', async (e) => { const b = e.target.closest('[data-ni]'); if (!b) return; if (b.dataset.ni === 'rm') { p.img = ''; return drawImg(); } const u = await chooseImages(false, 1600); if (u[0]) { p.img = u[0]; drawImg(); } });
+      $('[data-x]', m).onclick = () => m.close();
+      g('nw-ai').onclick = async () => {
+        const brief = g('nw-brief').value.trim(); if (brief.length < 5) return toast('Tell the AI what the post is about first.', 'bad');
+        const b = g('nw-ai'); b.disabled = true; b.textContent = 'Writing…';
+        try {
+          const r = await Store.help({ mode: 'write_post', brief, site: S.site.name, biz: ((S.site.settings || {}).biz || {}).type || '', cats });
+          const d = r.post || {};
+          if (d.title) g('nw-t').value = String(d.title).slice(0, 140);
+          if (d.cat) g('nw-c').value = String(d.cat).slice(0, 30);
+          if (d.text) g('nw-x').value = String(d.text).slice(0, 6000);
+          toast(BRACKET.test(d.text || '') ? 'Draft written. Fill in the parts in [brackets] and check every detail.' : 'Draft written. Please check every detail before you publish.', 'ok', 6000);
+        } catch (err) { toast(err.message, 'bad', 5000); }
+        b.disabled = false; b.textContent = '✨ Write it for me';
+      };
+      g('nw-save').onclick = () => {
+        const np = { id: p.id || WB.uid('n'), title: g('nw-t').value.replace(/\s+/g, ' ').trim().slice(0, 140), date: /^\d{4}-\d{2}-\d{2}$/.test(g('nw-d').value) ? g('nw-d').value : WB.newsToday(),
+          cat: g('nw-c').value.replace(/\s+/g, ' ').trim().slice(0, 30), img: p.img || '', text: g('nw-x').value.replace(/\r/g, '').trim().slice(0, 6000), on: g('nw-on').checked };
+        if (!np.title) return toast('Give your post a title.', 'bad');
+        if (np.on && (BRACKET.test(np.text) || BRACKET.test(np.title))) return toast('Fill in the parts in [brackets] first, or untick “Show on my website” to keep it as a draft.', 'bad', 6000);
+        m.close(); savePost(np, !cur);
+      };
+      if (cur) g('nw-del').onclick = async () => {
+        if (!(await confirmBox('Delete “' + cur.title + '”?', 'The post will be removed from your website when you next publish. You can undo this.', 'Delete', true))) return;
+        m.close(); change(() => { S.site.posts = newsAll().filter((x) => x.id !== cur.id); }, { left: true });
+      };
+      setTimeout(() => (cur ? g('nw-t') : g('nw-brief')).focus(), 40);
+      return m;
+    }
+
+
+    /* ---------- "Do it for me" (Platinum): what the Help assistant sees, and how its changes are made ---------- */
+    const plainOf = (h) => String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ').trim();
+    const AI_SET = /^(settings\.(title|description)|settings\.biz\.(type|phone|street|suburb|state|postcode|area|cuisine|price)|settings\.reviews\.url|booking\.label|chat\.(name|greeting|notes))$/;
+    function aiSummary() {
+      let n = 0;
+      const secOut = (sec) => sec ? { id: sec.id, name: sec.name || '', els: (sec.els || []).filter(() => n++ < 90).map((e) => {
+        const o = { id: e.id, t: e.t };
+        if (e.t === 'heading' || e.t === 'text') o.text = plainOf(e.c).slice(0, 300);
+        else if (e.t === 'button') o.text = String(e.c || '').slice(0, 80);
+        return o;
+      }) } : null;
+      const st = S.site.settings || {};
+      const sel = S.sel ? (S.sel.el || S.sel.sec || '') : '';
+      return {
+        page: page().name, pages: S.site.pages.map((p) => p.name),
+        theme: { palette: S.site.theme.palette, fonts: S.site.theme.fonts, colors: S.site.theme.colors },
+        palettes: Object.keys(WB.PALETTES), font_pairs: Object.keys(WB.FONT_PAIRS), fonts: Object.keys(WB.FONTS),
+        header: secOut(S.site.header), sections: page().sections.map(secOut), footer: secOut(S.site.footer),
+        library: Object.keys(WB.LIBRARY).filter((k) => !/^(Header|Footer)$/.test(WB.LIBRARY[k].group)).map((k) => [k, WB.LIBRARY[k].label, WB.LIBRARY[k].group]),
+        settings: { title: st.title || S.site.name, description: st.description || '', biz: st.biz || {}, reviews_url: (st.reviews || {}).url || '', booking_label: (S.site.booking || {}).label || '', chat: { name: (S.site.chat || {}).name || '', greeting: (S.site.chat || {}).greeting || '' } },
+        posts: newsAll().slice(-10).map((p) => ({ id: p.id, title: p.title })), selected: sel
+      };
+    }
+    function aiDo(ops) {
+      const before = snap(), done = [], skipped = [];
+      let lastSec = null, postId = '';
+      const hex = (v) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : '');
+      change(() => {
+        (Array.isArray(ops) ? ops : []).slice(0, 25).forEach((o) => {
+          if (!o || typeof o !== 'object') return;
+          if (o.op === 'text') {
+            const f = findEl(o.id); const txt = String(o.text == null ? '' : o.text).slice(0, 2000);
+            if (!f || !txt.trim() || ['heading', 'text', 'button'].indexOf(f.el.t) < 0) return skipped.push('a text change');
+            if (f.el.t === 'button') f.el.c = txt.replace(/\s+/g, ' ').trim().slice(0, 60);
+            else f.el.c = esc(txt.trim()).replace(/\n/g, '<br>');
+            done.push('Changed the ' + (f.el.t === 'button' ? 'button' : f.el.t) + ' “' + WB.newsExcerpt(plainOf(f.el.c), 40) + '”');
+          } else if (o.op === 'palette') {
+            if (!WB.PALETTES[o.id]) return skipped.push('a colour theme');
+            if (S.site.theme.palette === o.id) return done.push('You already have the ' + WB.PALETTES[o.id].label + ' colours');
+            S.site.theme.palette = o.id; const c = Object.assign({}, WB.PALETTES[o.id]); delete c.label; S.site.theme.colors = c;
+            done.push('Colour theme: ' + WB.PALETTES[o.id].label);
+          } else if (o.op === 'colors') {
+            const cs = o.colors || {}; let k = 0;
+            WB.TOKENS.forEach((t) => { const v = hex(cs[t]); if (v) { S.site.theme.colors[t] = v; k++; } });
+            if (k) { S.site.theme.palette = S.site.theme.palette || 'midnight'; done.push('Changed ' + k + ' colour' + (k === 1 ? '' : 's')); } else skipped.push('colours');
+          } else if (o.op === 'fonts') {
+            const fp = WB.FONT_PAIRS[o.pair];
+            const head = fp ? fp.head : (WB.FONTS[o.head] ? o.head : ''), body = fp ? fp.body : (WB.FONTS[o.body] ? o.body : '');
+            if (!head && !body) return skipped.push('fonts');
+            S.site.theme.fonts = { head: head || S.site.theme.fonts.head, body: body || S.site.theme.fonts.body };
+            done.push('Fonts: ' + S.site.theme.fonts.head + ' / ' + S.site.theme.fonts.body);
+          } else if (o.op === 'add_section') {
+            const lib = WB.LIBRARY[o.key];
+            if (!lib || /^(Header|Footer)$/.test(lib.group)) return skipped.push('a section');
+            const bkg = S.site.booking || {};
+            const sec = WB.makeSection(o.key, { logo: S.site.name, venue: bkg.system === 'restaurant' ? (bkg.venue || '') : '' });
+            const list = page().sections; const after = o.after ? list.findIndex((x) => x.id === o.after) : -1;
+            if (o.where === 'top') list.splice(0, 0, sec); else if (after >= 0) list.splice(after + 1, 0, sec); else list.push(sec);
+            lastSec = sec.id; done.push('Added the “' + lib.label + '” section');
+          } else if (o.op === 'setting') {
+            const path = String(o.path || ''), v = String(o.value == null ? '' : o.value).slice(0, path === 'chat.notes' ? 2000 : 300);
+            if (!AI_SET.test(path)) return skipped.push('a setting');
+            const parts = path.split('.'); let t = S.site;
+            parts.slice(0, -1).forEach((k) => { if (!t[k] || typeof t[k] !== 'object') t[k] = {}; t = t[k]; });
+            t[parts[parts.length - 1]] = v.trim();
+            done.push('Set ' + path.replace(/^settings\./, '').replace(/\./g, ' → ') + (path === 'chat.notes' ? '' : ': “' + WB.newsExcerpt(v, 40) + '”'));
+          } else if (o.op === 'post') {
+            const title = String(o.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+            if (!title || newsAll().length >= WB.NEWS_MAX) return skipped.push('a post');
+            postId = WB.uid('n');
+            S.site.posts = newsAll().concat([{ id: postId, title, date: WB.newsToday(), cat: String(o.cat || 'News').slice(0, 30), img: '', text: String(o.text || '').replace(/\r/g, '').trim().slice(0, 6000), on: false }]);
+            done.push('Wrote a draft post “' + WB.newsExcerpt(title, 40) + '” (hidden until you check it)');
+          }
+        });
+        if (lastSec) S.sel = { sec: lastSec };
+      }, { left: true });
+      if (lastSec) setTimeout(() => { const nd = mount.querySelector('.wb-sec[data-id="' + lastSec + '"]'); if (nd) nd.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+      const after = snap();
+      return { done, skipped, postId, undo: () => {
+        if (snap() !== after) { toast('You’ve made other changes since. Use the Undo button at the top to step back.', 'bad', 5000); return false; }
+        if (S.hist.length && S.hist[S.hist.length - 1] === before) { undo(); return true; }
+        change(() => { S.site = JSON.parse(before); }, { left: true }); return true;
+      } };
+    }
+
+
     function importResume() {
       if (S.plan !== 'platinum') return upgradeModal({ title: 'Build your website from your resume', text: 'Resume import is a <b>Platinum</b> feature. Drop in your resume and we build your intro, about, experience, skills, education and contact sections for you — plus online bookings, your own AI assistant, up to 3 websites and no Webescapade badge.' });
       resumeModal((d, keys, where) => {
@@ -11784,7 +12141,10 @@ WB.AI_DEMO_PLAN = function (a) {
         h = '<h4>Pages</h4><div class="slist">' + S.site.pages.map((p, i) => '<div class="sitem' + (p.id === S.pageId ? ' on' : '') + '" data-pid="' + p.id + '"><span>' + esc(p.name) + '</span><small>/' + esc(p.slug || '') + '</small>' + (i ? '<button class="ic" data-pa="ren" title="Rename">' + I('edit') + '</button><button class="ic" data-pa="del" title="Delete">' + I('trash') + '</button>' : '<button class="ic" data-pa="ren" title="Rename">' + I('edit') + '</button>') + '</div>').join('') + '</div>' +
           '<div class="i-acts" style="margin-top:10px"><button class="btn sm pri" data-pa="add">' + I('plus') + 'Add page</button></div>' +
           '<h4>On every page</h4><div class="i-body" style="padding:0"><label class="i-chk">Header (menu bar)<input type="checkbox" data-hf="header"' + (S.site.header ? ' checked' : '') + '></label><label class="i-chk">Footer<input type="checkbox" data-hf="footer"' + (S.site.footer ? ' checked' : '') + '></label></div>' +
-          '<p class="i-note" style="margin-top:12px">Pages appear in the menu bar automatically. Link any button to a page or to a section (like #contact) from its panel.</p>';
+          '<p class="i-note" style="margin-top:12px">Pages appear in the menu bar automatically. Link any button to a page or to a section (like #contact) from its panel.</p>' +
+          '<h4>News &amp; offers</h4>' + (WB.newsPosts(S.site, true).length ? '<div class="slist">' + WB.newsPosts(S.site, true).map((p) => '<div class="sitem" data-post-ed="' + esc(p.id) + '"><span>' + esc(p.title) + '</span><small>' + esc([WB.newsDate(p.date), p.cat, p.on === false ? 'hidden' : ''].filter(Boolean).join(' · ')) + '</small><button class="ic" title="Edit">' + I('edit') + '</button></div>').join('') + '</div>' : '<p class="i-note" style="margin:0 0 8px">Share news, offers and events. Each post gets its own page that visitors can share.</p>') +
+          '<div class="i-acts" style="margin-top:10px"><button class="btn sm pri" data-post-new>' + I('plus') + 'Write a post</button></div>' +
+          '<p class="i-note" style="margin-top:12px">Show your posts with the <b>News &amp; offers</b> block (Add tab) or the ready-made section (Sections → Business).</p>';
       }
       if (S.tab === 'extras') {
         const bk = S.site.booking || {}, ch = S.site.chat || {};
@@ -11964,6 +12324,8 @@ WB.AI_DEMO_PLAN = function (a) {
         }
         return;
       }
+      if (t.closest('[data-post-new]')) return postModal('');
+      const pe = t.closest('[data-post-ed]'); if (pe) return postModal(pe.dataset.postEd);
       const pr = t.closest('[data-prod]'); if (pr) return productModal((S.products || []).find((x) => x.id === pr.dataset.prod));
       const imp = t.closest('[data-import]'); if (imp) return imp.dataset.import === 'resume' ? importResume() : openImport(imp.dataset.import);
       const lib = t.closest('[data-lib]'); if (lib) return insertSection(lib.dataset.lib, curSec());
@@ -12504,6 +12866,9 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'fnlay' && f) { const k = b.dataset.r; return change(() => { const q = WB.qtCfg(f.el.c); let arr = (q.layouts || []).slice(); const i = arr.indexOf(k); if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(k); f.el.c.layouts = WB.FN_LAYOUTS.map((l) => l[0]).filter((x) => arr.indexOf(x) >= 0); }); }
       if (a === 'lookadd' && f) return change(() => { const sp = f.el.c.spots = Array.isArray(f.el.c.spots) ? f.el.c.spots : []; sp.push({ x: 50, y: 50, pid: '', title: 'New item', price: '', href: '' }); });
       if (a === 'lookdel' && f) return change(() => { f.el.c.spots.splice(+b.dataset.i, 1); });
+      if (a === 'newsnew') return postModal('');
+      if (a === 'newsedit') return postModal(b.dataset.id);
+      if (a === 'newsmgr') { S.tab = 'pages'; renderLeft(); if (window.innerWidth <= 820) root.classList.add('show-left'); return; }
       if (a === 'revadd' && f) return change(() => { const it = f.el.c.items = Array.isArray(f.el.c.items) ? f.el.c.items : []; if (it.length < 12) it.push({ name: '', stars: 5, src: 'Google review', text: '' }); });
       if (a === 'revdel' && f) return change(() => { f.el.c.items.splice(+b.dataset.i, 1); });
       if (a === 'revup' && f) { const i = +b.dataset.i; if (i < 1) return; return change(() => { const it = f.el.c.items; const x = it[i]; it[i] = it[i - 1]; it[i - 1] = x; }); }
@@ -12604,7 +12969,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (sec) { insp.innerHTML = sectionPanel(sec); return; }
       insp.innerHTML = '<div class="insp-empty"><b class="t">Nothing selected</b>Click anything on the page to change it — text, photos, buttons or a whole section.<br><br>Use the <b>Add</b> tab to drop in new items, and the <b>Theme</b> tab to change colours and fonts for the whole site.</div>';
     }
-    const TYPE_NAME = { reviews: 'Reviews', spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
+    const TYPE_NAME = { news: 'News & offers', reviews: 'Reviews', spin: '360° spin', pop: 'Pop-out product', scrub: 'Scroll video', look: 'Shop the look', open: 'Open now badge', ticker: 'Moving ticker', heading: 'Heading', text: 'Text', button: 'Button', image: 'Image', shape: 'Box', line: 'Line', video: 'Video', map: 'Map', form: 'Contact form', nav: 'Menu bar', social: 'Social icons', shopgrid: 'Product grid', product: 'Product', cart: 'Cart button', livemenu: 'Live menu', booking: 'Booking form', quote: 'Estimate', queue: 'Scan & Queue', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story' };
     const EASE_OPTS = [['smooth', 'Smooth'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in & out'], ['gentle', 'Gentle'], ['snappy', 'Snappy'], ['bounce', 'Bounce'], ['spring', 'Spring'], ['steady', 'Steady']];
     const EASE_DESC = { smooth: 'Glides in and settles softly. The default.', easeOut: 'Starts quickly, then slows down as it arrives.', easeIn: 'Starts slowly, then speeds up into place.', easeInOut: 'Slow start, faster middle, slow finish. Calm and elegant.', gentle: 'A soft, even glide.', snappy: 'Arrives fast with a soft landing. Feels crisp and modern.', bounce: 'Goes a little past its spot, then settles back.', spring: 'Springs into place with a small wobble. Playful.', steady: 'The same speed from start to finish.' };
     const ANIM_OPTS = [['none', 'None'], ['fadeUp', 'Rise up'], ['fade', 'Fade in'], ['fadeDown', 'Drop down'], ['slideLeft', 'Slide from left'], ['slideRight', 'Slide from right'], ['zoomIn', 'Zoom in'], ['blurIn', 'Blur in'], ['flipUp', 'Flip up'], ['letters', 'Letter by letter (text)'], ['countUp', 'Count up (numbers)'], ['revCircle', 'Reveal: circle grows'], ['revWipe', 'Reveal: diagonal wipe'], ['revBlinds', 'Reveal: blinds'], ['revUp', 'Reveal: curtain up'], ['revSplit', 'Reveal: open from the middle']];
@@ -12838,6 +13203,23 @@ WB.AI_DEMO_PLAN = function (a) {
           row('Dots', C.color('el', 's.accent', s.accent || '#ffffff')) + row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Card text', C.color('el', 's.color', s.color || '@text')) +
           row('Corners', C.range('el', 's.radius', s.radius == null ? 24 : s.radius, 0, 60, 1, pxF)) + row('Shop button text', C.text('el', 'c.label', lc.label || '', 'Add to cart')) +
           '<div class="i-note">Press <b>Preview</b> and tap a dot to try it.</div>');
+      }
+      if (t === 'news') {
+        const nc = Object.assign({}, WB.NEWS_DEFAULTS, el.c || {}); const ps = WB.newsPosts(S.site, true);
+        const cats = [...new Set(WB.NEWS_CATS.concat(ps.map((x) => x.cat).filter(Boolean)))];
+        h += grp('nw', 'Posts', (ps.length ? ps.slice(0, 6).map((p) => '<div class="i-item"><div class="i-item-h"><i style="' + (p.img ? 'background-image:url(&quot;' + esc(p.img) + '&quot;)' : '') + '"></i><b>' + esc(p.title) + '</b></div><button class="btn sm" data-ia="newsedit" data-id="' + esc(p.id) + '">Edit</button></div>').join('') : '<div class="i-note" style="margin-top:0">No posts yet. Write your first one: news, an offer or an event.</div>') +
+          '<div class="pane" style="padding-top:4px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-ia="newsnew">+ Write a post</button>' + (ps.length > 6 ? '<button class="btn sm" data-ia="newsmgr">All ' + ps.length + ' posts</button>' : '') + '</div>' +
+          '<div class="i-note">Posts go live when you press <b>Publish</b>. Each one opens on its own page with Facebook and Instagram share buttons.</div>');
+        h += grp('nws', 'Show', row('Heading', C.text('el', 'c.title', nc.title, 'News & offers')) +
+          row('How many', C.seg('el', 'c.count', String(nc.count || 6), [['3', '3'], ['6', '6'], ['9', '9'], ['0', 'All']])) +
+          row('Only', C.sel('el', 'c.cat', nc.cat || '', [['', 'All categories']].concat(cats.map((c) => [c, c])))) +
+          '<div class="i-2">' + C.chk('el', 'c.filter', nc.filter !== false, 'Category buttons') + '</div>' +
+          row('“Read more” text', C.text('el', 'c.more', nc.more, 'Read more')));
+        h += grp('nwl', 'Look', row('Style', C.seg('el', 'c.style', nc.style || 'cards', [['cards', 'Cards'], ['list', 'List']])) +
+          (nc.style === 'list' ? '' : row('Columns', C.seg('el', 'c.cols', String(nc.cols || 3), [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]))) +
+          row('Align heading', C.seg('el', 's.align', s.align || 'center', [['center', 'Centre'], ['left', 'Left']])) +
+          row('Text size', C.range('el', 's.size', s.size || 16, 12, 22, 1, pxF)) + row('Text', C.color('el', 's.color', s.color || '@text')) + row('Cards', C.color('el', 's.bg', s.bg || '@surface')) +
+          row('Accent', C.color('el', 's.accent', s.accent || '@accent')) + row('Corners', C.range('el', 's.radius', s.radius == null ? 18 : s.radius, 0, 40, 1, pxF)));
       }
       if (t === 'reviews') {
         const rc = Object.assign({}, WB.REV_DEFAULTS, el.c || {}); const its = Array.isArray(rc.items) ? rc.items : [];
@@ -13358,7 +13740,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (S.dirty) saveNow();
     };
     // expose a tiny handle for automated checks
-    window.__wbEditor = { S, render, select, addElement, insertSection, undo, redo, findEl, saveNow, toCustom, change };
+    window.__wbEditor = { S, render, select, addElement, insertSection, undo, redo, findEl, saveNow, toCustom, change, aiSummary, aiDo, postModal };
     S.tab = 'add';
     S.plan = 'standard';
     Store.plan().then((p) => { S.plan = p; PLAN = p; if (S.tab === 'extras') renderLeft(); }).catch(() => {});
@@ -15077,11 +15459,12 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   const LESSONS = [['xKKhU8QLnG8', 'Getting started'], ['lH0xCeD1RCE', 'Text & photos'], ['54onfcv6Qrk', 'Sections & components'], ['siX19L462rg', 'Your look'], ['mrerFNhOi1A', 'Pages, menu & phones'], ['ZGktSt3G4X8', 'Platinum: bookings & AI'], ['g1kPhEfzYHs', 'Your online shop'], ['VduCIH5b7Yo', 'Import a menu or price list'], ['xb1Ic5CBR1k', 'Your website from your resume'], ['wduWjpCg4hA', 'Your live menu on your website'], ['islUhuxWorY', 'Build your website with AI'], ['9YCn4Wwr0vU', 'Showcase'], ['ug9tb06Gzck', 'Enhance your photos'], ['iUpmdaWVho8', 'Scan & Queue'], ['HaeIKC8VhkU', 'Areas & Just ask'], ['b-rLNH-AIKc', 'Order & pay at the table'], ['XL8bWu5Uokg', 'Get help while you build'], ['AZX0BG_sF4s', 'Motion feel'], ['grRMvZwZUmQ', 'Modern sections'], ['4QecGTHb1LU', 'Your own web address'], ['DGNlBaSlX0g', 'Scan & Collect'], ['1G9W20vsehk', 'Back office'], ['9DikVk-0Y94', 'Navigation menus'], ['v2sS4MfEdQI', 'New menu styles'], ['1os2S32EeW0', 'Contact forms'], ['V5E5_CvzeGM', 'Product display styles'], ['TJGydbEH2WU', 'Products & stock'], ['4dCBnH9LDeM', 'New image tools'], ['-puHcJ4eNro', 'Back office: the full guide'], ['xiJWlP_zqWs', 'Front desk'], ['t-ybFu-jrPk', 'Google & reviews'], ['PGlpzf6QPBQ', 'Automatic emails']];
   WB.HELP_LESSONS = LESSONS;
   const TABS = { add: 'Add tab', sections: 'Sections tab', theme: 'Theme tab', pages: 'Pages tab', extras: 'Platinum tab', shop: 'Shop tab', settings: 'Site tab' };
-  const ADDN = { reviews: 'Reviews', livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qsalon: 'Salon walk-in queue', books: 'Salon booking', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
+  const ADDN = { news: 'News & offers', reviews: 'Reviews', livemenu: 'Live menu', bookr: 'Table booking', bookt: 'Job booking', queue: 'Scan & Queue', qsalon: 'Salon walk-in queue', books: 'Salon booking', qcol: 'Colour visualiser', qpaint: 'Painting estimate', qmove: 'Moving estimate', qfunc: 'Function estimate', form: 'Contact form', map: 'Map', video: 'Video', shopgrid: 'Product grid', slides: 'Highlights gallery', compare: 'Before / after', story: 'Scroll story', social: 'Social icons', button: 'Button', image: 'Image' };
   const LABEL = (a) => TABS[a] || (a.indexOf('add-') === 0 ? 'Add → ' + (ADDN[a.slice(4)] || a.slice(4)) : ({
     publish: 'Publish button', preview: 'Preview button', tables: 'Order & pay at the table', enhance: '✨ Enhance photo', 'import-menu': 'Import menu / price list', 'import-resume': 'Build from a resume',
     booking: 'Online bookings', chat: 'AI assistant', 'shop-qr': 'Shop QR code', 'shop-add': 'Add product', 'shop-orders': 'Shop orders', newsite: 'New website', insights: 'Insights & customers',
     bookings: 'Bookings', queueboard: 'Queue board', messages: 'Messages', domain: '🌐 Web address' })[a] || a);
+  const SUGGEST_DO = ['Make the colours warmer', 'Rewrite my main heading so it’s more inviting', 'Add an opening hours section', 'Write a post about our new menu'];
   const SUGGEST = ['How do I set up order at the table?', 'How do I add my menu?', 'How do I change the colours?', 'How do I publish my website?'];
 
   const CSS = '#wbh-b{position:fixed;right:18px;bottom:18px;z-index:950;height:52px;min-width:52px;padding:0 18px 0 14px;border:0;border-radius:999px;display:flex;align-items:center;gap:8px;background:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee);color:#fff;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 12px 34px rgba(59,130,246,.45)}#wbh-b svg{width:22px;height:22px}#wbh-b:hover{filter:brightness(1.08)}' +
@@ -15089,6 +15472,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     '@keyframes wbhIn{from{opacity:0;transform:translateY(12px)}}#wbh .h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}#wbh .h i{width:32px;height:32px;border-radius:10px;background:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee);display:grid;place-items:center;font-style:normal}#wbh .h b{display:block;color:#fff}#wbh .h small{color:#9d9ab8;font-size:12px}#wbh .h button{margin-left:auto;background:none;border:0;color:#9d9ab8;font-size:20px;cursor:pointer}' +
     '#wbh .m{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}#wbh .q,#wbh .a{max-width:88%;padding:10px 13px;border-radius:14px}#wbh .q{align-self:flex-end;background:#3b3870;color:#fff;border-bottom-right-radius:4px}#wbh .a{align-self:flex-start;background:#22222f;border-bottom-left-radius:4px}#wbh .a b{color:#fff}#wbh .a ol{margin:6px 0 0;padding-left:18px}#wbh .a p{margin:0 0 6px}#wbh .a p:last-child{margin:0}' +
     '#wbh .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#wbh .acts button,#wbh .acts a{border:1px solid rgba(139,92,246,.6);background:rgba(139,92,246,.14);color:#e3dcff;border-radius:999px;padding:6px 11px;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none}#wbh .acts button.go{background:linear-gradient(120deg,#8b5cf6,#3b82f6);border-color:transparent;color:#fff}' +
+    '#wbh .did{margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:#bdf5d4}#wbh .did li{margin:3px 0}#wbh .skip{font-size:12.5px;color:#f5c08a;margin:6px 0 0}' +
     '#wbh .sg{display:flex;flex-wrap:wrap;gap:6px}#wbh .sg button{border:1px solid rgba(255,255,255,.14);background:transparent;color:#d6d3ee;border-radius:999px;padding:6px 11px;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer;text-align:left}' +
     '#wbh form.in{display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.08)}#wbh form.in input{flex:1;background:#0f0f17;border:1px solid rgba(255,255,255,.12);border-radius:12px;color:#fff;padding:10px 12px;font:14px Inter,system-ui,sans-serif;outline:none}#wbh form.in input:focus{border-color:#8b5cf6}#wbh form.in button{border:0;border-radius:12px;background:#8b5cf6;color:#fff;font-weight:600;padding:0 14px;cursor:pointer}' +
     '#wbh .ft{display:flex;justify-content:space-between;align-items:center;padding:0 14px 10px;font-size:12px;color:#8d8aa8}#wbh .ft button{background:none;border:0;color:#b9b0ff;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0}' +
@@ -15197,16 +15581,21 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
 
   /* ---------- chat ---------- */
   function ctx() { const E = ED(); return { where: E ? 'editor' : 'dashboard', tab: E ? E.S.tab : '', plan: E ? (E.S.plan || '') : '' }; }
+  const canDo = () => { const E = ED(); return !!(E && E.S.plan === 'platinum' && E.aiDo); };
   function draw() {
     const m = box.querySelector('.m');
-    let h = '<div class="a"><p>Hi! I’m here to help while you build. Ask me how to do anything, and I’ll show you where it is.</p></div>';
-    if (!msgs.length) h += '<div class="sg">' + SUGGEST.map((s) => '<button type="button" data-s="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>';
+    const doer = canDo();
+    let h = '<div class="a"><p>' + (doer ? 'Hi! Ask me how to do anything, or ask me to <b>do it for you</b>: change words, colours or fonts, add a section, fill in your business details or write a news post. You can always undo.' : 'Hi! I’m here to help while you build. Ask me how to do anything, and I’ll show you where it is.') + '</p></div>';
+    if (!msgs.length) h += '<div class="sg">' + (doer ? SUGGEST_DO : SUGGEST).map((s) => '<button type="button" data-s="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>';
     msgs.forEach((x, i) => {
       if (x.role === 'user') { h += '<div class="q">' + esc(x.content) + '</div>'; return; }
       let acts = (x.actions || []).map((a) => '<button type="button" class="go" data-go="' + esc(a) + '">👉 Show me: ' + esc(LABEL(a)) + '</button>').join('');
       (x.lessons || []).forEach((n) => { const L = LESSONS[n - 1]; if (L) acts += '<a href="https://youtu.be/' + L[0] + '" target="_blank" rel="noopener">▶ Lesson ' + n + ': ' + esc(L[1]) + '</a>'; });
+      if (x.post) acts += '<button type="button" data-post="' + esc(x.post) + '">📝 Check the post</button>';
+      if (x.undo) acts += '<button type="button" data-undo="' + i + '">' + (x.undone ? '✓ Undone' : '↩ Undo') + '</button>';
       if (x.handoff) acts += '<button type="button" data-hand="' + i + '">✉️ Send to Marc</button>';
-      h += '<div class="a">' + (x.err ? '<p style="color:#ffb4b4">' + esc(x.content) + '</p>' : md(x.content)) + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+      const did = (x.done && x.done.length ? '<ul class="did">' + x.done.map((d) => '<li>✓ ' + esc(d) + '</li>').join('') + '</ul>' : '') + (x.skipped && x.skipped.length ? '<p class="skip">I couldn’t make ' + esc(x.skipped.join(', ')) + '.</p>' : '');
+      h += '<div class="a">' + (x.err ? '<p style="color:#ffb4b4">' + esc(x.content) + '</p>' : md(x.content)) + did + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
     });
     if (busy) h += '<div class="a dots"><span></span><span></span><span></span></div>';
     if (box.dataset.hf) h += handForm();
@@ -15222,8 +15611,16 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     text = String(text || '').trim(); if (!text || busy) return;
     msgs.push({ role: 'user', content: text }); busy = true; delete box.dataset.hf; draw();
     try {
-      const r = await D().Store.help(Object.assign({ messages: msgs.filter((x) => !x.err).map((x) => ({ role: x.role, content: x.content })).slice(-10) }, ctx()));
-      msgs.push({ role: 'assistant', content: r.reply, actions: r.actions || [], lessons: r.lessons || [], handoff: !!r.handoff });
+      const E = ED(), body = Object.assign({ messages: msgs.filter((x) => !x.err).map((x) => ({ role: x.role, content: x.content })).slice(-10) }, ctx());
+      if (canDo()) { try { body.site = E.aiSummary(); } catch (e) { /* answer without it */ } }
+      const r = await D().Store.help(body);
+      const m = { role: 'assistant', content: r.reply, actions: r.actions || [], lessons: r.lessons || [], handoff: !!r.handoff };
+      if (Array.isArray(r.ops) && r.ops.length && canDo()) {
+        const res = E.aiDo(r.ops);
+        m.done = res.done; m.skipped = res.skipped; if (res.done.length) { m.undo = res.undo; m.actions = []; } if (res.postId) m.post = res.postId;
+        if (!res.done.length && !m.content) m.content = 'Sorry, I couldn’t make that change. Try saying exactly what to change, or press Send to Marc.';
+      }
+      msgs.push(m);
     } catch (e) { msgs.push({ role: 'assistant', content: e.message || 'Sorry, something went wrong.', err: true, handoff: true }); }
     busy = false; draw();
   }
@@ -15242,8 +15639,8 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     open = on == null ? !open : on;
     if (!open) { if (box) box.remove(); box = null; return; }
     box = document.createElement('div'); box.id = 'wbh';
-    box.innerHTML = '<div class="h"><i>💬</i><div><b>Help</b><small>Ask how to do anything in the builder</small></div><button type="button" data-c aria-label="Close">×</button></div><div class="m"></div>' +
-      '<form class="in"><input maxlength="500" placeholder="e.g. How do I add my opening hours?" aria-label="Your question"><button>Ask</button></form>' +
+    box.innerHTML = '<div class="h"><i>💬</i><div><b>Help</b><small>' + (canDo() ? 'Ask how to do anything, or ask me to do it' : 'Ask how to do anything in the builder') + '</small></div><button type="button" data-c aria-label="Close">×</button></div><div class="m"></div>' +
+      '<form class="in"><input maxlength="500" placeholder="' + (canDo() ? 'e.g. Make my heading warmer, or add a reviews section' : 'e.g. How do I add my opening hours?') + '" aria-label="Your question"><button>Ask</button></form>' +
       '<div class="ft"><span>Answers can be wrong — check before you publish.</span><button type="button" data-hand="-1">Send to Marc</button></div>';
     document.body.appendChild(box);
     box.querySelector('[data-c]').onclick = () => toggle(false);
@@ -15254,6 +15651,8 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       if (e.target.closest('[data-hand]')) { box.dataset.hf = '1'; return draw(); }
       if (e.target.closest('[data-hx]')) { delete box.dataset.hf; return draw(); }
       if (e.target.closest('[data-hs]')) return sendHand();
+      const u = e.target.closest('[data-undo]'); if (u) { const x = msgs[+u.dataset.undo]; if (x && x.undo && !x.undone && x.undo()) { x.undone = true; draw(); } return; }
+      const pp = e.target.closest('[data-post]'); if (pp) { const E = ED(); if (E && E.postModal) E.postModal(pp.dataset.post); return; }
     });
     draw(); setTimeout(() => f.querySelector('input').focus(), 50);
   }
@@ -15275,6 +15674,14 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   WB.helpLocal = async function (p) {
     await new Promise((r) => setTimeout(r, 700));
     if (p.handoff) return { reply: 'Demo mode: in the live builder this goes straight to Marc.' };
+    if (p.mode === 'write_post') return { post: { title: 'Sample: ' + String(p.brief).slice(0, 60), cat: 'News', text: 'Sample text written in demo mode about: ' + p.brief + '.\n\nIn the live builder the AI writes this for you. [Add the date]' } };
+    if (p.site) {
+      const q0 = (p.messages[p.messages.length - 1].content || '').toLowerCase(), hd = (p.site.sections || []).flatMap((s) => s.els).find((e) => e.t === 'heading');
+      if (/warm/.test(q0) && /colou?r/.test(q0)) return { reply: 'Done — I switched you to the warm Terracotta colours.', ops: [{ op: 'palette', id: 'terracotta' }] };
+      if (/heading/.test(q0) && hd) return { reply: 'Done — here’s a warmer main heading.', ops: [{ op: 'text', id: hd.id, text: 'Sample: a warm welcome awaits' }] };
+      if (/opening hours/.test(q0)) return { reply: 'Added an opening hours section at the end of the page.', ops: [{ op: 'add_section', key: 'hours_card' }] };
+      if (/post/.test(q0)) return { reply: 'I wrote a draft post. It stays hidden until you check it.', ops: [{ op: 'post', title: 'Sample: our new menu', cat: 'News', text: 'Sample draft written in demo mode. [Add the start date]' }] };
+    }
     const q = (p.messages[p.messages.length - 1].content || '').toLowerCase();
     if (/table|qr|order at/.test(q)) return { reply: 'Open the **Platinum** tab and press **Set up table ordering**. Start the free trial, then follow the 5 steps: accept the terms, add your menu, and press **Print QR codes** for one card per table.', actions: ['tables'], lessons: [16] };
     if (/menu/.test(q)) return { reply: 'Go to the **Sections** tab and press **Import menu / price list** to bring in a PDF or Word menu. On Restaurant Deluxe? Add a **Live menu** block from the **Add** tab instead.', actions: ['import-menu', 'add-livemenu'], lessons: [8] };

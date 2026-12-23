@@ -5,6 +5,8 @@ const SB = Deno.env.get("SUPABASE_URL")!;
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const AI = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = "claude-haiku-5-5";
+const MODEL_DO = "claude-sonnet-5-5";   // "Do it for me" (Platinum, in the editor)
+const DO_DAILY = 40, POST_DAILY_FREE = 5, POST_DAILY_PLAT = 20;
 const DAILY = 60;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -17,7 +19,7 @@ async function db(path: string, init: RequestInit = {}) {
 }
 
 const ACTIONS = ["add", "sections", "theme", "pages", "extras", "shop", "settings", "publish", "preview", "tables", "enhance", "import-menu", "import-resume",
-  "add-livemenu", "add-reviews", "add-bookr", "add-bookt", "add-queue", "add-qsalon", "add-books", "add-qcol", "add-qpaint", "add-qmove", "add-qfunc", "add-form", "add-map", "add-video", "add-shopgrid", "add-slides", "add-compare", "add-story", "add-social", "add-button", "add-image",
+  "add-livemenu", "add-reviews", "add-news", "add-bookr", "add-bookt", "add-queue", "add-qsalon", "add-books", "add-qcol", "add-qpaint", "add-qmove", "add-qfunc", "add-form", "add-map", "add-video", "add-shopgrid", "add-slides", "add-compare", "add-story", "add-social", "add-button", "add-image",
   "booking", "chat", "shop-qr", "shop-add", "shop-orders", "newsite", "insights", "bookings", "queueboard", "messages", "domain"];
 
 const FACTS = `THE SITE BUILDER (webescapade.com/builder). Two screens:
@@ -77,7 +79,9 @@ WHERE THINGS ARE (how to do common jobs)
 
 PLANS: Starter free (1 website, 30 photos, small badge). Platinum $49/month + GST ($29 for existing Restaurant, Service, Trade or Function Deluxe clients): bookings, AI assistant, Business hub, estimates (incl. Function estimate), Scan & Queue, Just ask, resume import, own web address, no badge, 3 websites and 150 photos (more on request). To upgrade: email marc@webescapade.com. Shop: 1.5% per sale. Done-for-you: $250 + GST, or $400 + GST with bookings, AI and shop set up.
 RESTAURANT DELUXE PRICES: Restaurant Deluxe for restaurants and cafés (all prices + GST, 14-day free trial, no commission): Order at the table $69 a month (QR code on every table, live menu, kitchen and bar screens with their own printers, guests pay at the counter, Scan & Collect pick-up tracker). Add-ons: Pay at the table (guests pay on their phone, straight to the venue's own Stripe) +$29 a month; Website, bookings & AI (Site Builder Platinum, includes Scan & Queue) +$29 a month; Guest CRM & Email Studio (incl. large-party card guarantees) +$39 a month; Back office (receipts by photo, quarterly BAS, supplier orders, stocktakes) +$39 a month. Restaurant Deluxe Complete = everything for $149 a month, $56 a month less than the $205 add-ons, with Stripe setup free. One-off setup after the trial: $400 + GST for table ordering, plus $100 + GST to connect Stripe (free with Complete). Existing Restaurant Deluxe clients keep their current price. Founding offer: the first 10 restaurants get Restaurant Deluxe Complete for $99 a month + GST for their first 3 months (normally $149), after the 14-day free trial; setup $400 + GST still applies, Stripe setup free. Places are limited, so don't promise one is still free: offer to pass their details to Marc.
-NOT AVAILABLE: selling web addresses (they buy their own), blogs, multi-language, SMS, memberships, hardware.
+- NEWS & OFFERS (everyone, free, new): Pages tab → News & offers → **Write a post** (title, date, category, photo, text, "Show on my website"), with "✨ Write it for me" (AI draft from one sentence; unknown details are left in [brackets] to fill in). Show posts with Add tab → **News & offers** block (cards or list, category buttons, how many) or Sections → Business → News & offers. Each post opens on its own page with Facebook and Instagram share buttons. Posts go live when they press Publish.
+- DO IT FOR ME (Platinum, in the editor): this Help assistant can make some changes itself: rewrite words, change colours or fonts, add a ready-made section, fill in business details and settings, write a draft news post. Each change can be undone.
+NOT AVAILABLE: selling web addresses (they buy their own), multi-language, SMS, memberships, hardware.
 
 LESSON VIDEOS (number: title): 1 Getting started, 2 Text & photos, 3 Sections & components, 4 Your look, 5 Pages, menu & phones, 6 Platinum: bookings & AI, 7 Your online shop, 8 Import a menu or price list, 9 Your website from your resume, 10 Your live menu on your website, 11 Build your website with AI, 12 Showcase, 13 Enhance your photos, 14 Scan & Queue, 15 Areas & Just ask, 16 Order & pay at the table, 17 Get help while you build, 18 Motion feel, 19 Modern sections (bento, ticker, Open now, Shop the look, Bring to life), 20 Your own web address, 21 Scan & Collect, 22 Back office, 23 Navigation menus, 24 New menu styles (Morphing island, Photo-reveal menu, Local business header, Menu effects, bottom sheet), 25 Contact forms (fields, extra questions, ready-made sets, reorder, emails, Messages), 26 Product display styles (Boutique, Feature + grid, Shelf carousel, Spotlight story, Menu list, quick view, badges, category tabs, second photo), 27 Products & stock (stock table, restock, low-stock level, max per order, low-stock emails), 28 New image tools (Pop-out product, Scroll video, 360° spin, Shop the look booking button, shaped reveals, photo hover & colour, duotone, full-screen photos, focus point, Colours from my photo), 29 Back office: the full guide (11 minutes, step by step: suppliers, categories, items, scanning receipts, expenses, other sales, BAS, supplier orders and deliveries, stocktakes and food cost), 30 Front desk (today's bookings and Scan & Queue on one screen, new bookings chime in, cancel or delete, call guests, tablet link), 31 Google & reviews (Google checklist, business details, review link, review emails, Reviews section), 32 Automatic emails (thank you after a first visit, we miss you, birthday treat, test emails, birthday on the booking form).`;
 
@@ -96,6 +100,40 @@ WHERE THEY ARE NOW: ${ctx}
 
 FACTS
 ${FACTS}`;
+
+const DO_RULES = `
+DO IT FOR ME (this person is on Platinum and in the editor; the current page is in SITE below)
+- If they ask you to CHANGE their website (words, colours, fonts, add a section, business details or settings, write a news post), call the make_changes tool. Put a short, friendly sentence in "say" saying what you did. Don't also explain how to do it by hand.
+- If they only ask HOW to do something, answer normally without the tool.
+- Change only what they asked for. Use ids exactly as given in SITE. For "text" ops, give the full new wording for that element (plain text, new lines allowed); keep it a similar length unless they ask otherwise.
+- Never invent facts about the business: no prices, hours, phone numbers, addresses, awards, years, staff names or reviews they haven't given you. If something is needed and you don't know it, ask them instead of guessing, or for a news post leave it in [square brackets].
+- Colours: use a palette id from SITE.palettes, or "colors" with #rrggbb values for the tokens bg, surface, text, muted, accent, accent2, onaccent. Keep text readable on bg (strong contrast).
+- Fonts: a pair id from SITE.font_pairs, or head/body names from SITE.fonts.
+- Sections: a key from SITE.library; "after" = a section id, or where "top".
+- Settings paths allowed: settings.title, settings.description, settings.biz.type|phone|street|suburb|state|postcode|area|cuisine|price, settings.reviews.url, booking.label, chat.name, chat.greeting, chat.notes. Only use values they gave you.
+- News posts are saved as hidden drafts for them to check.
+- You can't delete things, move things, upload photos, publish, or change prices; say so and point them to the right place.`;
+const DO_TOOL = {
+  name: "make_changes",
+  description: "Make changes to the person's website in the editor. Every change can be undone.",
+  input_schema: {
+    type: "object",
+    properties: {
+      say: { type: "string", description: "One or two short sentences telling them what you changed." },
+      ops: { type: "array", maxItems: 25, items: { type: "object", properties: {
+        op: { type: "string", enum: ["text", "palette", "colors", "fonts", "add_section", "setting", "post"] },
+        id: { type: "string", description: "text: element id; palette: palette id" },
+        text: { type: "string" }, colors: { type: "object" }, pair: { type: "string" }, head: { type: "string" }, body: { type: "string" },
+        key: { type: "string" }, after: { type: "string" }, where: { type: "string", enum: ["top", "end"] },
+        path: { type: "string" }, value: { type: "string" }, title: { type: "string" }, cat: { type: "string" },
+      }, required: ["op"] } },
+    },
+    required: ["say", "ops"],
+  },
+};
+const POST_SYSTEM = `You write short posts for the "News & offers" page of a small business website (Australia). Australian English, warm and plain, specific. Title under 70 characters. Text 60–180 words in 2–4 short paragraphs separated by a blank line; end with a simple call to action (e.g. book a table, call us, drop in). Use ONLY facts in the brief: never invent prices, dates, times, phone numbers, addresses, awards or quotes; put anything needed but unknown in [square brackets], e.g. [start date]. No hashtags, no emojis. Category: pick one of the categories given if one fits, else "News". Reply with JSON only: {"title":"…","cat":"…","text":"…"}`;
+const count = async (uid: string, prefix: string) => (await db(`builder_help_log?user_id=eq.${uid}&role=eq.user&created_at=gt.${new Date(Date.now() - 86400e3).toISOString()}&content=like.${encodeURIComponent(prefix)}*&select=id`) || []).length;
+const planOf = async (uid: string) => ((await db(`builder_accounts?user_id=eq.${uid}&select=plan`)) || [])[0]?.plan || "";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -121,6 +159,25 @@ Deno.serve(async (req) => {
       return json({ ok: true, handed_off: true, reply: "Sent! Marc has your question and will reply to " + user.email + ", usually within one business day." });
     }
 
+    // News & offers: "Write it for me"
+    if (b?.mode === "write_post") {
+      const brief = String(b.brief || "").replace(/\s+/g, " ").trim().slice(0, 400);
+      if (brief.length < 5) return json({ error: "Tell the AI what the post is about first." }, 400);
+      if (!AI) return json({ error: "The AI writer is not set up yet." }, 503);
+      const lim = (await planOf(user.id)) === "platinum" ? POST_DAILY_PLAT : POST_DAILY_FREE;
+      if (await count(user.id, "[post]") >= lim) return json({ error: `You've written ${lim} posts with AI today. You can still write your own, or try again tomorrow.` }, 429);
+      const cats = (Array.isArray(b.cats) ? b.cats : []).map((x: unknown) => String(x).slice(0, 30)).slice(0, 12).join(", ") || "News, Offers, Events";
+      const pr = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": AI, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+        body: JSON.stringify({ model: MODEL, max_tokens: 900, system: POST_SYSTEM, messages: [{ role: "user", content: `Business: ${String(b.site || "").slice(0, 120)}${b.biz ? ` (${String(b.biz).slice(0, 60)})` : ""}\nCategories: ${cats}\nBrief: ${brief}` }] }) });
+      if (!pr.ok) { console.error("[builder-help] post", pr.status, (await pr.text()).slice(0, 300)); return json({ error: "The AI writer is busy. Please try again." }, 502); }
+      const pd = await pr.json();
+      const txt = (pd.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
+      let post: any = null; try { post = JSON.parse((txt.match(/\{[\s\S]*\}/) || [""])[0]); } catch (_) { post = null; }
+      if (!post?.title || !post?.text) return json({ error: "The AI didn't write a post that time. Please try again." }, 502);
+      await db("builder_help_log", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: user.id, role: "user", content: "[post] " + brief.slice(0, 500) }) }).catch(() => {});
+      return json({ post: { title: String(post.title).slice(0, 140), cat: String(post.cat || "News").slice(0, 30), text: String(post.text).slice(0, 6000) } });
+    }
+
     const since = new Date(Date.now() - 86400e3).toISOString();
     const used = await db(`builder_help_log?user_id=eq.${user.id}&role=eq.user&created_at=gt.${since}&select=id`);
     if ((used || []).length >= DAILY) return json({ error: "You’ve asked a lot of questions today. Press Send to Marc, or try again tomorrow." }, 429);
@@ -134,21 +191,34 @@ Deno.serve(async (req) => {
     const q = messages[messages.length - 1].content;
     const ctx = [b?.where === "editor" ? "in the editor" : "on Your websites (dashboard)", b?.tab ? `left tab open: ${String(b.tab).slice(0, 20)}` : "", b?.plan ? `plan: ${String(b.plan).slice(0, 20)}` : ""].filter(Boolean).join(", ");
 
+    // "Do it for me": Platinum, in the editor, with the page summary, within the daily limit
+    let doMode = false, siteTxt = "";
+    if (b?.where === "editor" && b?.site && typeof b.site === "object") {
+      siteTxt = JSON.stringify(b.site).slice(0, 24000);
+      if ((await planOf(user.id)) === "platinum" && await count(user.id, "[do]") < DO_DAILY) doMode = true;
+    }
+    const sys = SYSTEM(ctx) + (doMode ? DO_RULES + "\n\nSITE (current page; ids are exact):\n" + siteTxt : "");
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", headers: { "x-api-key": AI, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 500, system: SYSTEM(ctx), messages }),
+      body: JSON.stringify(doMode ? { model: MODEL_DO, max_tokens: 2500, system: sys, tools: [DO_TOOL], tool_choice: { type: "auto" }, messages } : { model: MODEL, max_tokens: 500, system: sys, messages }),
     });
     if (!r.ok) { console.error("[builder-help] provider", r.status, (await r.text()).slice(0, 300)); return json({ error: "The Help assistant is busy. Please try again." }, 502); }
     const data = await r.json();
     let out = (data.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+    let ops: any[] = [];
+    const use = doMode ? (data.content || []).find((c: any) => c.type === "tool_use" && c.name === "make_changes") : null;
+    if (use?.input) {
+      ops = (Array.isArray(use.input.ops) ? use.input.ops : []).filter((o: any) => o && typeof o === "object" && typeof o.op === "string").slice(0, 25);
+      out = String(use.input.say || "").trim() || "Done.";
+    }
     const actions: string[] = [], lessons: number[] = []; let handoff = false;
     out = out.replace(/\[\[go:([a-z-]+)\]\]/g, (_: string, a: string) => { if (ACTIONS.includes(a) && !actions.includes(a) && actions.length < 2) actions.push(a); return ""; })
       .replace(/\[\[lesson:(\d{1,2})\]\]/g, (_: string, n: string) => { const v = +n; if (v >= 1 && v <= 32 && !lessons.length) lessons.push(v); return ""; })
       .replace(/\[\[handoff\]\]/g, () => { handoff = true; return ""; }).replace(/\n{3,}/g, "\n\n").trim();
     if (!out) out = "Sorry, I didn’t catch that. Could you ask another way?";
     await db("builder_help_log", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([
-      { user_id: user.id, role: "user", content: q.slice(0, 600) }, { user_id: user.id, role: "assistant", content: out.slice(0, 2000) }]) }).catch(() => {});
-    return json({ reply: out, actions, lessons, handoff });
+      { user_id: user.id, role: "user", content: (ops.length ? "[do] " : "") + q.slice(0, 600) }, { user_id: user.id, role: "assistant", content: (out + (ops.length ? " " + JSON.stringify(ops).slice(0, 1200) : "")).slice(0, 2000) }]) }).catch(() => {});
+    return json({ reply: out, actions: ops.length ? [] : actions, lessons: ops.length ? [] : lessons, handoff: ops.length ? false : handoff, ops });
   } catch (e) {
     console.error("[builder-help]", e instanceof Error ? e.message : e);
     return json({ error: "Sorry, something went wrong. Please try again." }, 500);
