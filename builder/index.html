@@ -16232,7 +16232,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
 .pa-chips{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:8px 10px;scrollbar-width:none}.pa-chips::-webkit-scrollbar{display:none}.pa-chips:empty{padding:0}.pa-chips button{flex:none}.pa-chips button{background:#1b1b29;border:1px solid #34344a;border-radius:999px;padding:6px 11px;font-size:12.5px;color:var(--ui-t)}.pa-chips button:hover{border-color:#8b5cf6}
 .pa-in{display:flex;gap:6px;padding:8px 10px 12px;border-top:1px solid #1d1d2a}.pa-in input{flex:1;background:#1b1b29;border:1px solid #2e2e44;border-radius:999px;padding:8px 12px;min-width:0}.pa-in button{border-radius:999px;border:0;padding:0 12px;background:#2a2a3f}
 .pa-start[hidden],.pa-in[hidden]{display:none!important}.pa-endb{margin-top:8px;background:#ef4444;border:0;color:#fff;border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:700}.pa-start{position:absolute;inset:auto 0 22px 0;display:flex;justify-content:center}.pa-big{background:#22c55e;border:0;color:#fff;border-radius:999px;padding:12px 22px;font-weight:700;font-size:15px;box-shadow:0 10px 24px #22c55e44}.pa-end{background:#ef4444;box-shadow:0 10px 24px #ef444444}
-.pa-side h3{margin:0 0 6px;font-size:16px}.pa-side p{color:var(--ui-m);margin:0 0 12px}.pa-side ul{margin:0 0 14px;padding-left:18px;color:#cfcde6}.pa-side li{margin:3px 0}
+.pa-smp{background:#1b1b29;border:1px solid #3a2f63;border-radius:12px;padding:10px 12px;margin-bottom:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.pa-smp small{color:var(--ui-m)}.pa-side h3{margin:0 0 6px;font-size:16px}.pa-side p{color:var(--ui-m);margin:0 0 12px}.pa-side ul{margin:0 0 14px;padding-left:18px;color:#cfcde6}.pa-side li{margin:3px 0}
 .pa-try{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.pa-try button{background:#1b1b29;border:1px solid var(--ui-line);border-radius:10px;padding:8px 10px;text-align:left;font-size:13px;color:var(--ui-t)}.pa-try button:hover{border-color:#8b5cf6}
 .pa-kn{background:#1b1b29;border-radius:12px;padding:10px 12px;font-size:13px;color:#cfcde6;max-height:200px;overflow:auto}.pa-kn b{color:#fff}
 .pa-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pa-f label{display:block;font-size:12px;color:var(--ui-m);margin:10px 0 4px}.pa-f .inp,.pa-f select,.pa-f textarea{width:100%}
@@ -16307,6 +16307,8 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     }
     return out;
   }
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function dayWords(x) { const l = dayLabel(x); return l === 'Today' ? 'today' : l === 'Tomorrow' ? 'tomorrow' : 'on ' + DAYS[x.getDay()] + ' ' + x.getDate() + ' ' + MONTHS[x.getMonth()]; }
   function dayLabel(x) { const t = new Date(); t.setHours(0, 0, 0, 0); const diff = Math.round((x - t) / 864e5); return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : DAYS[x.getDay()] + ' ' + x.getDate(); }
   function freeTimes(K, list, day, staff, minutes) {
     const c = K.booking || {}, step = +c.slot || 15, notice = (+c.notice || 0) * 60;
@@ -16404,13 +16406,13 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     const m = modal('<div class="pa"><div class="bkm-h"><div><small>AI PHONE AGENT</small><h2>' + esc(K.name) + '<span class="pa-soon">Coming soon · simulation</span></h2></div><button class="btn sm ghost" data-x>Close</button></div>' +
       '<div class="pa-note">This is a preview of the phone agent. It answers from your website and can book straight into your Site Builder bookings. No phone number is connected yet, so nothing here answers real calls.' + (LOCAL ? ' In this demo, a booking made on a call is added to the sample bookings.' : ' On your live website, calls in this preview don’t make real bookings.') + '</div>' +
       '<div class="pa-tabs"><button data-t="try" class="on">📞 Try a call</button><button data-t="calls">🗂 Calls</button><button data-t="setup">⚙️ Set up</button><button data-t="get">✨ Get it for my business</button></div><div class="pa-body"></div></div>',
-      { wide: true, sticky: true, onClose: () => { voice.stop(); live = false; } });
+      { wide: true, sticky: true, onClose: () => { voice.stop(); live = false; if (smpAudio) smpAudio.pause(); } });
     m.querySelector('[data-x]').onclick = () => m.close();
     const body = m.querySelector('.pa-body');
     let live = false;
     m.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => show(b.dataset.t));
     function show(t) {
-      voice.stop(); live = false;
+      voice.stop(); live = false; if (typeof stopSample === 'function') stopSample();
       m.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x.dataset.t === t));
       ({ try: drawTry, calls: drawCalls, setup: drawSetup, get: drawGet })[t]();
     }
@@ -16440,16 +16442,47 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
         '<div class="pa-log"><div class="pa-m sys">Press <b>Call</b> and talk to ' + esc(S.agent) + ' like a customer would. Type, tap an answer, or use the 🎤.</div></div>' +
         '<div class="pa-chips"></div><form class="pa-in" hidden><input placeholder="Say something…" autocomplete="off"><button type="button" data-mic title="Speak">🎤</button><button>➤</button></form>' +
         '<div class="pa-start"><button class="pa-big" data-go>📞 Call ' + esc(K.name) + '</button></div></div>' +
-        '<div class="pa-side"><h3>Try asking</h3><div class="pa-try">' + suggestions().map((x) => '<button data-s="' + esc(x) + '">“' + esc(x) + '”</button>').join('') + '</div>' +
+        '<div class="pa-side"><div class="pa-smp"><button class="btn sm" data-smp>▶ Hear a recorded sample call</button><small>' + (SMP_NOTE[sampleKey()] || '') + '</small></div><h3>Try asking</h3><div class="pa-try">' + suggestions().map((x) => '<button data-s="' + esc(x) + '">“' + esc(x) + '”</button>').join('') + '</div>' +
         '<h3>What ' + esc(S.agent) + ' knows</h3><p>Read from your website. Change your website and the agent knows straight away.</p><div class="pa-kn">' + (kn.join('<br>') || 'Add your hours, address and services to your website.') + '</div>' +
         '<p style="margin-top:12px"><label class="pa-sw" style="border:0;padding:0"><input type="checkbox" data-v ' + (voice.on ? 'checked' : '') + '> <span>Speak out loud <small>Uses your browser’s voice. The real agent uses a natural voice.</small></span></label></p></div></div>';
       body.querySelector('[data-v]').onchange = (e) => { voice.on = e.target.checked; if (!voice.on) voice.stop(); };
       body.querySelector('[data-go]').onclick = () => startCall();
+      body.querySelector('[data-smp]').onclick = (e) => playSample(e.currentTarget);
       body.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { if (!live) startCall(b.dataset.s); else hear(b.dataset.s); });
     }
 
+    function sampleKey() {
+      const m = /^showcase-(nail|steak|paint|cafe)$/.exec(row.id || '');
+      if (m) return m[1];
+      return K.kind === 'salon' ? 'nail' : K.kind === 'restaurant' ? 'steak' : K.kind === 'trade' ? 'paint' : 'cafe';
+    }
+    const SMP_NOTE = { nail: 'Booking a gel manicure with a favourite nail tech', steak: 'Booking a table for four', paint: 'Booking a free measure & quote', cafe: 'Joining the table queue and ordering ahead' };
+    let smpAudio = null, smpT = null;
+    function stopSample() { if (smpAudio) { smpAudio.pause(); smpAudio = null; } clearInterval(smpT); const b = body.querySelector('[data-smp]'); if (b) b.textContent = '▶ Hear a recorded sample call'; }
+    async function playSample(btn) {
+      if (smpAudio) { stopSample(); return; }
+      if (live) endCall(true);
+      voice.stop();
+      const key = sampleKey(), base = '/builder/samples/phone/' + key;
+      let info; try { info = await (await fetch(base + '.json')).json(); } catch (e) { toast('Sorry, the sample call didn’t load.', 'bad'); return; }
+      const log = body.querySelector('.pa-log'), st = body.querySelector('.pa-st'), av = body.querySelector('.pa-av');
+      log.innerHTML = ''; body.querySelector('.pa-start').hidden = true; chips([]);
+      const own = /^showcase-/.test(row.id || '') ? '' : ' (from our demo)';
+      addSys('Recorded sample call' + own + ': ' + SMP_NOTE[key].toLowerCase());
+      st.textContent = 'Sample call';
+      smpAudio = new Audio(base + '.mp3'); btn.textContent = '■ Stop the sample';
+      let i = 0;
+      smpAudio.onended = () => { addSys('Sample call ended'); av.classList.remove('talk'); stopSample(); const s2 = body.querySelector('.pa-start'); if (s2) { s2.hidden = false; s2.querySelector('button').textContent = '📞 Now try a call yourself'; } st.textContent = 'Ready'; };
+      try { await smpAudio.play(); } catch (e) { toast('Press play again to hear the call.', 'bad'); stopSample(); return; }
+      smpT = setInterval(() => {
+        if (!smpAudio) return clearInterval(smpT);
+        const t = smpAudio.currentTime;
+        while (i < info.lines.length && info.lines[i].at <= t + 0.05) { const l = info.lines[i++]; addMsg(l.r === 'a' ? 'a' : 'c', esc(l.t)); av.classList.toggle('talk', l.r === 'a'); }
+      }, 100);
+    }
     let call = null;
     async function startCall(first) {
+      stopSample();
       const log = body.querySelector('.pa-log'), st = body.querySelector('.pa-st'), av = body.querySelector('.pa-av');
       log.innerHTML = ''; live = true;
       body.querySelector('.pa-start').hidden = true;
@@ -16647,26 +16680,28 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     async function salonTimes(sv, tech, d) {
       let list = []; try { list = await Store.bookings(row); } catch (e) { list = []; }
       const times = freeTimes(K, list, d, tech ? tech.id : 'any', +sv.min || 30);
-      if (!times.length) { await agent('Sorry, ' + (tech ? tech.name + ' is' : 'we’re') + ' fully booked ' + dayLabel(d).toLowerCase() + '. How about another day?'); return askDay('Which day suits you?', (x) => salonTimes(sv, tech, x)); }
-      await agent((tech ? tech.name + ' has ' : 'We have ') + times.map(t12).join(', ').replace(/, ([^,]*)$/, ' or $1') + ' ' + dayLabel(d).toLowerCase().replace(/^(\w+day) /, 'on $1 the ') + '. Which would you like?');
+      if (!times.length) { await agent('Sorry, ' + (tech ? tech.name + ' is' : 'we’re') + ' fully booked ' + dayWords(d) + '. How about another day?'); return askDay('Which day suits you?', (x) => salonTimes(sv, tech, x)); }
+      await agent((tech ? tech.name + ' has ' : 'We have ') + times.map(t12).join(', ').replace(/, ([^,]*)$/, ' or $1') + ' ' + dayWords(d) + '. Which would you like?');
       chips(times.map(t12));
       call.flow = async (a) => {
         const pick = times.find((m) => a.toLowerCase().replace(/\s/g, '').indexOf(t12(m).replace(/\s/g, '')) >= 0 || a.indexOf(String(Math.floor(m / 60) % 12 || 12)) === 0) || times[0];
         call.flow = null;
-        return askName((nm) => confirmBooking({ kind: 'salon', bdate: ymd(d), btime: hhmm(pick), job: sv.name, minutes: +sv.min || 30, staff: tech ? tech.id : (K.salon.staff[0] || {}).id || 'any', staff_name: tech ? tech.name : (K.salon.staff[0] || {}).name || null, party: 1 }, nm, sv.name + (tech ? ' with ' + tech.name : '') + ', ' + dayLabel(d).toLowerCase() + ' at ' + t12(pick)));
+        return askName((nm) => confirmBooking({ kind: 'salon', bdate: ymd(d), btime: hhmm(pick), job: sv.name, minutes: +sv.min || 30, staff: tech ? tech.id : (K.salon.staff[0] || {}).id || 'any', staff_name: tech ? tech.name : (K.salon.staff[0] || {}).name || null, party: 1 }, nm, 'a ' + sv.name.toLowerCase() + (tech ? ' with ' + tech.name : '') + ', ' + dayWords(d) + ' at ' + t12(pick)));
       };
     }
     async function tableFlow(t) {
-      const lo = (t || '').toLowerCase(), n = parseInt((/(\d+)/.exec(lo) || [])[1], 10);
+      const lo = (t || '').toLowerCase(), NW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+      const wn = Object.keys(NW).find((w) => new RegExp('\\b' + w + '\\b').test(lo));
+      const n = parseInt((/(\d+)/.exec(lo) || [])[1], 10) || (wn ? NW[wn] : 0);
       const max = +((K.booking || {}).maxParty) || 10;
       const withParty = async (p) => {
         if (p > max) { await agent('For a group of ' + p + ', I’ll take your details and the team will call you back to plan it.'); return messageFlow('Group booking for ' + p); }
         const go = async (d) => {
           let list = []; try { list = await Store.bookings(row); } catch (e) { list = []; }
           const times = freeTimes(K, list, d, null, 90);
-          if (!times.length) { await agent('Sorry, we’re full ' + dayLabel(d).toLowerCase() + '. Another day?'); return askDay('Which day suits you?', go); }
-          await agent('For ' + p + ', I have ' + times.map(t12).join(', ').replace(/, ([^,]*)$/, ' or $1') + '. Which suits?'); chips(times.map(t12));
-          call.flow = async (a) => { const pick = times.find((m) => a.toLowerCase().replace(/\s/g, '').indexOf(t12(m).replace(/\s/g, '')) >= 0) || times[0]; call.flow = null; return askName((nm) => confirmBooking({ kind: 'restaurant', bdate: ymd(d), btime: hhmm(pick), party: p }, nm, 'a table for ' + p + ', ' + dayLabel(d).toLowerCase() + ' at ' + t12(pick))); };
+          if (!times.length) { await agent('Sorry, we’re full ' + dayWords(d) + '. Another day?'); return askDay('Which day suits you?', go); }
+          await agent('For ' + p + ' ' + dayWords(d) + ', I have ' + times.map(t12).join(', ').replace(/, ([^,]*)$/, ' or $1') + '. Which suits?'); chips(times.map(t12));
+          call.flow = async (a) => { const pick = times.find((m) => a.toLowerCase().replace(/\s/g, '').indexOf(t12(m).replace(/\s/g, '')) >= 0) || times[0]; call.flow = null; return askName((nm) => confirmBooking({ kind: 'restaurant', bdate: ymd(d), btime: hhmm(pick), party: p }, nm, 'a table for ' + p + ', ' + dayWords(d) + ' at ' + t12(pick))); };
         };
         const d0 = pickDay(t); if (d0) return go(d0);
         return askDay('What day would you like?', go);
@@ -16685,7 +16720,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
           call.flow = async (b) => {
             const win = /after|pm/i.test(b) ? 'pm' : 'am'; call.flow = null;
             const ask = async () => { if (suburb) return done(suburb); await agent('And which suburb are you in?'); call.flow = async (c) => { call.flow = null; return done(c.replace(/^(in|at)\s+/i, '').trim()); }; };
-            const done = (sub) => askName((nm) => confirmBooking({ kind: 'trade', bdate: ymd(d), bwin: win, job, address: sub, status: 'requested' }, nm, job.toLowerCase() + ', ' + dayLabel(d).toLowerCase() + ' ' + (win === 'am' ? 'morning' : 'afternoon') + (sub ? ' in ' + sub : '')));
+            const done = (sub) => askName((nm) => confirmBooking({ kind: 'trade', bdate: ymd(d), bwin: win, job, address: sub, status: 'requested' }, nm, job.toLowerCase() + ', ' + dayWords(d) + ' ' + (win === 'am' ? 'in the morning' : 'in the afternoon') + (sub ? ', in ' + sub : '')));
             return ask();
           };
         });
