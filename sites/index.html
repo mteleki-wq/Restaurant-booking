@@ -37,6 +37,7 @@ body{min-height:100vh}
 </style>
 </head>
 <body>
+<noscript><p class="wb-nojs" style="font:16px/1.6 system-ui,sans-serif;padding:24px;max-width:640px;margin:0 auto">This website needs JavaScript. A plain-text copy of every website made with the Webescapade Site Builder — business details, opening hours, services and prices — is at <a href="https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/sites-text">this list</a>. Each one has its own link.</p></noscript>
 <div id="site"><div class="ld"><i></i></div></div>
 <script>
 /* =====================================================================
@@ -3006,6 +3007,12 @@ body{min-height:100vh}
     const grow = () => { if (w && WB.growSection) WB.growSection(w); };
     const deluxeUrl = WB.bookingUrl && WB.bookingUrl(site.booking || {});
     const title = R ? 'Book a table' : 'Book a job';
+    // no-show protection: a deposit, or a card on file (the server decides; this only explains it)
+    const bkPay = () => { const p = c.pay || {}; if (!(R || SL) || ['deposit', 'card'].indexOf(p.mode) < 0) return null; const a = Math.round(Math.max(0, Math.min(1000, p.amt == null || p.amt === '' ? (R ? 20 : 30) : +p.amt || 0)) * 100); if (!a) return null; if (R && +p.minParty > 1 && st.party < +p.minParty) return null; const h = p.refundH == null || p.refundH === '' || !(+p.refundH >= 0) ? 24 : Math.round(+p.refundH); return { mode: p.mode, cents: a * (R && p.per !== 'booking' ? st.party : 1), h }; };
+    const bkMoney = (x) => '$' + (x % 100 ? (x / 100).toFixed(2) : x / 100);
+    const bkHrs = (h) => h % 24 === 0 && h >= 24 ? (h === 24 ? '24 hours' : h / 24 + ' days') : h + ' hour' + (h === 1 ? '' : 's');
+    const bkPayNote = (P) => !P ? '' : '<div class="wb-bkf-pay"><span aria-hidden="true">🔒</span><p>' + (P.mode === 'deposit' ? '<b>A ' + bkMoney(P.cents) + ' deposit secures your booking.</b> It comes off your bill. Cancel at least ' + bkHrs(P.h) + ' before for a full refund.'
+      : '<b>We’ll ask for a card to hold your booking.</b> Nothing is charged now. A ' + bkMoney(P.cents) + ' fee applies only if you don’t come, or cancel less than ' + bkHrs(P.h) + ' before.') + ' <small>' + (P.mode === 'deposit' ? 'Secure payment by Stripe on the next screen.' : 'You add your card securely with Stripe on the next screen.') + '</small></p></div>';
 
     // still picture in the editor
     if (ctx.editor || ctx.thumb) {
@@ -3111,8 +3118,9 @@ body{min-height:100vh}
           '<input name="company" tabindex="-1" autocomplete="off" class="wb-bkf-hp" aria-hidden="true">' +
           (c.optin !== false ? '<label class="wb-bkf-opt"><input type="checkbox" name="optin"><span>Keep me posted with news and offers</span></label>' : '') +
           (BDAY ? '<div class="wb-bkf-l wb-bkf-bd">Birthday <i>(optional, for a birthday treat)</i><div class="wb-bkf-row"><select name="bdd" aria-label="Day"><option value="">Day</option>' + Array.from({ length: 31 }, (_, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + (i + 1) + '</option>').join('') + '</select><select name="bdm" aria-label="Month"><option value="">Month</option>' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + m + '</option>').join('') + '</select></div></div>' : '') +
+          bkPayNote(bkPay()) +
           (st.err ? '<p class="wb-bkf-err" role="alert">' + esc(st.err) + '</p>' : '') +
-          '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Booking…' : esc(c.btn || (R ? 'Book a table' : SL ? 'Book now' : 'Request a booking'))) + '</button>' +
+          '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? (bkPay() ? 'Opening secure payment…' : 'Booking…') : bkPay() ? (bkPay().mode === 'deposit' ? 'Continue to pay the deposit' : 'Continue to add a card') : esc(c.btn || (R ? 'Book a table' : SL ? 'Book now' : 'Request a booking'))) + '</button>' +
           (R || SL ? '' : '<p class="wb-bkf-muted wb-bkf-small">This is a request. We’ll confirm your booking by email.</p>') + '</form></div>';
         box.innerHTML = h;
         const f = box.querySelector('form');
@@ -3161,6 +3169,7 @@ body{min-height:100vh}
         : new Promise((res) => setTimeout(() => res({ ok: true, ref: 'PREVIEW', staff_name: SL && st.staff === 'any' && team[0] ? team[0].name : null }), 600));
       go.then((r) => {
         st.busy = false;
+        if (r && r.ok && r.pay_url && /^https:\/\/checkout\.stripe\.com\//.test(r.pay_url)) { st.busy = true; draw(); location.href = r.pay_url; return; }
         if (r && r.ok) { st.email = F.email; st.ref = r.ref; st.doneWith = r.staff_name || ''; st.step = 'done'; st.form = null; return draw(); }
         st.err = (r && r.error) || 'Sorry, that didn’t work. Please try again.';
         if (r && r.full) { st.step = 'pick'; st.time = null; st.win = null; load(st.from); return; }
@@ -3187,6 +3196,7 @@ body{min-height:100vh}
   };
 
   WB.BOOKFORM_CSS = `
+.wb-bkf-pay{display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--bk-acc) 10%,transparent);border:1px solid color-mix(in srgb,var(--bk-acc) 30%,transparent);font-size:14px;line-height:1.5}.wb-bkf-pay p{margin:0}.wb-bkf-pay small{display:block;opacity:.7;margin-top:3px}
 .wb-bkf{display:block;color:var(--bk-fg);font-family:var(--f-body)}
 .wb-bkf-card{background:var(--bk-card);border-radius:var(--bk-r);padding:26px;box-shadow:0 18px 50px -24px rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--bk-mut) 22%,transparent)}
 .wb-bkf-l{display:block;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--bk-mut);margin:0 0 8px}
@@ -4489,6 +4499,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       if (i.menuPage) ld.hasMenu = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'p=' + encodeURIComponent(i.menuPage);
       if (i.booking === 'restaurant') ld.acceptsReservations = true;
     }
+    if (i.booking) ld.potentialAction = { '@type': 'ReserveAction', target: { '@type': 'EntryPoint', urlTemplate: url, actionPlatform: ['https://schema.org/DesktopWebPlatform', 'https://schema.org/MobileWebPlatform'] }, name: i.booking === 'trade' ? 'Request a booking' : i.booking === 'salon' ? 'Book an appointment' : 'Book a table' };
     if (i.area) ld.areaServed = i.area.split(/\s*[,;\n]\s*/).filter(Boolean).slice(0, 20);
     return ld;
   };
@@ -4507,6 +4518,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       { ok: !!i.description, title: 'Description', how: 'Write one or two sentences about your business under <b>Search engines</b>.' },
       { ok: photo, title: 'A main photo', how: 'Put a photo of your business, food or work near the top of your home page.' },
       { ok: !!(row && row.published_at) && !st.noindex, title: 'Published and visible to Google', how: st.noindex ? 'Untick “Hide this website from Google”, then press Publish.' : 'Press <b>Publish</b>.' },
+      { ok: !!(row && row.published_at) && !st.noindex && !!i.description, title: 'Readable by AI search', how: 'AI assistants like ChatGPT, Claude and Perplexity can read a plain-text copy we keep of your published website, even though they don’t run its animations. It needs a <b>Description</b> and <b>Publish</b>.' + (row && row.slug && row.published_at && !st.noindex ? ' <a href="https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/sites-text?s=' + encodeURIComponent(row.slug) + '" target="_blank" rel="noopener">See what they read ↗</a>' : '') },
       { ok: !!clean(rv.url, 400), title: 'Your Google review link', how: 'Paste it under <b>Reviews</b> below. Your Reviews block and review emails use it.' },
       { ok: !!(row && row.domain), title: 'Your own web address', how: plan === 'platinum' ? 'Optional. Connect it with <b>🌐 Web address</b> on your website card.' : 'Optional, with Platinum.', optional: true }
     ];
@@ -5973,6 +5985,8 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
     setMeta('property', 'og:image', img);
     setMeta('name', 'twitter:card', img ? 'summary_large_image' : 'summary');
     if (st.noindex || /^wbtest/.test(data.slug || '')) { setMeta('name', 'robots', 'noindex'); return; }
+    // a plain-text copy for AI search (ChatGPT, Claude, Perplexity…)
+    if (data.slug) headTag('link[rel=alternate][type="text/markdown"]', () => { const l = document.createElement('link'); l.rel = 'alternate'; l.type = 'text/markdown'; l.title = 'Plain-text copy for AI assistants'; return l; }).href = 'https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/sites-text?s=' + encodeURIComponent(data.slug);
     // what Google reads about the business: type, phone, address, hours, social links (schema.org)
     if (WB.siteLd) {
       const home = (fixed ? fixed.href : canon).replace(/([?&])p=[^&]*(&|$)/, (m0, a, b) => (b ? a : '')).replace(/[?&]$/, '');

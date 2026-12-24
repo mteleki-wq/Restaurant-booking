@@ -810,6 +810,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 @media(max-width:640px){.hr-grid{grid-template-columns:1fr}}
 .hub-roster a.btn{text-decoration:none}
 
+.bk-pay{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#eef6ee;color:#2e6b34}.bk-pay.wait{background:#fff5e0;color:#8a5a00}.bk-pay.card{background:#eeedfb;color:#4a3fb5}.bk-pay.off{background:#f1f0f4;color:#76738a}
 </style>
 </head>
 <body>
@@ -3780,6 +3781,12 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
     const grow = () => { if (w && WB.growSection) WB.growSection(w); };
     const deluxeUrl = WB.bookingUrl && WB.bookingUrl(site.booking || {});
     const title = R ? 'Book a table' : 'Book a job';
+    // no-show protection: a deposit, or a card on file (the server decides; this only explains it)
+    const bkPay = () => { const p = c.pay || {}; if (!(R || SL) || ['deposit', 'card'].indexOf(p.mode) < 0) return null; const a = Math.round(Math.max(0, Math.min(1000, p.amt == null || p.amt === '' ? (R ? 20 : 30) : +p.amt || 0)) * 100); if (!a) return null; if (R && +p.minParty > 1 && st.party < +p.minParty) return null; const h = p.refundH == null || p.refundH === '' || !(+p.refundH >= 0) ? 24 : Math.round(+p.refundH); return { mode: p.mode, cents: a * (R && p.per !== 'booking' ? st.party : 1), h }; };
+    const bkMoney = (x) => '$' + (x % 100 ? (x / 100).toFixed(2) : x / 100);
+    const bkHrs = (h) => h % 24 === 0 && h >= 24 ? (h === 24 ? '24 hours' : h / 24 + ' days') : h + ' hour' + (h === 1 ? '' : 's');
+    const bkPayNote = (P) => !P ? '' : '<div class="wb-bkf-pay"><span aria-hidden="true">🔒</span><p>' + (P.mode === 'deposit' ? '<b>A ' + bkMoney(P.cents) + ' deposit secures your booking.</b> It comes off your bill. Cancel at least ' + bkHrs(P.h) + ' before for a full refund.'
+      : '<b>We’ll ask for a card to hold your booking.</b> Nothing is charged now. A ' + bkMoney(P.cents) + ' fee applies only if you don’t come, or cancel less than ' + bkHrs(P.h) + ' before.') + ' <small>' + (P.mode === 'deposit' ? 'Secure payment by Stripe on the next screen.' : 'You add your card securely with Stripe on the next screen.') + '</small></p></div>';
 
     // still picture in the editor
     if (ctx.editor || ctx.thumb) {
@@ -3885,8 +3892,9 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
           '<input name="company" tabindex="-1" autocomplete="off" class="wb-bkf-hp" aria-hidden="true">' +
           (c.optin !== false ? '<label class="wb-bkf-opt"><input type="checkbox" name="optin"><span>Keep me posted with news and offers</span></label>' : '') +
           (BDAY ? '<div class="wb-bkf-l wb-bkf-bd">Birthday <i>(optional, for a birthday treat)</i><div class="wb-bkf-row"><select name="bdd" aria-label="Day"><option value="">Day</option>' + Array.from({ length: 31 }, (_, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + (i + 1) + '</option>').join('') + '</select><select name="bdm" aria-label="Month"><option value="">Month</option>' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => '<option value="' + String(i + 1).padStart(2, '0') + '">' + m + '</option>').join('') + '</select></div></div>' : '') +
+          bkPayNote(bkPay()) +
           (st.err ? '<p class="wb-bkf-err" role="alert">' + esc(st.err) + '</p>' : '') +
-          '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Booking…' : esc(c.btn || (R ? 'Book a table' : SL ? 'Book now' : 'Request a booking'))) + '</button>' +
+          '<button type="submit" class="wb-bkf-go"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? (bkPay() ? 'Opening secure payment…' : 'Booking…') : bkPay() ? (bkPay().mode === 'deposit' ? 'Continue to pay the deposit' : 'Continue to add a card') : esc(c.btn || (R ? 'Book a table' : SL ? 'Book now' : 'Request a booking'))) + '</button>' +
           (R || SL ? '' : '<p class="wb-bkf-muted wb-bkf-small">This is a request. We’ll confirm your booking by email.</p>') + '</form></div>';
         box.innerHTML = h;
         const f = box.querySelector('form');
@@ -3935,6 +3943,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
         : new Promise((res) => setTimeout(() => res({ ok: true, ref: 'PREVIEW', staff_name: SL && st.staff === 'any' && team[0] ? team[0].name : null }), 600));
       go.then((r) => {
         st.busy = false;
+        if (r && r.ok && r.pay_url && /^https:\/\/checkout\.stripe\.com\//.test(r.pay_url)) { st.busy = true; draw(); location.href = r.pay_url; return; }
         if (r && r.ok) { st.email = F.email; st.ref = r.ref; st.doneWith = r.staff_name || ''; st.step = 'done'; st.form = null; return draw(); }
         st.err = (r && r.error) || 'Sorry, that didn’t work. Please try again.';
         if (r && r.full) { st.step = 'pick'; st.time = null; st.win = null; load(st.from); return; }
@@ -3961,6 +3970,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   };
 
   WB.BOOKFORM_CSS = `
+.wb-bkf-pay{display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--bk-acc) 10%,transparent);border:1px solid color-mix(in srgb,var(--bk-acc) 30%,transparent);font-size:14px;line-height:1.5}.wb-bkf-pay p{margin:0}.wb-bkf-pay small{display:block;opacity:.7;margin-top:3px}
 .wb-bkf{display:block;color:var(--bk-fg);font-family:var(--f-body)}
 .wb-bkf-card{background:var(--bk-card);border-radius:var(--bk-r);padding:26px;box-shadow:0 18px 50px -24px rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--bk-mut) 22%,transparent)}
 .wb-bkf-l{display:block;font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--bk-mut);margin:0 0 8px}
@@ -5263,6 +5273,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       if (i.menuPage) ld.hasMenu = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'p=' + encodeURIComponent(i.menuPage);
       if (i.booking === 'restaurant') ld.acceptsReservations = true;
     }
+    if (i.booking) ld.potentialAction = { '@type': 'ReserveAction', target: { '@type': 'EntryPoint', urlTemplate: url, actionPlatform: ['https://schema.org/DesktopWebPlatform', 'https://schema.org/MobileWebPlatform'] }, name: i.booking === 'trade' ? 'Request a booking' : i.booking === 'salon' ? 'Book an appointment' : 'Book a table' };
     if (i.area) ld.areaServed = i.area.split(/\s*[,;\n]\s*/).filter(Boolean).slice(0, 20);
     return ld;
   };
@@ -5281,6 +5292,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       { ok: !!i.description, title: 'Description', how: 'Write one or two sentences about your business under <b>Search engines</b>.' },
       { ok: photo, title: 'A main photo', how: 'Put a photo of your business, food or work near the top of your home page.' },
       { ok: !!(row && row.published_at) && !st.noindex, title: 'Published and visible to Google', how: st.noindex ? 'Untick “Hide this website from Google”, then press Publish.' : 'Press <b>Publish</b>.' },
+      { ok: !!(row && row.published_at) && !st.noindex && !!i.description, title: 'Readable by AI search', how: 'AI assistants like ChatGPT, Claude and Perplexity can read a plain-text copy we keep of your published website, even though they don’t run its animations. It needs a <b>Description</b> and <b>Publish</b>.' + (row && row.slug && row.published_at && !st.noindex ? ' <a href="https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/sites-text?s=' + encodeURIComponent(row.slug) + '" target="_blank" rel="noopener">See what they read ↗</a>' : '') },
       { ok: !!clean(rv.url, 400), title: 'Your Google review link', how: 'Paste it under <b>Reviews</b> below. Your Reviews block and review emails use it.' },
       { ok: !!(row && row.domain), title: 'Your own web address', how: plan === 'platinum' ? 'Optional. Connect it with <b>🌐 Web address</b> on your website card.' : 'Optional, with Platinum.', optional: true }
     ];
@@ -10048,6 +10060,7 @@ WB.AI_DEMO_PLAN = function (a) {
       async reviewTest() { return { to: 'you (demo mode: nothing is sent)' }; },
       async autoTest() { return { to: 'you (demo mode: nothing is sent)' }; },
       async bookDelete(row, id) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]').filter((x) => x.id !== id); localStorage.setItem(k, JSON.stringify(a)); return true; },
+      async bookNoshow(row, id) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.pay_status = 'charged'; b.noshow_charged_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, demo: true }; },
       async bookDecide(row, id, decision) { const k = 'wb.bk.' + row.id; const a = JSON.parse(localStorage.getItem(k) || '[]'); const b = a.find((x) => x.id === id); if (b) { b.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[decision]; b.decided_at = new Date().toISOString(); } localStorage.setItem(k, JSON.stringify(a)); return { ok: true, emailed: true }; },
       tables(row) { return WB.tablesLocal(row); },
       async domains() { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf('wb.domain.') === 0) { try { const v = JSON.parse(localStorage.getItem(k)); out.push({ site: k.slice(10), domain: v.domain, status: v.status }); } catch (e) { /* skip */ } } } return out; },
@@ -10131,6 +10144,10 @@ WB.AI_DEMO_PLAN = function (a) {
     async reviewTest(body) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify(Object.assign({ action: 'review_test' }, body)) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'The test didn’t send. Please try again.'); return j;
+    },
+    async bookNoshow(row, id) {
+      const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify({ action: 'noshow', id }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'That didn’t work. Please try again.'); return j;
     },
     async bookDecide(row, id, decision) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-booking', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (await this.token()) }, body: JSON.stringify({ action: 'decide', id, decision }) });
@@ -13169,6 +13186,7 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'salsvdel') return change(() => { S.site.salon.services.splice(+b.dataset.i, 1); });
       if (a === 'qqqr' && f && (f.el.c || {}).kind === 'salon') return qrPoster(S.row, S.site, { hash: '#queue', h: 'Scan to join the queue', p: 'Choose your nail tech and we’ll let<br>you know on your phone when it’s your turn.', title: 'Your queue QR code', note: 'Print it for your door, front desk or window. It opens your published website at the queue. Publish first so the queue is live.' });
       if (a === 'qqqr') return qrPoster(S.row, S.site, { hash: '#queue', h: 'Scan to join the queue', p: 'Put your name down and we’ll let<br>you know when your table is ready.', title: 'Your queue QR code', note: 'Print it for your door, counter or window. It opens your published website at the queue. Publish first so the queue is live.' });
+      if (a === 'bkremtest') { (async () => { try { const r = await Store.autoTest({ action: 'remind_test', site: S.site.name, kind: (WB.bkCfg((f && f.el && f.el.c) || {})).kind }); toast(r && r.to ? 'Test reminder sent to ' + r.to + '. Look in spam the first time.' : 'Test sent.', 'ok', 6000); } catch (e) { toast(e.message, 'bad', 5000); } })(); return; }
       if (a === 'bkpreview') { const pb = $('[data-a="preview"]', root); if (pb) pb.click(); return; }
       if (a === 'bklist') return WB.openBookings(S.row);
       if (a === 'desk') return WB.openDesk(S.row);
@@ -13812,6 +13830,23 @@ WB.AI_DEMO_PLAN = function (a) {
             row('Bookings open (days ahead)', C.num('el', 'c.ahead', c.ahead, { min: 1, max: 180 })) +
             row('Area you cover (optional)', C.text('el', 'c.area', c.area, 'We work across Sydney’s Inner West.'));
         }
+        if (R || c.kind === 'salon') {
+          const py = c.pay || {}, pm = ['deposit', 'card'].indexOf(py.mode) >= 0 ? py.mode : 'off', sst = S.shopStatus;
+          g += '<div class="i-bkblk"><label class="i-lab">No-show protection</label>' + C.seg('el', 'c.pay.mode', pm, [['off', 'Off'], ['deposit', 'Deposit'], ['card', 'Card on file']]);
+          if (pm !== 'off') {
+            g += '<p class="i-note" style="margin:8px 0">' + (pm === 'deposit' ? 'Customers pay a deposit with Stripe to confirm the booking. It goes to your Stripe account and comes off their bill. If they cancel in time, it’s refunded automatically. If you cancel, it’s always refunded.'
+                : 'Customers add a card with Stripe to confirm the booking. Nothing is charged. If they don’t come, or cancel late, press <b>Charge no-show fee</b> in your bookings.') + ' Unpaid bookings are released after 30 minutes.</p>' +
+              row(pm === 'deposit' ? 'Deposit ($)' : 'No-show fee ($)', C.num('el', 'c.pay.amt', py.amt == null || py.amt === '' ? (R ? 20 : 30) : py.amt, { min: 1, max: 1000 })) +
+              (R ? row('Charged', C.seg('el', 'c.pay.per', py.per === 'booking' ? 'booking' : 'person', [['person', 'Per guest'], ['booking', 'Per booking']])) + row('Only for groups of', C.num('el', 'c.pay.minParty', py.minParty == null ? 1 : py.minParty, { min: 1, max: 50 })) : '') +
+              row(pm === 'deposit' ? 'Free cancellation up to (hours before)' : 'Fee if cancelled less than (hours before)', C.num('el', 'c.pay.refundH', py.refundH == null ? 24 : py.refundH, { min: 0, max: 168 })) +
+              (sst && sst.charges_enabled ? '<p class="bk-st">✓ Stripe is connected' + (sst.demo ? ' (demo)' : '') + '. Money goes straight to your Stripe account.</p>'
+                : sst ? '<p class="bk-st bad">Connect Stripe in the <b>Shop</b> tab first. Until then, bookings go through without a ' + (pm === 'deposit' ? 'deposit' : 'card') + '.</p>'
+                : '<p class="bk-st">Uses the Stripe account you connect in the <b>Shop</b> tab. Without it, bookings go through without a ' + (pm === 'deposit' ? 'deposit' : 'card') + '.</p>');
+          }
+          g += '</div>';
+        }
+        g += '<div class="i-bkblk"><label class="i-lab">Reminders</label>' + C.chk('el', 'c.remind', c.remind === true, 'Email a reminder the day before') +
+          (c.remind === true ? '<p class="i-note" style="margin:6px 0 4px">Sent from 9am the day before, with a button to cancel, so you get the spot back in time. <button type="button" class="btn sm ghost" data-ia="bkremtest">Send me a test</button></p>' : '') + '</div>';
         g += row('Closed dates', C.text('el', 'c.closed', c.closed, '2026-12-25, 2026-12-26')) +
           row('Button text', C.text('el', 'c.btn', c.btn, R ? 'Book a table' : c.kind === 'salon' ? 'Book now' : 'Request a booking')) +
           C.chk('el', 'c.optin', c.optin !== false, 'Show “Keep me posted” tick box') +
@@ -15025,7 +15060,12 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
   const parseD = (s) => { const p = String(s).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], 12); };
   const t12 = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return t || ''; const h = +m[1]; return ((h + 11) % 12 + 1) + ':' + m[2] + ' ' + (h < 12 ? 'am' : 'pm'); };
   const dayName = (s) => parseD(s).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
-  const STATUS = { confirmed: ['Confirmed', 'ok'], requested: ['Request', 'req'], declined: ['Declined', 'off'], cancelled: ['Cancelled', 'off'] };
+  const STATUS = { confirmed: ['Confirmed', 'ok'], requested: ['Request', 'req'], declined: ['Declined', 'off'], cancelled: ['Cancelled', 'off'], awaiting: ['Awaiting payment', 'req'] };
+  WB.bkMoney = (x) => '$' + (x % 100 ? (x / 100).toFixed(2) : x / 100);
+  WB.bkPayTag = (b) => { const c = +b.pay_cents || 0; if (!c) return ''; const m = WB.bkMoney(c);
+    const t = { paid: ['💳 ' + m + ' deposit paid', 'ok'], awaiting: [b.pay_mode === 'card' ? '⏳ Adding card' : '⏳ Paying ' + m + ' deposit', 'wait'], card: ['💳 Card on file · ' + m + ' no-show fee', 'card'], charged: ['💳 ' + m + ' no-show fee charged', 'ok'], refunded: ['↩ ' + WB.bkMoney(+b.refunded_cents || c) + ' deposit refunded', 'off'], unpaid: ['Not paid · released', 'off'] }[b.pay_status];
+    return t ? '<span class="bk-pay ' + t[1] + '">' + t[0] + '</span>' : ''; };
+  WB.bkCanNoshow = (b, today) => b.pay_status === 'card' && !b.noshow_charged_at && ((b.status === 'confirmed' && b.bdate <= today) || (b.status === 'cancelled' && b.cancelled_by === 'customer'));
 
   WB.BK_DEMO = function () {
     const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return ymd(x); };
@@ -15075,14 +15115,14 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
         '<div class="bkm-c2">' + (b.phone ? '<a href="tel:' + esc(String(b.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(b.phone) + '</a>' : '') + (b.email ? '<a href="mailto:' + esc(b.email) + '">✉️ ' + esc(b.email) + '</a>' : '') + '</div>' +
         (b.address ? '<div class="bkm-x">📍 <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.address) + '">' + esc(b.address) + '</a></div>' : '') +
         (b.details ? '<div class="bkm-x">“' + esc(b.details) + '”</div>' : '') +
-        (b.marketing_ok ? '<div class="bkm-x bkm-ok">✓ Happy to get news and offers</div>' : '') + '</div>' +
-        '<div class="bkm-a">' + (live ? (b.status === 'requested' ? '<button class="btn sm pri" data-d="accept" data-id="' + esc(b.id) + '">Accept</button><button class="btn sm" data-d="decline" data-id="' + esc(b.id) + '">Decline</button>' : '<button class="btn sm danger" data-d="cancel" data-id="' + esc(b.id) + '">Cancel</button>') : '') + '<button class="btn sm ghost bk-del" data-d="delete" data-id="' + esc(b.id) + '" title="Delete this booking">🗑 Delete</button>' + '</div></div>';
+        (b.marketing_ok ? '<div class="bkm-x bkm-ok">✓ Happy to get news and offers</div>' : '') + (b.pay_cents ? '<div class="bkm-x">' + WB.bkPayTag(b) + '</div>' : '') + '</div>' +
+        '<div class="bkm-a">' + (WB.bkCanNoshow(b, today) ? '<button class="btn sm" data-d="noshow" data-id="' + esc(b.id) + '">💳 Charge ' + WB.bkMoney(+b.pay_cents) + ' no-show fee</button>' : '') + (live ? (b.status === 'requested' ? '<button class="btn sm pri" data-d="accept" data-id="' + esc(b.id) + '">Accept</button><button class="btn sm" data-d="decline" data-id="' + esc(b.id) + '">Decline</button>' : '<button class="btn sm danger" data-d="cancel" data-id="' + esc(b.id) + '">Cancel</button>') : '') + '<button class="btn sm ghost bk-del" data-d="delete" data-id="' + esc(b.id) + '" title="Delete this booking">🗑 Delete</button>' + '</div></div>';
     }
     function draw() {
       counts();
       let L = list;
       if (tab === 'req') L = list.filter((b) => b.status === 'requested' && b.bdate >= today);
-      else if (tab === 'up') L = list.filter((b) => (b.status === 'confirmed' || b.status === 'requested') && b.bdate >= today);
+      else if (tab === 'up') L = list.filter((b) => (b.status === 'confirmed' || b.status === 'requested' || b.status === 'awaiting') && b.bdate >= today);
       else L = list.filter((b) => b.bdate < today || b.status === 'declined' || b.status === 'cancelled').reverse();
       if (!L.length) { body.innerHTML = '<p class="muted bkm-empty">' + (tab === 'req' ? 'No requests waiting. New job requests appear here, and you get an email for each one.' : tab === 'up' ? 'No upcoming bookings yet. When customers book through your website they appear here, and you get an email.' : 'Nothing here yet.') + '</p>'; return; }
       const groups = {};
@@ -15096,12 +15136,19 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
       const b = e.target.closest('[data-d]'); if (!b) return;
       const d = b.dataset.d, bk = list.find((x) => x.id === b.dataset.id); if (!bk) return;
       if (d === 'delete') { if (await WB.deleteBooking(row, bk)) { list = list.filter((x) => x !== bk); draw(); } return; }
+      if (d === 'noshow') {
+        if (!(await confirmBox('Charge the no-show fee?', WB.bkMoney(+bk.pay_cents) + ' will be charged to the card ' + bk.name + ' added when booking. This can’t be undone here (you can refund it in Stripe).', 'Charge ' + WB.bkMoney(+bk.pay_cents), true))) return;
+        b.disabled = true;
+        try { await Store.bookNoshow(row, bk.id); bk.pay_status = 'charged'; bk.noshow_charged_at = new Date().toISOString(); draw(); toast('Charged ' + WB.bkMoney(+bk.pay_cents) + '. It goes to your Stripe account.', 'ok', 5000); }
+        catch (err) { toast(err.message, 'bad', 7000); b.disabled = false; }
+        return;
+      }
       const q = { accept: ['Accept this booking?', bk.name + ' will get an email confirming it.', 'Accept', false],
         decline: ['Decline this request?', bk.name + ' will get an email saying you can’t take it, and asking them to choose another time.', 'Decline', true],
-        cancel: ['Cancel this booking?', bk.name + ' will get an email saying the booking has been cancelled.', 'Cancel booking', true] }[d];
+        cancel: ['Cancel this booking?', bk.name + ' will get an email saying the booking has been cancelled.' + (bk.pay_status === 'paid' ? ' Their ' + WB.bkMoney(+bk.pay_cents) + ' deposit is refunded in full.' : ''), 'Cancel booking', true] }[d];
       if (!(await confirmBox(q[0], q[1], q[2], q[3]))) return;
       b.disabled = true;
-      try { const r = await Store.bookDecide(row, bk.id, d); bk.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[d]; draw(); toast(r.emailed === false ? 'Saved — but the email couldn’t be sent. Please contact the customer.' : 'Done — ' + bk.name + ' has been emailed.', r.emailed === false ? 'bad' : 'ok', 5000); }
+      try { const r = await Store.bookDecide(row, bk.id, d); bk.status = { accept: 'confirmed', decline: 'declined', cancel: 'cancelled' }[d]; draw(); if (r.refunded) bk.pay_status = 'refunded'; toast(r.emailed === false ? 'Saved — but the email couldn’t be sent. Please contact the customer.' : 'Done — ' + bk.name + ' has been emailed.' + (r.refunded ? ' Their ' + WB.bkMoney(r.refunded) + ' deposit was refunded.' : ''), r.emailed === false ? 'bad' : 'ok', 5000); }
       catch (err) { toast(err.message, 'bad', 5000); b.disabled = false; }
     });
     async function load() {
@@ -15379,6 +15426,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
         '<div class="fd-d"><div><b>' + esc(b.name) + '</b> · ' + what + (isNew ? '<span class="fd-new">NEW</span>' : '') + (req ? '<span class="fd-rq">Request</span>' : '') + '</div>' +
         (b.details ? '<div class="fd-n">“' + esc(b.details) + '”</div>' : '') +
         (b.address ? '<div class="fd-n">📍 ' + esc(b.address) + '</div>' : '') +
+        (b.pay_cents ? '<div class="fd-n">' + WB.bkPayTag(b) + '</div>' : '') +
         '<div class="fd-c">' + phone + '<span class="bkm-ref">#' + esc(b.ref || '') + '</span></div></div>' +
         '<div class="fd-a">' + (req ? '<button class="btn sm pri" data-bk="accept" data-id="' + esc(b.id) + '">Accept</button><button class="btn sm" data-bk="decline" data-id="' + esc(b.id) + '">Decline</button>' : '<button class="btn sm" data-bk="cancel" data-id="' + esc(b.id) + '">Cancel</button>') + '<button class="btn sm ghost" data-bk="delete" data-id="' + esc(b.id) + '" title="Delete this booking">🗑 Delete</button></div>' +
         '</div>';
