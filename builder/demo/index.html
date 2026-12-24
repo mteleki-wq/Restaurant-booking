@@ -10378,7 +10378,7 @@ WB.AI_DEMO_PLAN = function (a) {
       const c = frag('<div class="scard"><div class="thumb"><div class="tpv"></div><span class="tletter">' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</span><small class="' + (r.published_at ? 'live' : '') + '">' + (r.published_at ? '● LIVE' : 'DRAFT') + '</small></div>' +
         '<div class="meta"><b>' + esc(r.name) + '</b><span>/' + esc(r.slug) + ' · edited ' + new Date(r.updated_at).toLocaleDateString() + '</span></div>' +
         '<div class="acts"><button class="btn sm pri" data-a="edit">' + I('edit') + 'Edit</button>' + (r.published_at ? '<button class="btn sm" data-a="view">' + I('ext') + 'View</button>' : '') +
-        (WB.siteHas && (WB.siteHas(r).bk || WB.siteHas(r).q) ? '<button class="btn sm desk" data-a="desk" title="Bookings and the queue, live, on one screen">🛎 Front desk</button>' : '') + '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + '<button class="btn sm" data-a="roster" title="Staff roster with a Fair Work pay check">' + I('cal') + 'Staff roster</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"loyalty"') >= 0 ? '<button class="btn sm" data-a="loyalty" title="Add stamps to guests’ loyalty cards">⭐ Loyalty</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
+        (WB.siteHas && (WB.siteHas(r).bk || WB.siteHas(r).q) ? '<button class="btn sm desk" data-a="desk" title="Bookings and the queue, live, on one screen">🛎 Front desk</button>' : '') + '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + '<button class="btn sm" data-a="roster" title="Staff roster with a Fair Work pay check">' + I('cal') + 'Staff roster</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"loyalty"') >= 0 ? '<button class="btn sm" data-a="loyalty" title="Add stamps to guests’ loyalty cards">⭐ Loyalty</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="phone" title="AI phone agent: coming soon, try the simulation">📞 Phone agent</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
       c.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-a]'); const a = b ? b.dataset.a : (ev.target.closest('.thumb') ? 'edit' : null);
         if (a === 'edit') openEditor(r.id);
@@ -10388,6 +10388,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (a === 'desk') WB.openDesk(r);
         if (a === 'queue') WB.openQueue(r);
         if (a === 'loyalty') WB.openLoyalty(r);
+        if (a === 'phone') WB.openPhone(r);
         if (a === 'tables') WB.openTables(r);
         if (a === 'domain') WB.openDomain(r);
         if (a === 'hub') WB.openHub(r);
@@ -14208,7 +14209,7 @@ WB.AI_DEMO_PLAN = function (a) {
       }
       if (o === 'desk') return openDeskPage(r.id);
       await showDashboard();
-      if (o === 'hub') WB.openHub(r); else if (o === 'roster') WB.openHub(r, 'roster'); else if (o === 'loyalty') WB.openLoyalty(r); else if (o === 'tables') WB.openTables(r); else if (o === 'bookings') WB.openBookings(r); else if (o === 'queue') WB.openQueue(r);
+      if (o === 'hub') WB.openHub(r); else if (o === 'roster') WB.openHub(r, 'roster'); else if (o === 'loyalty') WB.openLoyalty(r); else if (o === 'tables') WB.openTables(r); else if (o === 'bookings') WB.openBookings(r); else if (o === 'queue') WB.openQueue(r); else if (o === 'phone' || o === 'calls') WB.openPhone(r, o === 'calls' ? 'calls' : 'try');
       return;
     }
     try {
@@ -16242,6 +16243,629 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     if (/domain|web address|own address|\.com|www/.test(q)) return { reply: 'On **Your websites**, press **🌐 Web address** on your website’s card (or **Connect my web address** in the editor’s **Platinum** tab). Type the address you bought, add the one record it shows where you bought it, then press **Check now**.', actions: ['domain'], lessons: [20] };
     if (/photo|picture|image/.test(q)) return { reply: 'Click the photo on the page, then **Replace** to change it, or **✨ Enhance photo** to make it look its best.', actions: ['enhance'], lessons: [13] };
     return { reply: 'I’m not sure about that one. Press **Send to Marc** and he’ll help you directly.', handoff: true };
+  };
+})();
+
+</script>
+<script>
+/* =====================================================================
+   Webescapade Site Builder — AI phone agent (simulation, coming soon).
+   Dashboard → 📞 Phone agent. Tabs: Try a call · Calls · Set up · Get it.
+   Everything here runs in the browser: the agent reads the website (hours,
+   address, services, booking rules) and talks through a call. No phone
+   number is connected yet. In the demo, a call that books really adds the
+   booking (or walk-in) to the sample data, so it shows on the Front desk.
+   The real phone line (number + voice service) is the part added later:
+   PA.connect() is where that plugs in.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const D = () => WB.__hub;
+  const CRM = 'https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/builder-crm';
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const toM = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const t12 = (m) => { const h = Math.floor(m / 60), mi = m % 60, ap = h >= 12 ? 'pm' : 'am', hh = ((h + 11) % 12) + 1; return hh + (mi ? ':' + pad(mi) : '') + ' ' + ap; };
+  const hhmm = (m) => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  const money = (c) => '$' + (c / 100).toFixed(c % 100 ? 2 : 0);
+
+  let css = false;
+  function addCss() {
+    if (css) return; css = true;
+    const st = document.createElement('style');
+    st.textContent = `
+.pa .bkm-h{align-items:center}.pa-soon{display:inline-flex;gap:6px;align-items:center;background:#2a2140;color:#c9b8ff;border:1px solid #4b3b78;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;margin-left:8px;vertical-align:middle}
+.pa-note{background:#1b1b29;border:1px dashed #3a3a55;border-radius:12px;padding:10px 12px;color:#b9b7d0;font-size:13px;margin-bottom:14px}
+.pa-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}.pa-tabs button{background:#1b1b29;border:1px solid var(--ui-line);border-radius:999px;padding:7px 14px;color:var(--ui-t)}.pa-tabs button.on{background:var(--ui-grad);border-color:transparent;color:#fff;font-weight:600}
+.pa-call{display:grid;grid-template-columns:320px 1fr;gap:22px;align-items:start}
+.pa-phone{background:#0b0b12;border:8px solid #22222f;border-radius:38px;height:560px;display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 20px 50px #0008}
+.pa-top{padding:18px 16px 10px;text-align:center;border-bottom:1px solid #1d1d2a}.pa-top b{display:block;font-size:16px}.pa-top small{color:var(--ui-m)}
+.pa-av{width:58px;height:58px;border-radius:50%;margin:0 auto 8px;background:var(--ui-grad);display:grid;place-items:center;font-size:26px;position:relative}
+.pa-av.talk::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #8b5cf6;animation:paP 1s ease-out infinite}
+@keyframes paP{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.35)}}
+.pa-log{flex:1;overflow:auto;padding:12px 12px 4px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
+.pa-m{max-width:86%;padding:8px 11px;border-radius:14px;font-size:13.5px;line-height:1.4;animation:paIn .25s ease}
+.pa-m.a{background:#1f1f30;align-self:flex-start;border-bottom-left-radius:4px}.pa-m.c{background:#5b46d6;align-self:flex-end;border-bottom-right-radius:4px}
+.pa-m.sys{align-self:center;background:transparent;color:var(--ui-m);font-size:12px;text-align:center}
+.pa-m.done{align-self:stretch;max-width:none;background:#12261d;border:1px solid #1f5a3f;color:#b7f0d2}
+.pa-m.sms{align-self:stretch;max-width:none;background:#16202e;border:1px solid #2b4565;color:#cfe3ff}
+@keyframes paIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.pa-dots{display:inline-flex;gap:3px}.pa-dots i{width:6px;height:6px;border-radius:50%;background:#8b8aa8;animation:paD 1s infinite}.pa-dots i:nth-child(2){animation-delay:.15s}.pa-dots i:nth-child(3){animation-delay:.3s}
+@keyframes paD{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.pa-chips{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:8px 10px;scrollbar-width:none}.pa-chips::-webkit-scrollbar{display:none}.pa-chips:empty{padding:0}.pa-chips button{flex:none}.pa-chips button{background:#1b1b29;border:1px solid #34344a;border-radius:999px;padding:6px 11px;font-size:12.5px;color:var(--ui-t)}.pa-chips button:hover{border-color:#8b5cf6}
+.pa-in{display:flex;gap:6px;padding:8px 10px 12px;border-top:1px solid #1d1d2a}.pa-in input{flex:1;background:#1b1b29;border:1px solid #2e2e44;border-radius:999px;padding:8px 12px;min-width:0}.pa-in button{border-radius:999px;border:0;padding:0 12px;background:#2a2a3f}
+.pa-start[hidden],.pa-in[hidden]{display:none!important}.pa-endb{margin-top:8px;background:#ef4444;border:0;color:#fff;border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:700}.pa-start{position:absolute;inset:auto 0 22px 0;display:flex;justify-content:center}.pa-big{background:#22c55e;border:0;color:#fff;border-radius:999px;padding:12px 22px;font-weight:700;font-size:15px;box-shadow:0 10px 24px #22c55e44}.pa-end{background:#ef4444;box-shadow:0 10px 24px #ef444444}
+.pa-side h3{margin:0 0 6px;font-size:16px}.pa-side p{color:var(--ui-m);margin:0 0 12px}.pa-side ul{margin:0 0 14px;padding-left:18px;color:#cfcde6}.pa-side li{margin:3px 0}
+.pa-try{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.pa-try button{background:#1b1b29;border:1px solid var(--ui-line);border-radius:10px;padding:8px 10px;text-align:left;font-size:13px;color:var(--ui-t)}.pa-try button:hover{border-color:#8b5cf6}
+.pa-kn{background:#1b1b29;border-radius:12px;padding:10px 12px;font-size:13px;color:#cfcde6;max-height:200px;overflow:auto}.pa-kn b{color:#fff}
+.pa-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pa-f label{display:block;font-size:12px;color:var(--ui-m);margin:10px 0 4px}.pa-f .inp,.pa-f select,.pa-f textarea{width:100%}
+.pa-sw{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #22222f}.pa-sw span{flex:1}.pa-sw small{display:block;color:var(--ui-m)}
+.pa-calls{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto}.pa-cl{background:#1b1b29;border:1px solid var(--ui-line);border-radius:12px;padding:10px 12px}
+.pa-cl-h{display:flex;gap:10px;align-items:center;cursor:pointer}.pa-cl-h b{flex:1}.pa-cl-h small{color:var(--ui-m)}
+.pa-tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.pa-tag.booked{background:#12382a;color:#6ee7b7}.pa-tag.answered{background:#1e2a44;color:#93c5fd}.pa-tag.callback{background:#3b2a12;color:#fcd34d}.pa-tag.queue{background:#2a1f44;color:#c4b5fd}
+.pa-cl p{margin:6px 0 0;color:#cfcde6;font-size:13px}.pa-tr{margin-top:8px;border-top:1px solid #2a2a3c;padding-top:8px;font-size:13px;display:none}.pa-cl.open .pa-tr{display:block}.pa-tr div{margin:3px 0}.pa-tr .w{color:var(--ui-m);display:inline-block;min-width:64px}
+.pa-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}.pa-stats div{background:#1b1b29;border-radius:12px;padding:10px 12px}.pa-stats b{display:block;font-size:20px}.pa-stats small{color:var(--ui-m)}
+.pa-get{display:grid;grid-template-columns:1fr 1fr;gap:22px}.pa-get ul{padding-left:18px;color:#cfcde6}.pa-get li{margin:5px 0}.pa-ok{background:#12261d;border:1px solid #1f5a3f;color:#b7f0d2;border-radius:12px;padding:14px}
+@media (max-width:760px){.pa-call,.pa-get,.pa-row{grid-template-columns:1fr}.pa-phone{height:520px}.pa-stats{grid-template-columns:1fr 1fr}}`;
+    document.head.appendChild(st);
+  }
+
+  /* ---------- what the agent knows: read from the website ---------- */
+  function allEls(site) {
+    const out = [];
+    const add = (s) => (s && s.els || []).forEach((e) => out.push(e));
+    add(site.header); add(site.footer);
+    (site.pages || []).forEach((p) => (p.sections || []).forEach(add));
+    return out;
+  }
+  function know(site, row) {
+    const els = allEls(site), set = site.settings || {}, biz = set.biz || {};
+    const K = { name: (set.title || site.name || row.name || 'our business').replace(/\s*\(sample\)\s*/i, ''), biz, hours: null, booking: null, queue: null, salon: null, products: [], kind: 'general', area: biz.area || '' };
+    els.forEach((e) => {
+      const c = e.c && typeof e.c === 'object' ? e.c : {};
+      if (e.t === 'open' && c.hours && !K.hours) K.hours = c.hours;
+      if (e.t === 'nav' && c.oh && c.oh.hours && !K.hours) K.hours = c.oh.hours;
+      if (e.t === 'booking' && !K.booking) K.booking = WB.bkCfg ? WB.bkCfg(c) : c;
+      if (e.t === 'queue' && !K.queue) K.queue = c;
+      if (e.t === 'livemenu') K.menu = true;
+    });
+    const sal = WB.salonGet ? WB.salonGet(site) : { staff: [], services: [] };
+    if (sal.services && sal.services.length) K.salon = { staff: (sal.staff || []).filter((x) => x && x.on !== false), services: sal.services };
+    const bk = K.booking && K.booking.kind;
+    if (bk === 'salon' || (K.queue && K.queue.kind === 'salon')) K.kind = 'salon';
+    else if (bk === 'trade') K.kind = 'trade';
+    else if (bk === 'restaurant' || K.menu || /Restaurant|BarOrPub/.test(biz.type || '')) K.kind = 'restaurant';
+    else if (/Cafe|Bakery|FastFood/.test(biz.type || '')) K.kind = 'cafe';
+    if (K.kind === 'trade' && !K.area && K.booking && K.booking.area) K.area = K.booking.area;
+    return K;
+  }
+  function hoursText(h, short) {
+    if (!h) return '';
+    const fmt = (v) => { if (!v || /closed/i.test(v)) return 'closed'; const [a, b] = String(v).split('-'); return t12(toM(a)) + ' to ' + t12(toM(b)); };
+    const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], names = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+    const groups = [];
+    order.forEach((k) => { const v = fmt(h[k]); const g = groups[groups.length - 1]; if (g && g.v === v) g.to = k; else groups.push({ from: k, to: k, v }); });
+    return groups.map((g) => (g.from === g.to ? names[g.from] : names[g.from] + (short ? '–' : ' to ') + names[g.to]) + (g.v === 'closed' ? ' closed' : ' ' + g.v)).join(short ? ' · ' : ', ');
+  }
+  function openNow(h) {
+    if (!h) return null;
+    const n = new Date(), v = h[KEYS[n.getDay()]];
+    if (!v || /closed/i.test(v)) return { open: false };
+    const [a, b] = String(v).split('-'), m = n.getHours() * 60 + n.getMinutes();
+    return { open: m >= toM(a) && m < toM(b), closes: toM(b), opens: toM(a) };
+  }
+
+  /* ---------- free times from the booking rules and existing bookings ---------- */
+  function bookDays(K, n, list) {
+    const c = K.booking || {}, out = [];
+    let days = Array.isArray(c.days) ? c.days : [1, 2, 3, 4, 5, 6];
+    if (K.kind === 'restaurant' && Array.isArray(c.services)) days = [].concat(...c.services.filter((x) => x.on !== false).map((x) => x.days || []));
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    const first = K.kind === 'trade' ? Math.max(0, Math.ceil((+c.notice || 0) / 24)) || 1 : 0;
+    for (let i = first; i < 28 && out.length < n; i++) {
+      const x = new Date(d); x.setDate(d.getDate() + i);
+      if (days.indexOf(x.getDay()) < 0) continue;
+      if (K.kind !== 'trade' && list && !freeTimes(K, list, x, 'any', K.kind === 'salon' ? 30 : 90).length) continue;
+      out.push(x);
+    }
+    return out;
+  }
+  function dayLabel(x) { const t = new Date(); t.setHours(0, 0, 0, 0); const diff = Math.round((x - t) / 864e5); return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : DAYS[x.getDay()] + ' ' + x.getDate(); }
+  function freeTimes(K, list, day, staff, minutes) {
+    const c = K.booking || {}, step = +c.slot || 15, notice = (+c.notice || 0) * 60;
+    let wins = [[toM(c.from || '09:00'), toM(c.to || '17:00')]];
+    if (K.kind === 'restaurant' && Array.isArray(c.services)) wins = c.services.filter((x) => x.on !== false && (x.days || []).indexOf(day.getDay()) >= 0).map((x) => [toM(x.from), toM(x.to)]);
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), today = ymd(day) === ymd(now);
+    const busy = (list || []).filter((b) => b.bdate === ymd(day) && /confirmed|requested/.test(b.status || 'confirmed'));
+    const out = [];
+    for (const [from, to] of wins) for (let m = from; m + (K.kind === 'restaurant' ? 0 : (minutes || 30)) <= to; m += step) {
+      if (today && m < nowM + notice + 15) continue;
+      if (K.kind === 'salon') {
+        const techs = staff && staff !== 'any' ? [staff] : (K.salon ? K.salon.staff.map((s) => s.id) : ['any']);
+        const ok = techs.some((t) => !busy.some((b) => (b.staff === t || !t) && toM(b.btime) < m + minutes && toM(b.btime) + (+b.minutes || 30) > m));
+        if (!ok) continue;
+      } else if (busy.filter((b) => b.btime === hhmm(m)).reduce((a, b) => a + (+b.party || 2), 0) + 2 > (+c.seats || 20)) continue;
+      out.push(m);
+    }
+    // spread the suggestions over the day
+    if (out.length <= 3) return out;
+    return [out[0], out[Math.floor(out.length / 2)], out[out.length - 1]];
+  }
+
+  /* ---------- the voice (browser speech, until the real voice service is connected) ---------- */
+  const voice = {
+    on: true, v: null, pref: 'warm',
+    pick() {
+      const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+      const en = vs.filter((x) => /^en/i.test(x.lang));
+      const au = en.filter((x) => /AU/i.test(x.lang));
+      const fem = (a) => a.find((x) => /female|karen|catherine|natasha|samantha|zira|aria|jenny/i.test(x.name));
+      const mal = (a) => a.find((x) => /male|lee|gordon|daniel|guy|william|james/i.test(x.name) && !/female/i.test(x.name));
+      this.v = this.pref === 'calm' ? (mal(au) || mal(en) || au[0] || en[0]) : (fem(au) || au[0] || fem(en) || en[0]) || null;
+    },
+    say(text) {
+      return new Promise((done) => {
+        if (!this.on || !window.speechSynthesis) return setTimeout(done, Math.min(2600, 500 + text.length * 22));
+        try {
+          speechSynthesis.cancel(); if (!this.v) this.pick();
+          const u = new SpeechSynthesisUtterance(text.replace(/[·•]/g, ',')); if (this.v) u.voice = this.v; u.rate = 1.03; u.pitch = this.pref === 'bright' ? 1.15 : 1;
+          let fin = false; const end = () => { if (!fin) { fin = true; done(); } };
+          u.onend = end; u.onerror = end; setTimeout(end, 1500 + text.length * 80);
+          speechSynthesis.speak(u);
+        } catch (e) { done(); }
+      });
+    },
+    stop() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* none */ } }
+  };
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => voice.pick();
+
+  /* ---------- sample calls for the log ---------- */
+  function sampleCalls(K) {
+    const now = Date.now(), ago = (h) => new Date(now - h * 3600e3).toISOString();
+    const L = [];
+    const add = (h, who, phone, secs, outcome, summary, lines) => L.push({ id: 'smp' + L.length, at: ago(h), who, phone, secs, outcome, summary, lines, sample: true });
+    const nm = K.name;
+    if (K.kind === 'salon') {
+      const s = K.salon || { services: [{ name: 'Gel manicure', min: 45, price: '$55' }], staff: [{ name: 'Jess' }] };
+      const sv = s.services[0], st = (s.staff[0] || {}).name || 'our team';
+      add(1.2, 'Rebecca', '0412 *** 118', 96, 'booked', 'Booked a ' + sv.name + ' with ' + st + ' for tomorrow at 11 am. Sent a text with the details.', [['a', 'Thanks for calling ' + nm + '. How can I help?'], ['c', 'Hi, can I book a ' + sv.name.toLowerCase() + ' tomorrow?'], ['a', 'Of course. Would you like ' + st + ', or whoever is free first?'], ['c', st + ' please, late morning.'], ['a', st + ' is free at 11 am. Shall I book that?'], ['c', 'Yes please, it’s Rebecca.'], ['a', 'Done, Rebecca. I’ve sent you a text with the details.']]);
+      add(3.5, 'Unknown caller', '0400 *** 552', 41, 'answered', 'Asked about prices for acrylics and Saturday hours.', [['c', 'How much is a full set?'], ['a', (s.services.find((x) => /acrylic/i.test(x.name)) || sv).name + ' is ' + ((s.services.find((x) => /acrylic/i.test(x.name)) || sv).price || '') + '.'], ['c', 'And are you open Saturday?'], ['a', 'Yes: ' + (hoursText(K.hours) || 'we are') + '.']]);
+      add(26, 'Mel', '0433 *** 270', 58, 'callback', 'Wants a bridal party of 5 on a Sunday morning. Please call back.', [['c', 'Can you do five of us for a wedding, on a Sunday?'], ['a', 'For a group booking I’ll take your details and the owner will call you back today.'], ['c', 'It’s Mel, 0433 ... 270.'], ['a', 'Thanks Mel, I’ve passed it on.']]);
+    } else if (K.kind === 'restaurant') {
+      add(0.8, 'James', '0411 *** 904', 72, 'booked', 'Booked a table for 4 tonight at 7 pm.', [['a', 'Thanks for calling ' + nm + '. How can I help?'], ['c', 'Table for four tonight?'], ['a', 'I have 7 pm or 8:15 pm.'], ['c', '7 please, James.'], ['a', 'Booked, James. See you at 7.']]);
+      add(4, 'Unknown caller', '0422 *** 610', 35, 'answered', 'Asked about opening hours and walk-ins.', [['c', 'Are you open Monday?'], ['a', hoursText(K.hours) || 'Our hours are on the website.'], ['c', 'Can we just walk in?'], ['a', 'Yes, and on busy nights you can join our queue from your phone.']]);
+      add(28, 'Priya', '0400 *** 381', 64, 'callback', 'Function for 30 people next month. Please call back.', [['c', 'We’d like a private dinner for 30.'], ['a', 'For a group that size I’ll take your details and we’ll call you back.']]);
+    } else if (K.kind === 'trade') {
+      add(1.5, 'Michael', '0412 *** 200', 88, 'booked', 'Requested a free measure & quote, Monday morning, Marrickville. Waiting for you to accept.', [['a', 'Thanks for calling ' + nm + '. How can I help?'], ['c', 'I need a quote for painting inside the house.'], ['a', 'I can book a free measure and quote. Morning or afternoon?'], ['c', 'Monday morning. We’re in Marrickville.'], ['a', 'Done. I’ve sent the request and you’ll get an email when it’s confirmed.']]);
+      add(5, 'Unknown caller', '0400 *** 731', 39, 'answered', 'Asked roughly what a bedroom costs. Sent a text with the instant estimate link.', [['c', 'Roughly how much for a bedroom?'], ['a', 'Our instant estimate gives a price range in seconds. I’ll text you the link.']]);
+      add(30, 'Kate', '0433 *** 845', 52, 'callback', 'Strata building, 12 units. Please call back.', [['c', 'Do you do strata buildings?'], ['a', 'I’ll take your details and the owner will call you back.']]);
+    } else {
+      add(1, 'Sam', '0412 *** 450', 44, 'answered', 'Asked about opening hours. Sent a text with the order-ahead link.', [['a', 'Thanks for calling ' + nm + '. How can I help?'], ['c', 'What time do you open tomorrow?'], ['a', hoursText(K.hours) || 'Our hours are on the website.'], ['c', 'Can I order ahead?'], ['a', 'Yes. I’ll text you the link to order and pick a time.']]);
+      add(3, 'Tom', '0400 *** 909', 51, 'queue', 'Put Tom (party of 2) on the table queue.', [['c', 'Is there a wait for a table?'], ['a', 'About 15 minutes. Shall I put you on the queue?'], ['c', 'Yes, two of us, Tom.'], ['a', 'You’re on. Your phone will ring when your table’s ready.']]);
+      add(27, 'Unknown caller', '0433 *** 112', 30, 'callback', 'Wants to cater a morning tea for 20. Please call back.', [['c', 'Do you do catering?'], ['a', 'I’ll take your details and we’ll call you back.']]);
+    }
+    return L;
+  }
+
+  /* ---------- the panel ---------- */
+  WB.openPhone = async function (row, tab0) {
+    const { modal, Store, esc, toast, CFG } = D();
+    addCss();
+    const LOCAL = !(CFG.supabaseUrl && CFG.supabaseKey) || !window.supabase;
+    let site = row.draft || null;
+    try { const full = await Store.get(row.id); site = full.published || full.draft || site; } catch (e) { /* use what we have */ }
+    site = site || {};
+    const K = know(site, row);
+    const skey = 'wb.phone.' + row.id, ckey = 'wb.calls.' + row.id;
+    let S; try { S = JSON.parse(localStorage.getItem(skey) || 'null'); } catch (e) { S = null; }
+    S = Object.assign({ agent: 'Sam', voice: 'warm', greeting: '', book: true, answer: true, queue: true, message: true, sms: true, after: 'all', faq: '' }, S || {});
+    voice.pref = S.voice; voice.pick();
+    const greet = () => (S.greeting || 'Thanks for calling {business}, this is {agent}. How can I help?').replace(/\{business\}/g, K.name).replace(/\{agent\}/g, S.agent);
+    const calls = () => { let c; try { c = JSON.parse(localStorage.getItem(ckey) || 'null'); } catch (e) { c = null; } return c || []; };
+    const saveCall = (c) => { const a = calls(); a.unshift(c); try { localStorage.setItem(ckey, JSON.stringify(a.slice(0, 40))); } catch (e) { /* full */ } };
+
+    const m = modal('<div class="pa"><div class="bkm-h"><div><small>AI PHONE AGENT</small><h2>' + esc(K.name) + '<span class="pa-soon">Coming soon · simulation</span></h2></div><button class="btn sm ghost" data-x>Close</button></div>' +
+      '<div class="pa-note">This is a preview of the phone agent. It answers from your website and can book straight into your Site Builder bookings. No phone number is connected yet, so nothing here answers real calls.' + (LOCAL ? ' In this demo, a booking made on a call is added to the sample bookings.' : ' On your live website, calls in this preview don’t make real bookings.') + '</div>' +
+      '<div class="pa-tabs"><button data-t="try" class="on">📞 Try a call</button><button data-t="calls">🗂 Calls</button><button data-t="setup">⚙️ Set up</button><button data-t="get">✨ Get it for my business</button></div><div class="pa-body"></div></div>',
+      { wide: true, sticky: true, onClose: () => { voice.stop(); live = false; } });
+    m.querySelector('[data-x]').onclick = () => m.close();
+    const body = m.querySelector('.pa-body');
+    let live = false;
+    m.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => show(b.dataset.t));
+    function show(t) {
+      voice.stop(); live = false;
+      m.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x.dataset.t === t));
+      ({ try: drawTry, calls: drawCalls, setup: drawSetup, get: drawGet })[t]();
+    }
+
+    /* ----- Try a call ----- */
+    function suggestions() {
+      const s = [];
+      if (K.kind === 'salon') s.push('Book a gel manicure tomorrow', 'How long is the wait right now?', 'How much is a full set?');
+      else if (K.kind === 'restaurant') s.push('Book a table for 4 tonight', 'What time are you open?', 'Can we walk in?');
+      else if (K.kind === 'trade') s.push('I need a quote for painting', 'Roughly how much is a bedroom?', 'Do you work in my area?');
+      else s.push('What time do you open?', 'Can I order ahead?', 'Is there a wait for a table?');
+      s.push('Where are you?', 'Can someone call me back?');
+      return s;
+    }
+    function drawTry() {
+      const kn = [];
+      if (K.hours) kn.push('<b>Hours:</b> ' + esc(hoursText(K.hours, true)));
+      if (K.biz.street || K.biz.suburb) kn.push('<b>Address:</b> ' + esc([K.biz.street, K.biz.suburb, K.biz.state].filter(Boolean).join(', ')));
+      if (K.biz.phone) kn.push('<b>Phone:</b> ' + esc(K.biz.phone));
+      if (K.salon) kn.push('<b>Services:</b> ' + esc(K.salon.services.map((x) => x.name + ' ' + (x.price || '')).join(' · ')), '<b>Team:</b> ' + esc(K.salon.staff.map((x) => x.name).join(', ')));
+      if (K.booking) kn.push('<b>Bookings:</b> ' + (K.kind === 'trade' ? 'morning or afternoon visits' : esc(t12(toM(K.booking.from || '09:00')) + ' to ' + t12(toM(K.booking.to || '17:00')))));
+      if (K.kind === 'trade' && K.booking && K.booking.jobs) kn.push('<b>Jobs:</b> ' + esc(String(K.booking.jobs).split('\n').join(' · ')));
+      if (K.area) kn.push('<b>Area:</b> ' + esc(K.area));
+      if (K.queue) kn.push('<b>Walk-in queue:</b> on');
+      if (S.faq) kn.push('<b>Your notes:</b> ' + esc(S.faq));
+      body.innerHTML = '<div class="pa-call"><div class="pa-phone"><div class="pa-top"><div class="pa-av">📞</div><b>' + esc(S.agent) + ' · ' + esc(K.name) + '</b><small class="pa-st">Ready</small></div>' +
+        '<div class="pa-log"><div class="pa-m sys">Press <b>Call</b> and talk to ' + esc(S.agent) + ' like a customer would. Type, tap an answer, or use the 🎤.</div></div>' +
+        '<div class="pa-chips"></div><form class="pa-in" hidden><input placeholder="Say something…" autocomplete="off"><button type="button" data-mic title="Speak">🎤</button><button>➤</button></form>' +
+        '<div class="pa-start"><button class="pa-big" data-go>📞 Call ' + esc(K.name) + '</button></div></div>' +
+        '<div class="pa-side"><h3>Try asking</h3><div class="pa-try">' + suggestions().map((x) => '<button data-s="' + esc(x) + '">“' + esc(x) + '”</button>').join('') + '</div>' +
+        '<h3>What ' + esc(S.agent) + ' knows</h3><p>Read from your website. Change your website and the agent knows straight away.</p><div class="pa-kn">' + (kn.join('<br>') || 'Add your hours, address and services to your website.') + '</div>' +
+        '<p style="margin-top:12px"><label class="pa-sw" style="border:0;padding:0"><input type="checkbox" data-v ' + (voice.on ? 'checked' : '') + '> <span>Speak out loud <small>Uses your browser’s voice. The real agent uses a natural voice.</small></span></label></p></div></div>';
+      body.querySelector('[data-v]').onchange = (e) => { voice.on = e.target.checked; if (!voice.on) voice.stop(); };
+      body.querySelector('[data-go]').onclick = () => startCall();
+      body.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { if (!live) startCall(b.dataset.s); else hear(b.dataset.s); });
+    }
+
+    let call = null;
+    async function startCall(first) {
+      const log = body.querySelector('.pa-log'), st = body.querySelector('.pa-st'), av = body.querySelector('.pa-av');
+      log.innerHTML = ''; live = true;
+      body.querySelector('.pa-start').hidden = true;
+      const form = body.querySelector('.pa-in'); form.hidden = false;
+      const inp = form.querySelector('input');
+      form.onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { inp.value = ''; hear(v); } };
+      const mic = form.querySelector('[data-mic]'), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) mic.hidden = true; else mic.onclick = () => { try { const r = new SR(); r.lang = 'en-AU'; r.onresult = (ev) => hear(ev.results[0][0].transcript); r.start(); mic.textContent = '…'; r.onend = () => { mic.textContent = '🎤'; }; } catch (e) { mic.hidden = true; } };
+      call = { start: Date.now(), lines: [], who: '', phone: '04' + Math.floor(10 + Math.random() * 89) + ' *** ' + Math.floor(100 + Math.random() * 899), outcome: 'answered', summary: '', flow: null, data: {} };
+      st.textContent = 'Ringing…'; addSys('Ringing…');
+      await wait(1300); if (!live) return;
+      st.textContent = 'On the call · 0:00'; startTimer(st);
+      const end = document.createElement('button'); end.className = 'pa-endb'; end.textContent = 'End call';
+      body.querySelector('.pa-top').appendChild(end);
+      end.onclick = () => endCall();
+      await agent(greet(), av);
+      if (first) hear(first); else chips(suggestions().slice(0, 4));
+    }
+    let tmr = null;
+    function startTimer(st) { clearInterval(tmr); tmr = setInterval(() => { if (!live || !call) return clearInterval(tmr); const s = Math.round((Date.now() - call.start) / 1000); st.textContent = 'On the call · ' + Math.floor(s / 60) + ':' + pad(s % 60); }, 1000); }
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    function addMsg(cls, html) { const log = body.querySelector('.pa-log'); if (!log) return null; const d = document.createElement('div'); d.className = 'pa-m ' + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+    function addSys(t) { addMsg('sys', esc(t)); }
+    async function agent(text, av) {
+      if (!live) return;
+      av = av || body.querySelector('.pa-av');
+      const d = addMsg('a', '<span class="pa-dots"><i></i><i></i><i></i></span>');
+      await wait(650 + Math.min(900, text.length * 8));
+      if (!live || !d) return;
+      d.textContent = text; call.lines.push(['a', text]);
+      const log = body.querySelector('.pa-log'); log.scrollTop = log.scrollHeight;
+      av.classList.add('talk'); await voice.say(text); av.classList.remove('talk');
+    }
+    function chips(list) {
+      const box = body.querySelector('.pa-chips'); if (!box) return;
+      box.innerHTML = (list || []).map((x) => '<button data-c="' + esc(x) + '">' + esc(x) + '</button>').join('');
+      box.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => hear(b.dataset.c));
+    }
+    let busyTalk = false; const later = [];
+    async function hear(text) {
+      if (!live) return;
+      if (busyTalk) { later.push(text); return; }
+      busyTalk = true; chips([]);
+      addMsg('c', esc(text)); call.lines.push(['c', text]);
+      try { await reply(text); } catch (e) { console.error(e); await agent('Sorry, could you say that again?'); }
+      busyTalk = false;
+      if (later.length && live) hear(later.shift());
+    }
+
+    /* ----- the conversation ----- */
+    const has = (t, re) => re.test(t.toLowerCase());
+    function nameFrom(t) {
+      const m = /(?:it'?s|i'?m|name is|this is|for)\s+([a-z][a-z'-]+)/i.exec(t) || /^([a-z][a-z'-]+)\.?$/i.exec(t.trim());
+      if (!m) return '';
+      const n = m[1]; if (/^(yes|no|please|thanks|ok|okay|sure|yeah|tomorrow|today|me|anyone)$/i.test(n)) return '';
+      return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+    }
+    async function reply(t) {
+      const F = call.flow;
+      if (F) return F(t);
+      if (has(t, /\b(book|appointment|reserve|table for|booking|quote|measure|come out)\b/) && S.book && K.booking) return K.kind === 'trade' ? tradeFlow() : K.kind === 'salon' ? salonFlow(t) : tableFlow(t);
+      if (has(t, /\b(wait|queue|walk ?in|walk-in|line)\b/)) return queueAnswer(t);
+      if (has(t, /\b(open|hours|close|closing|time do you)\b/)) return hoursAnswer();
+      if (has(t, /\b(where|address|located|parking|find you)\b/)) return whereAnswer();
+      if (has(t, /\b(how much|price|cost|charge)\b/)) return priceAnswer(t);
+      if (has(t, /\b(area|suburb|travel|come to)\b/) && K.kind === 'trade') return areaAnswer();
+      if (has(t, /\b(order ahead|order online|takeaway|pick ?up|order)\b/)) return orderAnswer();
+      if (has(t, /\b(call me|call back|speak to|talk to|person|manager|owner|message)\b/)) return messageFlow();
+      if (has(t, /\b(gift|voucher|card)\b/)) return giftAnswer();
+      if (has(t, /\b(no|that's all|thats all|nothing|bye|thank)\b/)) return goodbye();
+      if (S.faq && t.length > 3) {
+        const hit = S.faq.split(/\n+/).find((l) => t.toLowerCase().split(/\W+/).filter((w) => w.length > 3).some((w) => l.toLowerCase().indexOf(w) >= 0));
+        if (hit) { await agent(hit.trim()); return anything(); }
+      }
+      await agent('I can help with bookings, opening hours, prices and where to find us, or I can take a message for the team. What would you like?');
+      chips(suggestions().slice(0, 4));
+    }
+    async function anything() { await agent('Is there anything else I can help with?'); chips(['No, that’s all', ...suggestions().slice(0, 3)]); }
+    async function goodbye() {
+      await agent('Thanks for calling ' + K.name + '. Have a lovely day!');
+      endCall(true);
+    }
+    async function hoursAnswer() {
+      const o = openNow(K.hours);
+      if (!K.hours) await agent('Our hours are on our website, and I can text you the link.');
+      else await agent((o && o.open ? 'We’re open now until ' + t12(o.closes) + '. ' : o && o.opens != null && new Date().getHours() * 60 < o.opens ? 'We open today at ' + t12(o.opens) + '. ' : '') + 'Our hours are ' + hoursText(K.hours) + '.');
+      if (!call.summary) call.summary = 'Asked about opening hours.';
+      return anything();
+    }
+    async function whereAnswer() {
+      const a = [K.biz.street, K.biz.suburb].filter(Boolean).join(', ');
+      await agent(a ? 'We’re at ' + a + '. I’ll text you a map link.' : 'I’ll text you our address and a map link.');
+      sms('📍 ' + K.name + (a ? ': ' + a : '') + ' · Directions: maps link');
+      if (!call.summary) call.summary = 'Asked where to find us. Sent a map link by text.';
+      return anything();
+    }
+    async function priceAnswer(t) {
+      if (K.salon) {
+        const lo = t.toLowerCase(), sv = K.salon.services.find((x) => lo.indexOf(x.name.toLowerCase().split(' ')[0]) >= 0 || (/full set|acrylic/.test(lo) && /acrylic/i.test(x.name)) || (/pedi/.test(lo) && /pedi/i.test(x.name)));
+        if (sv) await agent(sv.name + ' is ' + (sv.price || 'on our price list') + ' and takes about ' + sv.min + ' minutes. Would you like to book it?');
+        else await agent('Our most popular are ' + K.salon.services.slice(0, 3).map((x) => x.name + ' at ' + x.price).join(', ') + '. Would you like to book?');
+        call.summary = call.summary || 'Asked about prices.';
+        return chips(['Yes, book it', 'No thanks']), (call.flow = async (a) => { call.flow = null; if (has(a, /yes|book|sure|ok/)) return salonFlow(sv ? sv.name : ''); return anything(); });
+      }
+      if (K.kind === 'trade') {
+        await agent('Every job is a little different, so our instant estimate on the website gives you a price range in seconds. I’ll text you the link, or I can book a free measure and quote.');
+        sms('🎨 Instant estimate: add your rooms for a price range · link to ' + K.name);
+        call.summary = call.summary || 'Asked about price. Sent the instant estimate link by text.';
+        return chips(['Book a free quote', 'That’s all, thanks']), (call.flow = async (a) => { call.flow = null; if (has(a, /book|quote|yes/)) return tradeFlow(); return goodbye(); });
+      }
+      await agent('Our prices are on our website, and I can text you the link.');
+      return anything();
+    }
+    async function areaAnswer() { await agent(K.area ? 'We work across ' + K.area + '. Which suburb are you in?' : 'Which suburb are you in?'); call.flow = async (a) => { call.flow = null; await agent('Yes, we can come to ' + a.replace(/^(in|at)\s+/i, '') + '. Would you like a free measure and quote?'); chips(['Yes please', 'Not yet']); call.flow = async (b) => { call.flow = null; if (has(b, /yes|sure|book/)) return tradeFlow(a); return anything(); }; }; }
+    async function orderAnswer() {
+      await agent('You can order ahead on our website, choose a pick-up time and pay on your phone. I’ll text you the link now.');
+      sms('🛍 Order ahead from ' + K.name + ': choose a pick-up time · link');
+      call.summary = call.summary || 'Asked about ordering ahead. Sent the order link by text.';
+      return anything();
+    }
+    async function giftAnswer() {
+      await agent('Yes, we have gift vouchers on our website. They’re emailed straight away. I’ll text you the link.');
+      sms('🎁 Gift vouchers from ' + K.name + ' · link');
+      call.summary = call.summary || 'Asked about gift vouchers. Sent the link by text.';
+      return anything();
+    }
+    async function queueAnswer() {
+      if (!K.queue) { await agent('You’re welcome to walk in any time we’re open.'); return anything(); }
+      let waiting = 0, mins = 0;
+      try { const info = await Store.queue(row).info(); waiting = info.waiting || 0; mins = info.est_minutes || 0; } catch (e) { /* unknown */ }
+      await agent(waiting ? 'There ' + (waiting === 1 ? 'is 1 person' : 'are ' + waiting + ' people') + ' waiting, about ' + (mins || waiting * 10) + ' minutes. Would you like me to put you on the queue?' : 'There’s no wait right now. Would you like me to put your name down so we know you’re coming?');
+      chips(['Yes please', 'No thanks']);
+      call.flow = async (a) => {
+        call.flow = null;
+        if (!has(a, /yes|sure|please|ok/)) return anything();
+        let party = 1, svc = '', staff = 'any';
+        if (K.kind === 'salon' && K.salon) {
+          await agent('Which service would you like?'); chips(K.salon.services.slice(0, 5).map((x) => x.name));
+          return void (call.flow = async (b) => {
+            svc = (K.salon.services.find((x) => b.toLowerCase().indexOf(x.name.toLowerCase()) >= 0) || K.salon.services[0]).name;
+            await agent('And a favourite nail tech, or whoever is free first?'); chips(['Anyone', ...K.salon.staff.map((x) => x.name)]);
+            call.flow = async (c) => { const t = K.salon.staff.find((x) => c.toLowerCase().indexOf(x.name.toLowerCase()) >= 0); staff = t ? t.id : 'any'; return askName((nm) => joinQ(nm, 1, svc, staff, t ? t.name : 'anyone')); };
+          });
+        }
+        await agent('How many of you?'); chips(['2', '3', '4', '6']);
+        call.flow = async (b) => { party = Math.max(1, Math.min(20, parseInt(b, 10) || 2)); return askName((nm) => joinQ(nm, party)); };
+      };
+    }
+    async function joinQ(nm, party, svc, staff, staffName) {
+      call.who = nm;
+      let ok = false;
+      if (LOCAL) { try { await Store.queue(row).join(nm, party, call.phone.replace(/\*/g, '0'), 'phone' + Date.now(), svc ? { service: svc, staff } : undefined); ok = true; } catch (e) { /* closed */ } }
+      await agent('You’re on the queue, ' + nm + '. I’ve sent you a text, and your phone will ring when it’s your turn.');
+      sms('✅ ' + K.name + ': you’re on the queue' + (svc ? ' for ' + svc + ' with ' + staffName : ' (' + party + ')') + '. Track your place · link');
+      call.outcome = 'queue'; call.summary = 'Put ' + nm + (svc ? ' on the walk-in queue for ' + svc + ' with ' + staffName : ' (party of ' + party + ') on the queue') + '.' + (LOCAL && ok ? ' Added to the demo queue.' : '');
+      return anything();
+    }
+    function askName(next) {
+      return agent('Can I get your first name?').then(() => { call.flow = async (a) => { const n = nameFrom(a) || a.trim().split(/\s+/).pop().replace(/[^a-z'-]/gi, ''); const nm = n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : 'there'; call.flow = null; next(nm); }; });
+    }
+    function pickDay(text) {
+      const days = bookDays(K, 8), lo = (text || '').toLowerCase();
+      if (/today|tonight/.test(lo)) return days.find((d) => ymd(d) === ymd(new Date())) || null;
+      if (/tomorrow/.test(lo)) { const t = new Date(); t.setDate(t.getDate() + 1); return days.find((d) => ymd(d) === ymd(t)) || null; }
+      const k = DAYS.findIndex((n) => lo.indexOf(n.toLowerCase()) >= 0 || lo.indexOf(n.toLowerCase().slice(0, 3) + ' ') >= 0);
+      if (k >= 0) return days.find((d) => d.getDay() === k) || null;
+      return null;
+    }
+    async function askDay(prompt, next) {
+      let list = []; try { list = await Store.bookings(row); } catch (e) { list = []; }
+      const days = bookDays(K, 4, list);
+      await agent(prompt); chips(days.map(dayLabel));
+      call.flow = async (a) => {
+        let d = pickDay(a) || days.find((x) => a.toLowerCase().indexOf(dayLabel(x).toLowerCase()) >= 0);
+        if (!d) { const bad = pickDay(a) === null && /today|tonight|tomorrow|day/.test(a.toLowerCase()); await agent(bad ? 'Sorry, we’re not taking bookings that day. Which of these suits?' : 'Which day suits you?'); chips(days.map(dayLabel)); return; }
+        call.flow = null; next(d);
+      };
+    }
+    async function salonFlow(t) {
+      const s = K.salon || { services: [], staff: [] }, lo = (t || '').toLowerCase();
+      let sv = s.services.find((x) => lo.indexOf(x.name.toLowerCase()) >= 0) || s.services.find((x) => lo.indexOf(x.name.toLowerCase().split(' ')[0]) >= 0 && /mani|pedi|gel|acrylic|art|infill/.test(lo));
+      const afterSvc = async () => {
+        await agent('Would you like a favourite nail tech, or whoever is free first?'); chips(['Anyone', ...s.staff.map((x) => x.name)]);
+        call.flow = async (a) => {
+          const tech = s.staff.find((x) => a.toLowerCase().indexOf(x.name.toLowerCase()) >= 0); call.flow = null;
+          const go = (d) => salonTimes(sv, tech, d);
+          const d0 = pickDay(t); if (d0) return go(d0);
+          return askDay('What day would you like?', go);
+        };
+      };
+      if (sv) { call.data.svc = sv; return afterSvc(); }
+      await agent('Sure. Which service would you like?'); chips(s.services.slice(0, 6).map((x) => x.name));
+      call.flow = async (a) => { sv = s.services.find((x) => a.toLowerCase().indexOf(x.name.toLowerCase()) >= 0) || s.services[0]; call.flow = null; return afterSvc(); };
+    }
+    async function salonTimes(sv, tech, d) {
+      let list = []; try { list = await Store.bookings(row); } catch (e) { list = []; }
+      const times = freeTimes(K, list, d, tech ? tech.id : 'any', +sv.min || 30);
+      if (!times.length) { await agent('Sorry, ' + (tech ? tech.name + ' is' : 'we’re') + ' fully booked ' + dayLabel(d).toLowerCase() + '. How about another day?'); return askDay('Which day suits you?', (x) => salonTimes(sv, tech, x)); }
+      await agent((tech ? tech.name + ' has ' : 'We have ') + times.map(t12).join(', ').replace(/, ([^,]*)$/, ' or $1') + ' ' + dayLabel(d).toLowerCase().replace(/^(\w+day) /, 'on $1 the ') + '. Which would you like?');
+      chips(times.map(t12));
+      call.flow = async (a) => {
+        const pick = times.find((m) => a.toLowerCase().replace(/\s/g, '').indexOf(t12(m).replace(/\s/g, '')) >= 0 || a.indexOf(String(Math.floor(m / 60) % 12 || 12)) === 0) || times[0];
+        call.flow = null;
+        return askName((nm) => confirmBooking({ kind: 'salon', bdate: ymd(d), btime: hhmm(pick), job: sv.name, minutes: +sv.min || 30, staff: tech ? tech.id : (K.salon.staff[0] || {}).id || 'any', staff_name: tech ? tech.name : (K.salon.staff[0] || {}).name || null, party: 1 }, nm, sv.name + (tech ? ' with ' + tech.name : '') + ', ' + dayLabel(d).toLowerCase() + ' at ' + t12(pick)));
+      };
+    }
+    async function tableFlow(t) {
+      const lo = (t || '').toLowerCase(), n = parseInt((/(\d+)/.exec(lo) || [])[1], 10);
+      const max = +((K.booking || {}).maxParty) || 10;
+      const withParty = async (p) => {
+        if (p > max) { await agent('For a group of ' + p + ', I’ll take your details and the team will call you back to plan it.'); return messageFlow('Group booking for ' + p); }
+        const go = async (d) => {
+          let list = []; try { list = await Store.bookings(row); } catch (e) { list = []; }
+          const times = freeTimes(K, list, d, null, 90);
+          if (!times.length) { await agent('Sorry, we’re full ' + dayLabel(d).toLowerCase() + '. Another day?'); return askDay('Which day suits you?', go); }
+          await agent('For ' + p + ', I have ' + times.map(t12).join(', ').replace(/, ([^,]*)$/, ' or $1') + '. Which suits?'); chips(times.map(t12));
+          call.flow = async (a) => { const pick = times.find((m) => a.toLowerCase().replace(/\s/g, '').indexOf(t12(m).replace(/\s/g, '')) >= 0) || times[0]; call.flow = null; return askName((nm) => confirmBooking({ kind: 'restaurant', bdate: ymd(d), btime: hhmm(pick), party: p }, nm, 'a table for ' + p + ', ' + dayLabel(d).toLowerCase() + ' at ' + t12(pick))); };
+        };
+        const d0 = pickDay(t); if (d0) return go(d0);
+        return askDay('What day would you like?', go);
+      };
+      if (n) return withParty(n);
+      await agent('Of course. How many people?'); chips(['2', '4', '6', '12']);
+      call.flow = async (a) => { call.flow = null; return withParty(Math.max(1, parseInt(a, 10) || 2)); };
+    }
+    async function tradeFlow(suburb) {
+      const jobs = String((K.booking || {}).jobs || 'Measure & written quote').split('\n').map((x) => x.trim()).filter(Boolean);
+      await agent('I can book that in. What do you need?'); chips(jobs.slice(0, 5));
+      call.flow = async (a) => {
+        const job = jobs.find((x) => a.toLowerCase().indexOf(x.toLowerCase().split(' ')[0]) >= 0) || jobs[0]; call.flow = null;
+        return askDay('What day suits you for us to come out?', async (d) => {
+          await agent('Morning or afternoon?'); chips(['Morning', 'Afternoon']);
+          call.flow = async (b) => {
+            const win = /after|pm/i.test(b) ? 'pm' : 'am'; call.flow = null;
+            const ask = async () => { if (suburb) return done(suburb); await agent('And which suburb are you in?'); call.flow = async (c) => { call.flow = null; return done(c.replace(/^(in|at)\s+/i, '').trim()); }; };
+            const done = (sub) => askName((nm) => confirmBooking({ kind: 'trade', bdate: ymd(d), bwin: win, job, address: sub, status: 'requested' }, nm, job.toLowerCase() + ', ' + dayLabel(d).toLowerCase() + ' ' + (win === 'am' ? 'morning' : 'afternoon') + (sub ? ' in ' + sub : '')));
+            return ask();
+          };
+        });
+      };
+    }
+    async function messageFlow(reason) {
+      await agent('Sure, I’ll take a message for the team. What’s it about?');
+      const go = (what) => askName(async (nm) => {
+        call.who = nm; call.outcome = 'callback'; call.summary = nm + ': ' + what + '. Please call back.';
+        await agent('Thanks ' + nm + '. I’ve passed that on and someone will call you back on this number.');
+        return anything();
+      });
+      if (reason) return go(reason);
+      call.flow = async (a) => { call.flow = null; return go(a.replace(/[.?!]+$/, '')); };
+    }
+    async function confirmBooking(b, nm, words) {
+      call.who = nm;
+      await agent('So that’s ' + words + ', for ' + nm + '. Shall I book it?'); chips(['Yes please', 'No, change it']);
+      call.flow = async (a) => {
+        call.flow = null;
+        if (!has(a, /yes|sure|please|book|ok|yep/)) { await agent('No problem. What would you like to change?'); chips(suggestions().slice(0, 3)); return; }
+        let saved = false;
+        if (LOCAL) {
+          try {
+            const k = 'wb.bk.' + row.id, list = JSON.parse(localStorage.getItem(k) || '[]');
+            list.push(Object.assign({ id: 'ph' + Date.now(), ref: Math.random().toString(36).slice(2, 8).toUpperCase(), status: b.kind === 'trade' ? 'requested' : 'confirmed', name: nm, phone: call.phone.replace(/\*/g, '0'), email: '', created_at: new Date().toISOString(), details: 'Booked by the phone agent' }, b));
+            localStorage.setItem(k, JSON.stringify(list)); saved = true;
+          } catch (e) { /* none */ }
+        }
+        const req = b.kind === 'trade';
+        addMsg('done', '✓ ' + (req ? 'Request sent' : 'Booked') + ': ' + esc(words.charAt(0).toUpperCase() + words.slice(1)) + ' · ' + esc(nm) + (saved ? '<br><small>Added to the demo bookings: open the Front desk to see it.</small>' : '<br><small>Simulation: nothing was booked.</small>'));
+        await agent(req ? 'Done. I’ve sent the request to the team, and you’ll get an email when it’s confirmed.' : 'You’re booked, ' + nm + '. I’ve sent you a text with the details.');
+        sms((req ? '📅 Request received: ' : '✅ Booked: ') + K.name + ' · ' + words + ' · Reply C to cancel');
+        call.outcome = 'booked'; call.summary = (req ? 'Requested ' : 'Booked ') + words + ' for ' + nm + '.' + (saved ? ' Added to the demo bookings.' : '');
+        return anything();
+      };
+    }
+    function sms(text) { if (!S.sms) return; addMsg('sms', '💬 Text sent to the caller<br>' + esc(text)); }
+    function endCall(quiet) {
+      if (!call) return;
+      voice.stop(); live = false; clearInterval(tmr);
+      const secs = Math.max(5, Math.round((Date.now() - call.start) / 1000));
+      if (call.lines.length > 1) saveCall({ id: 'c' + Date.now(), at: new Date().toISOString(), who: call.who || 'Unknown caller', phone: call.phone, secs, outcome: call.outcome, summary: call.summary || 'Short call, no action needed.', lines: call.lines });
+      call = null;
+      addSys('Call ended · saved to Calls');
+      const ph = body.querySelector('.pa-phone'); if (!ph) return;
+      ph.querySelectorAll('.pa-endb').forEach((x) => x.remove());
+      body.querySelector('.pa-in').hidden = true; chips([]);
+      const st = body.querySelector('.pa-st'); if (st) st.textContent = 'Call ended';
+      const s = body.querySelector('.pa-start'); s.hidden = false; s.querySelector('button').textContent = '📞 Call again';
+      if (!quiet) toast('Call saved to Calls', 'ok');
+    }
+
+    /* ----- Calls ----- */
+    function drawCalls() {
+      const mine = calls(), all = mine.concat(sampleCalls(K));
+      const n = (o) => all.filter((c) => c.outcome === o).length;
+      const dur = (s) => Math.floor(s / 60) + ':' + pad(s % 60);
+      const lab = { booked: 'Booked', answered: 'Answered', callback: 'Call back', queue: 'Joined queue' };
+      const when = (iso) => { const d = new Date(iso), t = new Date(); return (ymd(d) === ymd(t) ? 'Today' : DAYS[d.getDay()]) + ' ' + t12(d.getHours() * 60 + d.getMinutes()); };
+      body.innerHTML = '<div class="pa-stats"><div><b>' + all.length + '</b><small>calls answered</small></div><div><b>' + n('booked') + '</b><small>booked</small></div><div><b>' + n('queue') + '</b><small>joined the queue</small></div><div><b>' + n('callback') + '</b><small>to call back</small></div></div>' +
+        '<div class="pa-calls">' + all.map((c, i) => '<div class="pa-cl" data-i="' + i + '"><div class="pa-cl-h"><span class="pa-tag ' + c.outcome + '">' + lab[c.outcome] + '</span><b>' + esc(c.who) + ' <small>' + esc(c.phone) + '</small></b><small>' + when(c.at) + ' · ' + dur(c.secs) + (c.sample ? ' · sample' : '') + '</small></div><p>' + esc(c.summary) + '</p><div class="pa-tr">' +
+          c.lines.map((l) => '<div><span class="w">' + (l[0] === 'a' ? esc(S.agent) : 'Caller') + '</span>' + esc(l[1]) + '</div>').join('') + '</div></div>').join('') + '</div>' +
+        '<p class="muted" style="margin-top:10px;font-size:12px">Tap a call to read the transcript. Calls from “Try a call” are kept in this browser.' + (mine.length ? ' <a href="#" data-clear>Clear my test calls</a>' : '') + '</p>';
+      body.querySelectorAll('.pa-cl-h').forEach((h) => h.onclick = () => h.parentNode.classList.toggle('open'));
+      const cl = body.querySelector('[data-clear]'); if (cl) cl.onclick = (e) => { e.preventDefault(); try { localStorage.removeItem(ckey); } catch (x) { /* ignore */ } drawCalls(); };
+    }
+
+    /* ----- Set up ----- */
+    function drawSetup() {
+      const sw = (k, t, d) => '<label class="pa-sw"><span>' + t + '<small>' + d + '</small></span><input type="checkbox" data-k="' + k + '" ' + (S[k] ? 'checked' : '') + '></label>';
+      body.innerHTML = '<div class="pa-row pa-f"><div><label>Agent’s name</label><input class="inp" data-f="agent" maxlength="20" value="' + esc(S.agent) + '">' +
+        '<label>Voice</label><select class="inp" data-f="voice"><option value="warm">Warm and friendly</option><option value="calm">Calm and clear</option><option value="bright">Bright and upbeat</option></select>' +
+        '<label>How it answers</label><input class="inp" data-f="greeting" maxlength="160" placeholder="Thanks for calling {business}, this is {agent}. How can I help?" value="' + esc(S.greeting) + '">' +
+        '<label>Answer calls</label><select class="inp" data-f="after"><option value="all">All the time</option><option value="after">Only when we’re closed or busy</option><option value="ring">If nobody answers after 4 rings</option></select>' +
+        '<label>Extra things it should know</label><textarea class="inp" data-f="faq" rows="4" placeholder="One per line, e.g. Parking is free behind the shop.">' + esc(S.faq) + '</textarea></div>' +
+        '<div><label>What it can do</label>' + sw('answer', 'Answer questions', 'Hours, address, services and prices, from your website') +
+        (K.booking ? sw('book', 'Take bookings', 'Books into your Site Builder bookings, with your rules') : '') +
+        (K.queue ? sw('queue', 'Put callers on the queue', 'Walk-ins join your Scan & Queue') : '') +
+        sw('message', 'Take messages', 'Anything it can’t do becomes a “call back” in your calls') +
+        sw('sms', 'Send a text after the call', 'Booking details, a map link or a link to your website') +
+        '<p class="muted" style="font-size:12px;margin-top:12px">Saved in this browser for the preview. When the phone agent goes live, these settings move to your website.</p>' +
+        '<button class="btn pri" data-try style="margin-top:6px">📞 Try a call with these settings</button></div></div>';
+      body.querySelector('[data-f="voice"]').value = S.voice; body.querySelector('[data-f="after"]').value = S.after;
+      const save = () => { try { localStorage.setItem(skey, JSON.stringify(S)); } catch (e) { /* ignore */ } };
+      body.querySelectorAll('[data-f]').forEach((f) => f.oninput = f.onchange = () => { S[f.dataset.f] = f.value; if (f.dataset.f === 'voice') { voice.pref = S.voice; voice.pick(); voice.on = true; voice.say('Hi, this is ' + (S.agent || 'Sam') + '.'); } save(); });
+      body.querySelectorAll('[data-k]').forEach((f) => f.onchange = () => { S[f.dataset.k] = f.checked; save(); });
+      body.querySelector('[data-try]').onclick = () => show('try');
+    }
+
+    /* ----- Get it ----- */
+    function drawGet() {
+      body.innerHTML = '<div class="pa-get"><div><h3 style="margin-top:0">Never miss a call again</h3><p class="muted">The phone agent answers your business calls in a natural voice, any time you choose, using what’s on your website.</p><ul>' +
+        '<li>Answers on your own local number, or when calls to your existing number aren’t picked up</li><li>Books into your Site Builder bookings and walk-in queue, with your rules</li><li>Sends the caller a text with the details or a link</li><li>Every call in one list, with a summary and the full transcript</li><li>Anything it can’t handle becomes a “call back” for you</li></ul>' +
+        '<p class="muted" style="font-size:13px">The phone agent is coming soon as an add-on, with its own monthly price. Tell us you’re interested and we’ll be in touch first.</p></div>' +
+        '<form class="pa-f" data-int><label>Your name</label><input class="inp" name="name" required maxlength="80"><label>Business</label><input class="inp" name="business" maxlength="120" value="' + esc(K.name && !/sample/i.test(row.name || '') ? K.name : '') + '">' +
+        '<div class="pa-row"><div><label>Email</label><input class="inp" name="email" type="email" required maxlength="160"></div><div><label>Phone (optional)</label><input class="inp" name="phone" maxlength="30"></div></div>' +
+        '<label>Anything we should know? (optional)</label><textarea class="inp" name="note" rows="3" maxlength="800" placeholder="e.g. we miss calls when we’re busy with clients"></textarea><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">' +
+        '<button class="btn pri" style="margin-top:12px">I’m interested</button><p class="muted pa-msg" style="font-size:12px"></p></form></div>';
+      const f = body.querySelector('[data-int]');
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(f).entries()), btn = f.querySelector('button'), msg = f.querySelector('.pa-msg');
+        btn.disabled = true; btn.textContent = 'Sending…';
+        try {
+          const r = await fetch(CRM, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(v, { action: 'interest', feature: 'phone-agent', page: location.href.split('?')[0] + (LOCAL ? ' (demo)' : ' (builder)'), sample: row.name || '' })) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.ok) throw new Error(j.error || 'Sorry, that didn’t send. Please try again.');
+          f.outerHTML = '<div class="pa-ok"><b>Thanks, you’re on the list.</b><br>We’ll email you as soon as the phone agent is ready.</div>';
+        } catch (err) { btn.disabled = false; btn.textContent = 'I’m interested'; msg.textContent = err.message; }
+      };
+    }
+
+    show(tab0 && ['try', 'calls', 'setup', 'get'].indexOf(tab0) >= 0 ? tab0 : 'try');
+    return m;
   };
 })();
 
