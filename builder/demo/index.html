@@ -14092,7 +14092,8 @@ WB.AI_DEMO_PLAN = function (a) {
   /* public demo (webescapade.com/builder/demo/?showcase=steak&open=desk): the steak house showcase with sample data, in this browser only */
   const SHOWCASE = { steak: { tpl: 'steak_everything', id: 'showcase-steak', slug: 'steak-house-sample', name: 'Steak house', ver: 1, live: 'https://webescapade.com/sites/?s=steak-house-showcase' },
     croque: { json: '/builder/demo/showcase-croque.json', id: 'showcase-croque', slug: 'croque-en-bouche-sample', name: 'Croque en bouche', ver: 1, live: 'https://webescapade.com/sites/?s=croque-en-bouche-showcase' },
-    fashion: { json: '/builder/demo/showcase-fashion.json', id: 'showcase-fashion', slug: 'teleki-fashion-sample', name: 'Teleki fashion boutique', ver: 1, live: 'https://webescapade.com/sites/?s=teleki-fashion-showcase' } };
+    fashion: { json: '/builder/demo/showcase-fashion.json', id: 'showcase-fashion', slug: 'teleki-fashion-sample', name: 'Teleki fashion boutique', ver: 1, live: 'https://webescapade.com/sites/?s=teleki-fashion-showcase' },
+    cafe: { json: '/builder/demo/showcase-cafe.json', id: 'showcase-cafe', slug: 'daily-grind-sample', name: 'Daily Grind', ver: 1, live: 'https://webescapade.com/sites/?s=daily-grind-showcase' } };
   async function showcaseDemo() {
     const q = new URLSearchParams(location.search), sc = SHOWCASE[q.get('showcase') || ''];
     if (!LOCAL || !sc || (sc.tpl && !WB.TEMPLATES[sc.tpl])) return null;
@@ -14132,6 +14133,14 @@ WB.AI_DEMO_PLAN = function (a) {
       if (pack) {
         const ago = (d, t) => { if (d == null) return null; const x = new Date(); x.setDate(x.getDate() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
         if (pack.products) localStorage.setItem('wb.products.' + sc.id, JSON.stringify(pack.products));
+        if (pack.queue) {
+          try {
+            const qq = Store.queue(r); let k = 0;
+            for (const [nm, pt, ph] of pack.queue) await qq.join(nm, pt, ph, 'demo' + (k++));
+            const Q = JSON.parse(localStorage.getItem('wb.q.' + sc.id) || 'null');
+            if (Q && Q.rows) { Q.rows.forEach((x, i) => { x.created_at = new Date(Date.now() - (pack.queue.length - i) * 6 * 60000).toISOString(); }); localStorage.setItem('wb.q.' + sc.id, JSON.stringify(Q)); }
+          } catch (e) { /* queue demo is optional */ }
+        }
         if (pack.orders) localStorage.setItem('wb.orders.' + sc.slug, JSON.stringify(pack.orders.map((o, i) => Object.assign({}, o, { ready_date: ago(o.ready_day), created_at: new Date(Date.now() - (i + 1) * 47 * 60000).toISOString(), paid_at: new Date(Date.now() - (i + 1) * 46 * 60000).toISOString() }))));
       }
       if (!pack) {
@@ -14161,6 +14170,22 @@ WB.AI_DEMO_PLAN = function (a) {
       if (!sc) { route(); return; }
       const r = sc.row, o = sc.open;
       if (o === 'edit') return openEditor(r.id);
+      if (o === 'help' || o === 'google') {
+        await openEditor(r.id);
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        for (let i = 0; i < 20 && !document.querySelector('.ed-left .tabs [data-tab="settings"]'); i++) await wait(150);
+        if (o === 'google') {
+          const b = document.querySelector('.ed-left .tabs [data-tab="settings"]'); if (b) b.click();
+          await wait(350);
+          const h = [...document.querySelectorAll('.ed-left h4')].find((x) => /Google/.test(x.textContent)); if (h) h.scrollIntoView({ block: 'start' });
+        } else {
+          for (let i = 0; i < 20 && !document.getElementById('wbh-b'); i++) await wait(150);
+          const hb = document.getElementById('wbh-b'); if (hb) hb.click();
+          await wait(250);
+          const inp = document.querySelector('#wbh form.in input'); if (inp) { inp.value = 'Give my site a darker, more elegant look'; inp.focus(); }
+        }
+        return;
+      }
       if (o === 'orders' || o === 'products' || o === 'news') {
         await openEditor(r.id);
         const tab = o === 'news' ? 'pages' : 'shop', wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -16183,6 +16208,10 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     if (p.mode === 'write_post') return { post: { title: 'Sample: ' + String(p.brief).slice(0, 60), cat: 'News', text: 'Sample text written in demo mode about: ' + p.brief + '.\n\nIn the live builder the AI writes this for you. [Add the date]' } };
     if (p.site) {
       const q0 = (p.messages[p.messages.length - 1].content || '').toLowerCase(), hd = (p.site.sections || []).flatMap((s) => s.els).find((e) => e.t === 'heading');
+      if (/dark|elegant|moody|night/.test(q0)) return { reply: 'Done — I gave your site the dark Noir & Gold colours. Press Undo if you’d like the old look back.', ops: [{ op: 'palette', id: 'noir' }] };
+      if (/green|fresh|sage|leaf/.test(q0)) return { reply: 'Done — I switched you to the fresh Sage greens.', ops: [{ op: 'palette', id: 'sage' }] };
+      if (/blue|ocean|sea|cool/.test(q0)) return { reply: 'Done — I switched you to the cool Ocean blues.', ops: [{ op: 'palette', id: 'ocean' }] };
+      if (/pink|blush|soft/.test(q0)) return { reply: 'Done — I switched you to the soft Blush pinks.', ops: [{ op: 'palette', id: 'blush' }] };
       if (/warm/.test(q0) && /colou?r/.test(q0)) return { reply: 'Done — I switched you to the warm Terracotta colours.', ops: [{ op: 'palette', id: 'terracotta' }] };
       if (/heading/.test(q0) && hd) return { reply: 'Done — here’s a warmer main heading.', ops: [{ op: 'text', id: hd.id, text: 'Sample: a warm welcome awaits' }] };
       if (/opening hours/.test(q0)) return { reply: 'Added an opening hours section at the end of the page.', ops: [{ op: 'add_section', key: 'hours_card' }] };
