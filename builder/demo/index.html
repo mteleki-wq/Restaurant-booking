@@ -14093,7 +14093,9 @@ WB.AI_DEMO_PLAN = function (a) {
   const SHOWCASE = { steak: { tpl: 'steak_everything', id: 'showcase-steak', slug: 'steak-house-sample', name: 'Steak house', ver: 1, live: 'https://webescapade.com/sites/?s=steak-house-showcase' },
     croque: { json: '/builder/demo/showcase-croque.json', id: 'showcase-croque', slug: 'croque-en-bouche-sample', name: 'Croque en bouche', ver: 1, live: 'https://webescapade.com/sites/?s=croque-en-bouche-showcase' },
     fashion: { json: '/builder/demo/showcase-fashion.json', id: 'showcase-fashion', slug: 'teleki-fashion-sample', name: 'Teleki fashion boutique', ver: 1, live: 'https://webescapade.com/sites/?s=teleki-fashion-showcase' },
-    cafe: { json: '/builder/demo/showcase-cafe.json', id: 'showcase-cafe', slug: 'daily-grind-sample', name: 'Daily Grind', ver: 1, live: 'https://webescapade.com/sites/?s=daily-grind-showcase' } };
+    cafe: { json: '/builder/demo/showcase-cafe.json', id: 'showcase-cafe', slug: 'daily-grind-sample', name: 'Daily Grind', ver: 1, live: 'https://webescapade.com/sites/?s=daily-grind-showcase' },
+      nail: { json: '/builder/demo/showcase-nail.json', id: 'showcase-nail', slug: 'polished-nail-bar-sample', name: 'Polished Nail Bar', ver: 1, live: 'https://webescapade.com/sites/?s=polished-nail-bar-showcase' },
+      paint: { json: '/builder/demo/showcase-paint.json', id: 'showcase-paint', slug: 'fresh-coat-painting-sample', name: 'Fresh Coat Painting', ver: 1, live: 'https://webescapade.com/sites/?s=fresh-coat-painting-showcase' } };
   async function showcaseDemo() {
     const q = new URLSearchParams(location.search), sc = SHOWCASE[q.get('showcase') || ''];
     if (!LOCAL || !sc || (sc.tpl && !WB.TEMPLATES[sc.tpl])) return null;
@@ -14107,7 +14109,14 @@ WB.AI_DEMO_PLAN = function (a) {
       try { localStorage.removeItem('wb.loy.' + sc.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); } catch (e) { /* ignore */ }
       let pack = null;
       if (sc.json) pack = await (await fetch(sc.json, { cache: 'no-cache' })).json();
-      const draft = pack ? pack.draft : WB.buildTemplate(sc.tpl, sc.name);
+      let draft = pack ? pack.draft : WB.buildTemplate(sc.tpl, sc.name);
+      if (pack && !draft && pack.draftSlug) {
+        // the sample's website is read from the live published copy, so the demo always matches it
+        const SK = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+        const rs = await fetch('https://tehxobdokbvqtwtgqzrh.supabase.co/rest/v1/rpc/get_published_site', { method: 'POST', headers: { apikey: SK, Authorization: 'Bearer ' + SK, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: pack.draftSlug }) });
+        const js = await rs.json(); draft = js && js.site;
+        if (!draft) return null;
+      }
       r = await Store.create({ id: sc.id, name: sc.name, slug: sc.slug, draft, showcase: sc.ver });
       r = await Store.publish(sc.id, draft);
       const day = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -14135,10 +14144,11 @@ WB.AI_DEMO_PLAN = function (a) {
       if (pack) {
         const ago = (d, t) => { if (d == null) return null; const x = new Date(); x.setDate(x.getDate() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
         if (pack.products) localStorage.setItem('wb.products.' + sc.id, JSON.stringify(pack.products));
+        if (pack.bookings) { const t0 = new Date().toISOString(); localStorage.setItem('wb.bk.' + sc.id, JSON.stringify(pack.bookings.map((x, i) => Object.assign({ id: 'pb' + i, kind: 'salon', ref: Math.random().toString(36).slice(2, 8).toUpperCase(), status: 'confirmed', email: 'client@example.com', created_at: t0 }, x, { bdate: day(x.day || 0) })))); }
         if (pack.queue) {
           try {
             const qq = Store.queue(r); let k = 0;
-            for (const [nm, pt, ph] of pack.queue) await qq.join(nm, pt, ph, 'demo' + (k++));
+            for (const [nm, pt, ph, op] of pack.queue) await qq.join(nm, pt, ph, 'demo' + (k++), op || undefined);
             const Q = JSON.parse(localStorage.getItem('wb.q.' + sc.id) || 'null');
             if (Q && Q.rows) { Q.rows.forEach((x, i) => { x.created_at = new Date(Date.now() - (pack.queue.length - i) * 6 * 60000).toISOString(); }); localStorage.setItem('wb.q.' + sc.id, JSON.stringify(Q)); }
           } catch (e) { /* queue demo is optional */ }
