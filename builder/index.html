@@ -808,6 +808,24 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 .hub-roster a.btn{text-decoration:none}
 
 .bk-pay{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#eef6ee;color:#2e6b34}.bk-pay.wait{background:#fff5e0;color:#8a5a00}.bk-pay.card{background:#eeedfb;color:#4a3fb5}.bk-pay.off{background:#f1f0f4;color:#76738a}
+
+.ag-modal{max-width:1180px!important;width:96vw!important;padding:0!important;overflow:hidden}
+.ag{display:grid;grid-template-columns:400px 1fr;height:min(780px,88vh)}
+.ag-chat{display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,.08);min-height:0}
+.ag-h{display:flex;align-items:center;gap:8px;padding:16px 18px;border-bottom:1px solid rgba(255,255,255,.08)}.ag-h b{font-size:16px}.ag-h .btn{margin-left:auto}
+.ag-log{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.ag-b{max-width:88%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.5}
+.ag-b.ai{background:rgba(255,255,255,.06);align-self:flex-start;border-bottom-left-radius:4px}
+.ag-b.me{background:linear-gradient(135deg,#7c5cff,#5b8cff);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.ag-b.wait{opacity:.7;font-style:italic}.ag-b.err{background:rgba(220,60,60,.15)}.ag-b.file{opacity:.85}
+.ag-ex{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 10px}.ag-ex button{font:inherit;font-size:12.5px;text-align:left;padding:7px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:transparent;color:inherit;cursor:pointer;opacity:.85}.ag-ex button:hover{opacity:1;border-color:#7c5cff}
+.ag-in{padding:12px 14px;border-top:1px solid rgba(255,255,255,.08)}.ag-in textarea{width:100%;box-sizing:border-box;resize:none}.ag-in-b{display:flex;justify-content:space-between;align-items:center;margin-top:8px}.ag-att{cursor:pointer}
+.ag-side{display:flex;flex-direction:column;min-height:0;min-width:0;background:rgba(0,0,0,.25)}.ag-ex[hidden]{display:none}
+.ag-tabs{display:flex;gap:6px;padding:10px 14px 0;flex-wrap:wrap}.ag-tabs:empty{display:none}.ag-tabs button{font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:inherit;cursor:pointer}.ag-tabs button.on{background:#7c5cff;border-color:#7c5cff;color:#fff}
+.ag-pv{flex:1;overflow-y:auto;overflow-x:hidden;margin:12px 14px;border-radius:12px;min-height:0;position:relative}.ag-hold{overflow:hidden;position:relative}
+.ag-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:30px;opacity:.75}.ag-empty b{font-size:17px}.ag-empty span{max-width:360px;font-size:14px;line-height:1.5}
+.ag-acts{display:flex;align-items:center;gap:12px;padding:0 14px 14px}.ag-acts .muted{flex:1;font-size:12.5px;line-height:1.45}
+@media(max-width:860px){.ag{grid-template-columns:1fr;grid-template-rows:1fr 46vh;height:92vh}.ag-chat{border-right:0}}
 </style>
 </head>
 <body>
@@ -10072,6 +10090,21 @@ WB.AI_DEMO_PLAN = function (a) {
       async testMail() { throw new Error('Test emails work once you sign in to your Webescapade account.'); },
       viewUrl(row) { return CFG.viewerUrl + '?local=' + encodeURIComponent(row.id); },
       // demo mode: a fixed sample plan so the AI flow can be tried without a server
+      async agent(b) {
+        await new Promise((r) => setTimeout(r, 900));
+        const all = (b.messages || []).filter((x) => x.role === 'user').map((x) => x.content).join(' ');
+        if ((b.messages || []).filter((x) => x.role === 'user').length < 2 && !/called|named/i.test(all)) return { reply: 'Sounds great! What’s the business called, and what should customers mainly do on the website — book, order ahead, call or get a quote? (Demo mode: answers are pretend.)' };
+        const salon = /nail|salon|spa|beauty|hair|barber/i.test(all), trade = /paint|plumb|electric|clean|builder|trade/i.test(all), cafe = /caf|coffee/i.test(all);
+        const nm = ((all.match(/(?:called|named)\s+([A-Z][\w'&]*(?:\s+[A-Z][\w'&]*){0,3})/) || [])[1] || (salon ? 'Polished Nail Bar' : trade ? 'Fresh Coat Painting' : cafe ? 'Daily Grind' : 'Bella Cucina'));
+        const p = WB.AI_DEMO_PLAN({ name: nm, type: salon ? 'Nail salon' : trade ? 'Painter' : cafe ? 'Café' : 'Restaurant', want: [] });
+        p.facts = { name: nm, type: salon ? 'Nail salon' : trade ? 'Painter' : cafe ? 'Café' : 'Restaurant', suburb: 'Sydney' };
+        if (/dark|black|moody/i.test(all)) p.palette = 'noir';
+        p.nav_style = salon ? 'reveal' : cafe ? 'island' : trade ? 'local' : 'split';
+        p.blocks = salon ? [{ key: 'booking_salon' }, { key: 'queue_salon' }, { key: 'hours_card' }, { key: 'reviews' }] : trade ? [{ key: 'quote_colours', where: 'after_hero' }, { key: 'booking_job' }, { key: 'show_compare' }] : cafe ? [{ key: 'ticker_band', where: 'after_hero' }, { key: 'loyalty' }, { key: 'hours_card' }] : [{ key: 'booking_table' }, { key: 'hours_card' }, { key: 'reviews' }];
+        p.pages = trade ? [] : [{ name: salon ? 'Services' : 'Menu', sections: [{ type: salon ? 'pricing' : 'menu', title: salon ? 'Services & prices' : 'Our menu' }] }];
+        p.missing = ['Your own photos', salon ? 'Prices for each service' : 'Your opening hours'];
+        return { reply: (b.current ? 'Done — I’ve updated your website.' : 'Here’s ' + nm + '! I added ' + (salon ? 'bookings with each nail tech, a walk-in queue' : trade ? 'a colour visualiser, job requests, a before/after slider' : cafe ? 'a ticker, a loyalty card' : 'table bookings') + ' and opening hours. (Demo mode: a sample build, not the real AI.)'), plan: p, left: 9 };
+      },
       async aiBuild(ans) { await new Promise((r) => setTimeout(r, WB.AI_DEMO_DELAY || 900)); return { plan: WB.AI_DEMO_PLAN(ans), left: 4 }; },
       // demo mode: only the sample businesses exist
       async checkBooking(system, code) { const demo = { restaurant: { 'cafe-bojo': 'Cafe Bojo', 'sunset-grill': 'Sunset grill' }, service: { 'serenity-spa': 'Serenity Day Spa' }, trades: { 'zz-trd-test': 'ZZ Trade Test' } }; const n = (demo[system] || {})[code]; if (n) return { ok: true, name: n, code }; for (const k in demo) if (demo[k][code]) return { ok: false, error: 'wrong_system', actual: k, name: demo[k][code] }; return { ok: false, error: code ? 'unknown' : 'missing' }; }
@@ -10192,6 +10225,11 @@ WB.AI_DEMO_PLAN = function (a) {
       return j.to;
     },
     viewUrl(row) { return CFG.viewerUrl + '?s=' + encodeURIComponent(row.slug); },
+    async agent(body) {
+      const tok = await this.token().catch(() => '');
+      const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-agent', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (tok || CFG.supabaseKey) }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'The AI designer couldn’t answer just now. Please try again.'); return j;
+    },
     async aiBuild(answers, pasted) {
       const tok = await this.token();
       let res;
@@ -10551,6 +10589,7 @@ WB.AI_DEMO_PLAN = function (a) {
     const draw = () => {
       let h = '';
       if (step === 0) h = head('Let’s build your website', 'Answer a few quick questions and we’ll write a first draft of your website — ready for your photos and final touches.') +
+        (PLAN !== 'platinum' ? '<p class="i-note" style="margin:-6px 0 14px">✨ On <b>Platinum</b>, just describe your business in a chat: the AI designer asks what it needs, adds working bookings, queues and pages, and builds it while you watch.</p>' : '') +
         fld('name', 'What’s your business called?', 'e.g. Bella Cucina') +
         '<div class="field"><span>What kind of business is it?</span><div class="ai-chips">' + AI_TYPES.map(([k, l]) => '<button type="button" class="ai-chip' + (ans.type === k ? ' on' : '') + '" data-type="' + k + '">' + esc(l) + '</button>').join('') + '</div></div>' +
         (ans.type === 'other' ? fld('typeOther', 'Tell us in a few words', 'e.g. Dog grooming') : '') + nav('Next', false);
@@ -10653,6 +10692,159 @@ WB.AI_DEMO_PLAN = function (a) {
     draw();
   }
 
+  /* ---------- AI website designer (Platinum): a chat that builds the website with the builder's own parts ---------- */
+  // plan (from builder-agent) -> an ordinary, editable website
+  function agentSite(p) {
+    p = p || {}; const f = p.facts || {};
+    const keys = [].concat(p.blocks || [], ...(p.pages || []).map((g) => g.blocks || [])).map((b) => b && b.key);
+    const bookKey = keys.find((k) => /^booking_/.test(k || ''));
+    const ans = { name: String(f.name || p.site_name || 'My website').slice(0, 80), suburb: f.suburb || '', address: f.address || '', phone: f.phone || '', email: f.email || '', hours: f.hours || '', venue: f.venue || '', booking: !!bookKey, bookingSystem: '' };
+    const site = WB.aiSite(p, ans);
+    const isContact = (s) => (s.els || []).some((e) => e.t === 'form');
+    const mk = (key) => {
+      const k = key === 'booking_salon' ? 'booking_table' : key === 'queue_salon' ? 'queue_join' : key;
+      if (!WB.LIBRARY[k] || /^(Header|Footer)$/.test(WB.LIBRARY[k].group)) return null;
+      const s = WB.makeSection(k, { logo: esc(ans.name), venue: String(ans.venue || '').toLowerCase().replace(/[^a-z0-9-]/g, '') });
+      if (key === 'booking_salon' || key === 'queue_salon') {
+        salonInit(site);
+        s.els.forEach((e) => { if (e.t === 'booking' || e.t === 'queue') e.c = Object.assign({}, e.c || {}, { kind: 'salon' }); });
+        s.els.forEach((e) => { if (e.t === 'heading' && /table/i.test(String(e.c))) e.c = key === 'booking_salon' ? 'Book your appointment' : 'Join the queue'; });
+        if (key === 'booking_salon') s.name = 'Book an appointment';
+      }
+      return s;
+    };
+    const place = (list, sec, where) => {
+      if (where === 'after_hero') list.splice(Math.min(1, list.length), 0, sec);
+      else if (where === 'end') list.push(sec);
+      else { const i = list.findIndex(isContact); if (i >= 0) list.splice(i, 0, sec); else list.push(sec); }
+    };
+    const home = site.pages[0].sections, seen = {};
+    (p.blocks || []).slice(0, 8).forEach((b) => { if (!b || seen[b.key]) return; const s = mk(b.key); if (s) { seen[b.key] = 1; place(home, s, b.where); } });
+    (p.pages || []).slice(0, 4).forEach((g) => {
+      const name = String((g && g.name) || '').replace(/\s+/g, ' ').trim().slice(0, 30); if (!name || /^home$/i.test(name)) return;
+      let secs = [];
+      if ((g.sections || []).length) {
+        secs = WB.aiSite(Object.assign({}, p, { sections: g.sections }), ans).pages[0].sections;
+        if (!g.sections.some((s) => s && s.type === 'contact')) secs = secs.filter((s) => !isContact(s));
+      }
+      (g.blocks || []).slice(0, 6).forEach((b) => { const s = b && mk(b.key); if (s) secs.push(s); });
+      if (!secs.length) return;
+      let slug = slugify(name) || 'page'; while (site.pages.some((x) => x.slug === slug)) slug += '-2';
+      site.pages.push({ id: WB.uid('p'), name, slug, sections: secs });
+    });
+    // built-in booking form: the main buttons go to it (not to an outside booking system)
+    if (bookKey) {
+      const to = '#book';
+      const fix = (sec) => (sec && sec.els || []).forEach((e) => {
+        if (e.t === 'button' && e.s && (e.s.href === 'booking:' || e.s.href === '#contact') && /book|appoint|reserv|table|quote|request/i.test(String(e.c))) e.s.href = to;
+        if (e.t === 'nav' && e.c && e.c.cta && e.c.cta.href === 'booking:') e.c.cta.href = to;
+      });
+      fix(site.header); home.forEach(fix);
+      delete site.booking;
+    }
+    const nav = site.header && (site.header.els || []).find((e) => e.t === 'nav');
+    if (nav && WB.NAV_STYLES.some((x) => x[0] === p.nav_style) && p.nav_style !== 'classic') setNavStyle(nav, p.nav_style, site.header);
+    return WB.normalizeSite(site);
+  }
+
+  function agentModal(onDone, init) {
+    const msgs = [], EX = ['A Thai restaurant in Newtown — people should book a table online', 'A nail bar in Parramatta with walk-ins and bookings with each nail tech', 'A painter in the Inner West: quotes, a colour visualiser and before/after photos', 'A café in Manly: order ahead, loyalty card, open 7 days 6:30–3'];
+    let plan = null, site = null, busy = false, pvPage = 0, timer = null, pasted = '';
+    const m = modal('<div class="ag"><div class="ag-chat"><div class="ag-h"><b>✨ AI website designer</b><em class="plat-tag">PLATINUM</em><button class="btn sm ghost" data-x>Close</button></div>' +
+      '<div class="ag-log" id="ag-log"></div><div class="ag-ex" id="ag-ex">' + EX.map((x) => '<button type="button">' + esc(x) + '</button>').join('') + '</div>' +
+      '<form class="ag-in" id="ag-f"><textarea class="inp" id="ag-t" rows="2" placeholder="Describe your business and the website you want…"></textarea><div class="ag-in-b"><label class="btn sm ghost ag-att" title="Add your menu, price list or brochure (PDF, Word or text)">📎<input type="file" id="ag-file" accept=".pdf,.docx,.txt,application/pdf,text/plain" hidden></label><button class="btn pri" id="ag-send">Send</button></div></form></div>' +
+      '<div class="ag-side"><div class="ag-tabs" id="ag-tabs"></div><div class="ag-pv" id="ag-pv"><div class="ag-empty"><b>Your website appears here</b><span>Tell me about your business. I’ll ask a couple of questions if I need to, then build it while you watch.</span></div></div>' +
+      '<div class="ag-acts"><span class="muted" id="ag-note"></span><button class="btn pri" id="ag-use" disabled>Use this website</button></div></div></div>', { wide: true, sticky: true });
+    m.querySelector('.modal').classList.add('ag-modal');
+    const log = $('#ag-log', m), ta = $('#ag-t', m), pv = $('#ag-pv', m);
+    $('[data-x]', m).onclick = () => { clearInterval(timer); m.close(); };
+    const bubble = (role, text) => {
+      const d = document.createElement('div'); d.className = 'ag-b ' + role;
+      d.innerHTML = esc(text).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+      log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+    };
+    bubble('ai', 'Hi! I’m your AI website designer. Tell me about your business — what it’s called, what you do, and what customers should do on your website (book, order, call, get a quote…). I’ll build it for you.');
+    const draw = (upto) => {
+      if (!site) return;
+      const pg = site.pages[pvPage] || site.pages[0];
+      const view = Object.assign({}, pg, { sections: upto == null ? pg.sections : pg.sections.slice(0, upto) });
+      const w = Math.max(280, ($('.ag-side', m).clientWidth || 548) - 28), k = w / WB.DESK;
+      const inner = document.createElement('div');
+      inner.className = 'tpvi'; inner.style.cssText = 'width:' + WB.DESK + 'px;transform:scale(' + k + ');transform-origin:0 0';
+      pv.innerHTML = ''; const holder = document.createElement('div'); holder.className = 'ag-hold'; holder.appendChild(inner); pv.appendChild(holder);
+      try { WB.renderPage(site, view, inner, { thumb: true, device: 'desktop', width: WB.DESK, k: 1 }); } catch (e) { console.warn('agent preview', e); }
+      pv.style.background = WB.color(site.theme.colors.bg, '#111');
+      requestAnimationFrame(() => { holder.style.height = inner.offsetHeight * k + 'px'; });
+    };
+    const tabs = () => {
+      $('#ag-tabs', m).innerHTML = site && site.pages.length > 1 ? site.pages.map((p, i) => '<button type="button" data-pg="' + i + '" class="' + (i === pvPage ? 'on' : '') + '">' + esc(p.name) + '</button>').join('') : '';
+    };
+    $('#ag-tabs', m).onclick = (e) => { const b = e.target.closest('[data-pg]'); if (!b || timer) return; pvPage = +b.dataset.pg; tabs(); draw(); pv.scrollTop = 0; };
+    const reveal = () => {
+      clearInterval(timer); pvPage = 0; tabs();
+      const n = site.pages[0].sections.length; let i = 0;
+      $('#ag-use', m).disabled = true; $('#ag-note', m).textContent = 'Building…';
+      timer = setInterval(() => {
+        i++; draw(i); pv.scrollTo({ top: pv.scrollHeight, behavior: 'smooth' });
+        if (i >= n) {
+          clearInterval(timer); timer = null;
+          setTimeout(() => pv.scrollTo({ top: 0, behavior: 'smooth' }), 700);
+          $('#ag-use', m).disabled = false;
+          const miss = (plan.missing || []).slice(0, 5);
+          $('#ag-note', m).textContent = (site.pages.length > 1 ? site.pages.length + ' pages · ' : '') + 'Keep chatting to change it, or use it and fine-tune in the editor (the Help button can still make changes for you).' + (miss.length ? ' Still to add: ' + miss.join(', ') + '.' : '');
+        }
+      }, 650);
+    };
+    const send = async (text) => {
+      text = String(text || '').trim(); if (!text || busy) return;
+      $('#ag-ex', m).hidden = true;
+      msgs.push({ role: 'user', content: text }); bubble('me', text); ta.value = '';
+      busy = true; $('#ag-send', m).disabled = true;
+      const wait = bubble('ai wait', plan ? 'Making those changes…' : 'Thinking…');
+      try {
+        const r = await Store.agent({ messages: msgs, current: plan, pasted });
+        pasted = '';
+        wait.remove();
+        msgs.push({ role: 'assistant', content: r.reply || '' });
+        bubble('ai', r.reply || 'Done.');
+        if (r.plan) {
+          let s2; try { s2 = agentSite(r.plan); } catch (e) { console.error(e); bubble('ai', 'Something went wrong putting that together. Please try again.'); s2 = null; }
+          if (s2) { plan = r.plan; site = s2; reveal(); }
+        }
+      } catch (e) {
+        wait.remove();
+        msgs.pop();
+        bubble('ai err', e.message || 'The AI designer couldn’t answer just now. Please try again.');
+      }
+      busy = false; $('#ag-send', m).disabled = false; ta.focus();
+    };
+    $('#ag-f', m).onsubmit = (e) => { e.preventDefault(); send(ta.value); };
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(ta.value); } });
+    $('#ag-ex', m).onclick = (e) => { const b = e.target.closest('button'); if (b) { ta.value = b.textContent; ta.focus(); } };
+    $('#ag-file', m).onchange = async (e) => {
+      const fl = e.target.files[0]; if (!fl) return;
+      const n = (fl.name || '').toLowerCase();
+      try {
+        let t = '';
+        if (n.endsWith('.pdf') || fl.type === 'application/pdf') t = (await WB.DocReader.pdfLines(fl)).map((l) => (typeof l === 'string' ? l : l.text || '')).join('\n');
+        else if (n.endsWith('.docx')) t = await WB.DocReader.docxText(fl);
+        else t = await fl.text();
+        pasted = ((pasted ? pasted + '\n\n' : '') + t).slice(0, 14000);
+        bubble('me file', '📎 ' + fl.name + ' added. I’ll use it with your next message.');
+      } catch (x) { toast('We couldn’t read that file — try pasting the text instead.', 'bad', 6000); }
+      e.target.value = '';
+    };
+    $('#ag-use', m).onclick = () => {
+      if (!site) return;
+      const f = plan.facts || {};
+      clearInterval(timer); m.close();
+      onDone(site, { name: f.name || site.name, type: f.type || '' });
+    };
+    if (init && init.name) ta.value = 'My business is called ' + init.name + '. ';
+    setTimeout(() => ta.focus(), 40);
+    return m;
+  }
+
   function newSiteModal(count, start) {
     if (count >= CFG.maxSites) return toast('Platinum includes ' + CFG.maxSites + ' websites. Need more? Email marc@webescapade.com and we’ll add room for more.', 'bad', 7000);
     let chosen = start && start.tpl && WB.TEMPLATES[start.tpl] ? start.tpl : 'business';
@@ -10700,7 +10892,7 @@ WB.AI_DEMO_PLAN = function (a) {
         toast('Check the website name and address, then press Create my website.', 'ok', 5000);
       }, { site: true });
     };
-    $('#n-ai', m).onclick = () => aiModal((site, ans) => {
+    $('#n-ai', m).onclick = () => (PLAN === 'platinum' ? agentModal : aiModal)((site, ans) => {
       nm.value = ans.name; if (!slugTouched) sl.value = slugify(ans.name); showUrl();
       m.__ai = site; m.__resume = null; chosen = 'ai';
       $$('.tpl', m).forEach((x) => x.classList.remove('on'));
@@ -12239,7 +12431,8 @@ WB.AI_DEMO_PLAN = function (a) {
         theme: { palette: S.site.theme.palette, fonts: S.site.theme.fonts, colors: S.site.theme.colors },
         palettes: Object.keys(WB.PALETTES), font_pairs: Object.keys(WB.FONT_PAIRS), fonts: Object.keys(WB.FONTS),
         header: secOut(S.site.header), sections: page().sections.map(secOut), footer: secOut(S.site.footer),
-        library: Object.keys(WB.LIBRARY).filter((k) => !/^(Header|Footer)$/.test(WB.LIBRARY[k].group)).map((k) => [k, WB.LIBRARY[k].label, WB.LIBRARY[k].group]),
+        library: Object.keys(WB.LIBRARY).filter((k) => !/^(Header|Footer)$/.test(WB.LIBRARY[k].group)).map((k) => [k, WB.LIBRARY[k].label, WB.LIBRARY[k].group]).concat([['booking_salon', 'Salon booking (Platinum)', 'Business'], ['queue_salon', 'Salon walk-in queue (Platinum)', 'Business']]),
+        nav_styles: WB.NAV_STYLES.map((x) => x[0]), nav_style: (() => { const n = S.site.header && (S.site.header.els || []).find((e) => e.t === 'nav'); return n ? ((n.c || {}).style || 'classic') : ''; })(),
         settings: { title: st.title || S.site.name, description: st.description || '', biz: st.biz || {}, reviews_url: (st.reviews || {}).url || '', booking_label: (S.site.booking || {}).label || '', chat: { name: (S.site.chat || {}).name || '', greeting: (S.site.chat || {}).greeting || '' } },
         posts: newsAll().slice(-10).map((p) => ({ id: p.id, title: p.title })), selected: sel
       };
@@ -12273,13 +12466,43 @@ WB.AI_DEMO_PLAN = function (a) {
             S.site.theme.fonts = { head: head || S.site.theme.fonts.head, body: body || S.site.theme.fonts.body };
             done.push('Fonts: ' + S.site.theme.fonts.head + ' / ' + S.site.theme.fonts.body);
           } else if (o.op === 'add_section') {
-            const lib = WB.LIBRARY[o.key];
+            const salonKey = o.key === 'booking_salon' || o.key === 'queue_salon';
+            const lkey = o.key === 'booking_salon' ? 'booking_table' : o.key === 'queue_salon' ? 'queue_join' : o.key;
+            const lib = WB.LIBRARY[lkey];
             if (!lib || /^(Header|Footer)$/.test(lib.group)) return skipped.push('a section');
             const bkg = S.site.booking || {};
-            const sec = WB.makeSection(o.key, { logo: S.site.name, venue: bkg.system === 'restaurant' ? (bkg.venue || '') : '' });
+            const sec = WB.makeSection(lkey, { logo: S.site.name, venue: bkg.system === 'restaurant' ? (bkg.venue || '') : '' });
+            if (salonKey) {
+              salonInit(S.site);
+              sec.els.forEach((e) => { if (e.t === 'booking' || e.t === 'queue') e.c = Object.assign({}, e.c || {}, { kind: 'salon' }); if (e.t === 'heading' && /table/i.test(String(e.c))) e.c = o.key === 'booking_salon' ? 'Book your appointment' : 'Join the queue'; });
+              if (o.key === 'booking_salon') sec.name = 'Book an appointment';
+            }
             const list = page().sections; const after = o.after ? list.findIndex((x) => x.id === o.after) : -1;
             if (o.where === 'top') list.splice(0, 0, sec); else if (after >= 0) list.splice(after + 1, 0, sec); else list.push(sec);
-            lastSec = sec.id; done.push('Added the “' + lib.label + '” section');
+            lastSec = sec.id; done.push('Added the “' + (salonKey ? (o.key === 'booking_salon' ? 'Salon booking' : 'Salon walk-in queue') : lib.label) + '” section');
+          } else if (o.op === 'nav_style') {
+            const nv = S.site.header && (S.site.header.els || []).find((e) => e.t === 'nav');
+            const nm = WB.NAV_STYLES.find((x) => x[0] === o.id);
+            if (!nv || !nm) return skipped.push('the menu style');
+            setNavStyle(nv, o.id, S.site.header); done.push('Menu style: ' + nm[1]);
+          } else if (o.op === 'move_section') {
+            const list = page().sections, i = list.findIndex((x) => x.id === o.id);
+            if (i < 0) return skipped.push('moving a section');
+            const [sc] = list.splice(i, 1);
+            const to = o.where === 'top' ? 0 : o.where === 'end' ? list.length : o.where === 'up' ? Math.max(0, i - 1) : o.where === 'down' ? Math.min(list.length, i + 1) : (() => { const a = list.findIndex((x) => x.id === o.after); return a >= 0 ? a + 1 : i; })();
+            list.splice(to, 0, sc); lastSec = sc.id; done.push('Moved the “' + (sc.name || 'section') + '” section');
+          } else if (o.op === 'delete_section') {
+            const list = page().sections, i = list.findIndex((x) => x.id === o.id);
+            if (i < 0 || list.length <= 1) return skipped.push('removing a section');
+            const [sc] = list.splice(i, 1); done.push('Removed the “' + (sc.name || 'section') + '” section');
+          } else if (o.op === 'add_page') {
+            const name = String(o.title || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+            if (!name || S.site.pages.length >= 12) return skipped.push('a page');
+            let slug = slugify(name) || 'page'; while (S.site.pages.some((x) => x.slug === slug)) slug += '-2';
+            const keys = (Array.isArray(o.keys) ? o.keys : String(o.key || 'text_block').split(',')).map((k) => String(k).trim()).filter((k) => WB.LIBRARY[k] && !/^(Header|Footer)$/.test(WB.LIBRARY[k].group)).slice(0, 6);
+            const secs = (keys.length ? keys : ['text_block']).map((k) => WB.makeSection(k, { logo: S.site.name }));
+            S.site.pages.push({ id: WB.uid('p'), name, slug, sections: secs });
+            done.push('Added the “' + name + '” page (open it from the page picker at the top)');
           } else if (o.op === 'setting') {
             const path = String(o.path || ''), v = String(o.value == null ? '' : o.value).slice(0, path === 'chat.notes' ? 2000 : 300);
             if (!AI_SET.test(path)) return skipped.push('a setting');
