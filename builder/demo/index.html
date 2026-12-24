@@ -15802,15 +15802,40 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     const cam = $('.ly-cam', m), vid = $('video', cam);
     function stopCam() { clearTimeout(scanT); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; if (cam) cam.hidden = true; }
     $('[data-l="stop"]', m).onclick = stopCam;
+    /* Chrome / Android read QR codes natively (BarcodeDetector). Safari on iPhone and iPad
+       doesn't, so there we load a small QR reader (jsQR) and read the camera frames ourselves. */
+    let jsqrP = null;
+    const loadJsQR = () => jsqrP || (jsqrP = new Promise((ok, no) => {
+      if (window.jsQR) return ok(window.jsQR);
+      const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+      sc.onload = () => window.jsQR ? ok(window.jsQR) : no(new Error('reader')); sc.onerror = () => { jsqrP = null; no(new Error('reader')); };
+      document.head.appendChild(sc);
+    }));
     $('[data-l="scan"]', m).onclick = async () => {
-      if (!('BarcodeDetector' in window) || !navigator.mediaDevices) return toast('This browser can’t scan codes. Type the 6-letter code from the guest’s card instead.', 'bad', 6000);
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('This browser can’t use the camera here. Type the 6-letter code from the guest’s card instead.', 'bad', 6000);
+      let read;
       try {
-        const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+        if ('BarcodeDetector' in window) {
+          const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+          read = async () => { const r = await det.detect(vid); return r && r[0] && r[0].rawValue; };
+        } else {
+          const jsQR = await loadJsQR();
+          const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+          read = async () => {
+            const w = vid.videoWidth, h = vid.videoHeight; if (!w || !h) return null;
+            const k = Math.min(1, 640 / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+            cx.drawImage(vid, 0, 0, cv.width, cv.height);
+            const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' });
+            return r && r.data;
+          };
+        }
+      } catch (x) { return toast('The code reader didn’t load. Check your internet, or type the 6-letter code instead.', 'bad', 6000); }
+      try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         vid.srcObject = stream; await vid.play(); cam.hidden = false;
         const tick = async () => {
           if (!stream) return;
-          try { const r = await det.detect(vid); if (r && r[0] && r[0].rawValue) { stopCam(); return find(r[0].rawValue); } } catch (x) { /* keep trying */ }
+          try { const v = await read(); if (v) { stopCam(); return find(v); } } catch (x) { /* keep trying */ }
           scanT = setTimeout(tick, 250);
         };
         tick();
