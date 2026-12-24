@@ -14100,6 +14100,8 @@ WB.AI_DEMO_PLAN = function (a) {
     let r = null; try { r = JSON.parse(localStorage.getItem('wb.site.' + sc.id)); } catch (e) { r = null; }
     if (!r || r.showcase !== sc.ver) {
       try { await Store.remove(sc.id); } catch (e) { /* none */ }
+      // the demo keeps up to 3 websites: make room by clearing the other samples (they rebuild when opened again)
+      for (const k of Object.keys(SHOWCASE)) { if (SHOWCASE[k].id !== sc.id) { try { await Store.remove(SHOWCASE[k].id); } catch (e) { /* none */ } } }
       ['wb.bk.', 'wb.q.', 'wb.tables.', 'wb.contacts.', 'wb.camps.', 'wb.products.'].forEach((k) => { try { localStorage.removeItem(k + sc.id); } catch (e) { /* ignore */ } });
       try { localStorage.removeItem('wb.orders.' + sc.slug); } catch (e) { /* ignore */ }
       try { localStorage.removeItem('wb.loy.' + sc.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); } catch (e) { /* ignore */ }
