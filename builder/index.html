@@ -8278,19 +8278,16 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
   T.chef_resume = { label: 'Resume — chef & hospitality', isNew: true, desc: 'Your resume as a website: signature dishes, career story, experience, skills, references and a PDF to download', palette: 'noir', fonts: 'editorial', dynamic: true, build: () => {
     const d = JSON.parse(JSON.stringify(WB.CHEF_RESUME));
     const R = WB.resumeSections(d), CV = SMP + 'chef-resume-sample.pdf';
-    const first = d.name.split(' ')[0], inits = d.name.split(' ').map((w) => w.charAt(0)).join('').slice(0, 2);
     const hero = withImg(L.show_zoom.make({ eyebrow: d.title, title: WB.esc(d.name), text: WB.esc(d.summary) }), ['hero-snapper.jpg']);
     hero.name = 'Hero'; hero.anchor = 'intro';
     hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: CV, hover: 'lift', size: 15, weight: 600 }, 'Download my CV', A('none')),
       E('button', 607, 0, 200, 54, { style: 'outline', href: '#contact', hover: 'fill', size: 15, weight: 600, bg: '#f5f5f7', color: '#f5f5f7' }, 'Get in touch', A('none')));
     hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
     const ticker = L.ticker_band.make({ words: ['Seasonal menus', 'Fresh pasta', 'Pastry & desserts', 'Wood-fire', 'Team leadership', 'Food costing'] });
-    // about: a monogram card where the chef's own photo goes
+    // about: the chef's photo, a normal image so anyone can swap in their own with one click
     const about = R.about, im = about.els.find((e) => e.t === 'image');
-    about.els.splice(about.els.indexOf(im), 1,
-      E('shape', im.x, im.y, im.w, im.h, { bg: '@accent', grad: { on: true, a: '@accent', b: '@accent2', angle: 135 }, radius: 28, shadow: 'strong' }, '', A('slideLeft', 0)),
-      Object.assign(E('heading', im.x, im.y + Math.round(im.h / 2) - 95, im.w, 170, { font: 'head', size: 150, weight: 400, align: 'center', color: '#ffffff', lh: 1.1, tag: 'p' }, inits, A('zoomIn', 0.2)), { z: 3 }),
-      Object.assign(E('text', im.x, im.y + im.h - 62, im.w, 28, { size: 12, weight: 600, upper: true, ls: 4, align: 'center', color: 'rgba(255,255,255,.85)' }, 'Your photo goes here', A('fadeUp', 0.3)), { z: 3 }));
+    im.c = { src: SMP + 'chef-ella.jpg', alt: WB.esc(d.name) + ', ' + WB.esc(d.title.split(' · ')[0]) };
+    Object.assign(im.s, { radius: 28, shadow: 'strong', fit: 'cover', fx: 50, fy: 30 });
     const last = about.els.reduce((m, e) => Math.max(m, e.x > 600 ? e.y + e.h : 0), 0);
     about.els.push(E('text', 660, last + 20, 460, 84, { size: 16, lh: 1.6, color: '@text', bg: '@surface', radius: 14, pad: 14 }, '<b>Looking for</b><br>' + WB.esc(d.available), A('fadeUp', 0.45)),
       E('button', 660, last + 128, 210, 54, { style: 'outline', href: CV, hover: 'fill', size: 15, weight: 600, bg: '@accent' }, 'Download my CV', A('fadeUp', 0.5)));
