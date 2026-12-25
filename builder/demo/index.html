@@ -5334,7 +5334,7 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
     const btns = (url ? '<a class="wb-rv-b" href="' + esc(ctx.editor ? '#' : url) + '"' + (ctx.editor ? '' : ' target="_blank" rel="noopener"') + '>' + STAR + '<span>' + esc(c.btn || 'Leave us a review') + '</span></a>' : (ctx.editor ? '<span class="wb-rv-b wb-rv-ghost">Add your Google review link in the panel</span>' : '')) +
       (all ? '<a class="wb-rv-a" href="' + esc(ctx.editor ? '#' : all) + '"' + (ctx.editor ? '' : ' target="_blank" rel="noopener"') + '>' + esc(c.allLabel || 'Read all our reviews') + ' →</a>' : '');
     host.innerHTML = (c.title ? '<h3 class="wb-rv-h">' + esc(c.title) + '</h3>' : '') +
-      (cards || empty ? '<div class="wb-rv-g" style="--rv-cols:' + Math.max(1, Math.min(4, +c.cols || 3)) + '">' + cards + empty + '</div>' : '') +
+      (cards || empty ? '<div class="wb-rv-g" style="--rv-cols:' + (ctx.device === 'mobile' ? 1 : Math.max(1, Math.min(4, +c.cols || 3))) + '">' + cards + empty + '</div>' : '') +
       (btns ? '<div class="wb-rv-bs">' + btns + '</div>' : '');
   };
   WB.REVIEWS_CSS = `
@@ -7330,7 +7330,7 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
       d.jobs.forEach((j, i) => {
         const dl = i * 0.06, rh = 34 * lines(j.role || j.org, 48);
         els.push(E('text', 80, y + 4, 250, 30, { size: 15, weight: 600, lh: 1.6, align: 'right', color: '@accent' }, WB.esc(j.dates || ''), A('fadeUp', dl)));
-        els.push(Object.assign(E('shape', 352, y + 9, 16, 16, { bg: '@accent', radius: 999 }, '', A('zoomIn', dl)), { z: 3 }));
+        els.push(Object.assign(E('shape', 352, y + 9, 16, 16, { bg: '@accent', radius: 999 }, '', A('zoomIn', dl)), { z: 3, m: { hide: true } }));
         els.push(E('heading', 400, y, 720, rh, { font: 'head', size: 25, weight: 600, lh: 1.3, color: '@text', tag: 'h3' }, WB.esc(j.role || j.org), A('fadeUp', dl)));
         let yy = y + rh;
         if (j.role && j.org) { els.push(E('text', 400, yy + 2, 720, 28, { size: 17, weight: 600, lh: 1.5, color: '@muted' }, WB.esc(j.org), A('fadeUp', dl + 0.03))); yy += 32; }
@@ -7338,9 +7338,11 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
           const ph = j.points.reduce((a, p) => a + 27 * lines(p, 82), 0);
           els.push(para(bul(j.points), 400, yy + 10, 720, ph, 'left', '@muted', A('fadeUp', dl + 0.06), 16)); yy += 10 + ph;
         }
+        // an invisible block around each job keeps its dates, title and points together on phones
+        els.push(Object.assign(E('shape', 60, y - 16, 1080, yy - y + 32, { bg: 'transparent' }, '', A('none')), { z: 0 }));
         y = yy + 52;
       });
-      els.push(Object.assign(E('line', 359, y0 + 12, 2, y - y0 - 52, { bg: '@muted', opacity: 0.35 }, '', A('fade', 0)), { z: 1 }));
+      els.push(Object.assign(E('line', 359, y0 + 12, 2, y - y0 - 52, { bg: '@muted', opacity: 0.35 }, '', A('fade', 0)), { z: 1, m: { hide: true } }));
       out.experience = sec('Experience', y + 40, { type: 'color', color: '@surface' }, els, { anchor: 'experience' });
     }
     if ((d.skills && d.skills.length) || (d.certs && d.certs.length)) {
@@ -8272,6 +8274,55 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
     keys.forEach((k) => { keep[k] = T[k]; delete T[k]; });
     ['blank', 'steak_everything', 'showcase_steak'].concat(keys.filter((k) => k !== 'blank' && k !== 'showcase_steak' && k !== 'steak_everything')).forEach((k) => { T[k] = keep[k]; });
   })();
+  /* ---------- Resume — chef & hospitality (25 Dec 2026): a personal resume website built from the resume
+     sections, with the Showcase effects: zoom hero, words light up, signature dishes, career story, spotlight,
+     count-up numbers, references and a PDF to download. Sample person and workplaces. ---------- */
+  WB.CHEF_RESUME = {"name": "Ella Marchetti", "title": "Head Chef · Modern Australian & Italian", "location": "Sydney NSW", "email": "ella.sample@example.com", "phone": "0400 000 000", "linkedin": "", "summary": "Head chef with 14 years in busy Sydney and Melbourne kitchens. Seasonal menus, calm well-run teams and plates people remember.", "about": "I started as a commis chef in a family trattoria and fell in love with the rhythm of a busy service. Since then I’ve run pastry and larder sections, opened a new restaurant as sous chef and, for the last three years, led a team of 14 as head chef. I write menus around what the growers bring us each week, keep food costs in check, and train junior chefs to take on more.", "available": "Head chef or executive sous chef roles in Sydney, full-time, from February 2027.", "jobs": [{"role": "Head Chef", "org": "Harbour & Vine (sample restaurant), Sydney", "dates": "2023 – now", "points": ["Lead a brigade of 14 across lunch and dinner, six days a week", "Write four seasonal menus a year with local growers and fishers", "Brought food cost under target with smarter ordering and whole-animal butchery", "Run allergen, HACCP and food safety training for the whole kitchen"]}, {"role": "Sous Chef", "org": "Laneway Kitchen (sample restaurant), Melbourne", "dates": "2019 – 2023", "points": ["Helped open the restaurant: kitchen set-up, suppliers and the first menu", "Ran the pass on busy weekends, up to 180 covers a night", "Wrote rosters and ordering, and trained new chefs de partie"]}, {"role": "Chef de Partie, Pastry & Larder", "org": "The Grand Pavilion (sample function venue), Sydney", "dates": "2016 – 2019", "points": ["Ran pastry for weddings and events of up to 400 guests", "Built a dessert menu that changed with the seasons", "Looked after larder prep, terrines and charcuterie"]}, {"role": "Commis Chef", "org": "Trattoria Nonna (sample restaurant), Sydney", "dates": "2012 – 2016", "points": ["Fresh pasta every morning, then every section of the line", "Completed my apprenticeship in Commercial Cookery"]}], "skills": ["Menu development", "Seasonal produce", "Fresh pasta", "Pastry & desserts", "Wood-fire & charcoal", "Food costing", "Ordering & stock control", "Team leadership", "Training junior chefs", "HACCP & food safety"], "certs": ["Food Safety Supervisor (NSW)", "RSA", "First Aid (HLTAID011)", "Allergen awareness"], "education": [{"title": "Certificate IV in Kitchen Management", "org": "Sample TAFE, Sydney", "dates": "2018"}, {"title": "Certificate III in Commercial Cookery", "org": "Sample TAFE, Sydney (apprenticeship)", "dates": "2016"}]};
+  T.chef_resume = { label: 'Resume — chef & hospitality', isNew: true, desc: 'Your resume as a website: signature dishes, career story, experience, skills, references and a PDF to download', palette: 'noir', fonts: 'editorial', dynamic: true, build: () => {
+    const d = JSON.parse(JSON.stringify(WB.CHEF_RESUME));
+    const R = WB.resumeSections(d), CV = SMP + 'chef-resume-sample.pdf';
+    const first = d.name.split(' ')[0], inits = d.name.split(' ').map((w) => w.charAt(0)).join('').slice(0, 2);
+    const hero = withImg(L.show_zoom.make({ eyebrow: d.title, title: WB.esc(d.name), text: WB.esc(d.summary) }), ['hero-snapper.jpg']);
+    hero.name = 'Hero'; hero.anchor = 'intro';
+    hero.els.push(E('button', 395, 0, 200, 54, { style: 'solid', href: CV, hover: 'lift', size: 15, weight: 600 }, 'Download my CV', A('none')),
+      E('button', 607, 0, 200, 54, { style: 'outline', href: '#contact', hover: 'fill', size: 15, weight: 600, bg: '#f5f5f7', color: '#f5f5f7' }, 'Get in touch', A('none')));
+    hero.h = 900; hero.els.forEach((e) => { if (e.t === 'image') e.y = 200; if (e.t === 'text' && !e.s.upper) e.y = 724; if (e.t === 'button') e.y = 800; });
+    const ticker = L.ticker_band.make({ words: ['Seasonal menus', 'Fresh pasta', 'Pastry & desserts', 'Wood-fire', 'Team leadership', 'Food costing'] });
+    // about: a monogram card where the chef's own photo goes
+    const about = R.about, im = about.els.find((e) => e.t === 'image');
+    about.els.splice(about.els.indexOf(im), 1,
+      E('shape', im.x, im.y, im.w, im.h, { bg: '@accent', grad: { on: true, a: '@accent', b: '@accent2', angle: 135 }, radius: 28, shadow: 'strong' }, '', A('slideLeft', 0)),
+      Object.assign(E('heading', im.x, im.y + Math.round(im.h / 2) - 95, im.w, 170, { font: 'head', size: 150, weight: 400, align: 'center', color: '#ffffff', lh: 1.1, tag: 'p' }, inits, A('zoomIn', 0.2)), { z: 3 }),
+      Object.assign(E('text', im.x, im.y + im.h - 62, im.w, 28, { size: 12, weight: 600, upper: true, ls: 4, align: 'center', color: 'rgba(255,255,255,.85)' }, 'Your photo goes here', A('fadeUp', 0.3)), { z: 3 }));
+    const last = about.els.reduce((m, e) => Math.max(m, e.x > 600 ? e.y + e.h : 0), 0);
+    about.els.push(E('text', 660, last + 20, 460, 84, { size: 16, lh: 1.6, color: '@text', bg: '@surface', radius: 14, pad: 14 }, '<b>Looking for</b><br>' + WB.esc(d.available), A('fadeUp', 0.45)),
+      E('button', 660, last + 128, 210, 54, { style: 'outline', href: CV, hover: 'fill', size: 15, weight: 600, bg: '@accent' }, 'Download my CV', A('fadeUp', 0.5)));
+    about.h = Math.max(about.h, last + 230);
+    const words = L.show_words.make({ title: 'I cook the way I’d want to eat: seasonal produce, done simply, by a team that’s proud of every plate.' });
+    const gal = L.show_gallery.make({ title: 'A few signature plates.' }); gal.name = 'Signature dishes'; gal.anchor = 'dishes';
+    items(gal.els.find((e) => e.t === 'slides'), [['Snapper, brown butter & capers', 'From the summer menu at Harbour & Vine.', 'dish-snapper.jpg'], ['Sardine & tomato tart', 'A Laneway Kitchen favourite for four years.', 'dish-sardine-tart.jpg'], ['Lemon tart, burnt meringue', 'From my pastry section at The Grand Pavilion.', 'dish-lemon-tart.jpg'], ['Mango, coconut & lime', 'A light finish for long summer lunches.', 'dish-mango.jpg']]);
+    const story = L.show_story.make({}); story.name = 'My journey'; story.anchor = 'journey';
+    items(story.els.find((e) => e.t === 'story'), [['2012 · Where it started', 'Fresh pasta every morning in a family trattoria, then every section of the line.', 'dish-apple-tart.jpg'], ['2019 · Opening a restaurant', 'As sous chef I helped open Laneway Kitchen in Melbourne, from the first supplier to the first service.', 'dish-sardine-tart.jpg'], ['2023 · Leading the kitchen', 'Head chef at Harbour & Vine: four seasonal menus a year and a team of 14.', 'dish-snapper.jpg']]);
+    const spot = withImg(L.show_spot.make({ title: 'My signature dessert.', text: 'Dark chocolate, cherry and a little theatre. The dish guests ask for by name.' }), ['cut-chocolate.webp'], { fit: 'contain', radius: 0, shadow: 'none', hover: 'none' });
+    const stats = L.show_stats.make({ title: 'A few numbers from my kitchens.', items: [['14', 'Years in professional kitchens'], ['14', 'Chefs in my current team'], ['180', 'Covers on a busy night']] });
+    const refs = sec('References', 600, { type: 'color', color: '@surface' }, [
+      E('reviews', 60, 70, 1080, 460, {}, { title: 'What people I’ve worked with say', cols: 3, btn: '', url: '', all: '', allLabel: '', items: [
+        { name: 'Sample reference', stars: 5, src: 'Owner, Harbour & Vine', text: 'Your real references go here, word for word, with the person’s name and role. Ask first, and keep it short.' },
+        { name: 'Sample reference', stars: 5, src: 'Executive chef, Laneway Kitchen', text: 'A line about how you run a kitchen: calm on a busy night, organised, good with the team.' },
+        { name: 'Sample reference', stars: 5, src: 'Events manager, The Grand Pavilion', text: 'A line about your work for big events: pastry for 400 guests, on time, every time.' }] }, A('fadeUp', 0.1))
+    ], { anchor: 'references' });
+    const contact = R.contact;
+    contact.els.forEach((e) => { if (e.t === 'form') Object.assign(e.c, { fields: ['name', 'email', 'phone', 'message'], button: 'Send message', success: 'Thank you, I’ll be in touch soon.' }); });
+    const header = L.header_overlay.make({ logo: WB.esc(d.name), cta: 'Download CV', href: CV, scrollBg: 'rgba(11,11,16,.86)' });
+    const footer = L.footer.make({ logo: WB.esc(d.name), text: WB.esc(d.title) + '<br>' + WB.esc(d.location), copy: '© ' + new Date().getFullYear() + ' ' + WB.esc(d.name) });
+    footer.els.forEach((e) => { if (e.t === 'social') e.c = { email: d.email || '', phone: d.phone || '', linkedin: d.linkedin || '' }; });
+    return {
+      header, footer,
+      pages: [{ name: 'Home', slug: '', sections: [hero, ticker, about, words, gal, story, R.experience, spot, stats, R.skills, R.education, refs, contact] }],
+      settings: { title: d.name + ' · ' + d.title, description: d.summary }
+    };
+  } };
+
   WB.TEMPLATES = T;
   WB.buildTemplate = function (key, name) {
     const t = T[key] || T.blank;
