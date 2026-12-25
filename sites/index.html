@@ -5632,7 +5632,7 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
     const inp = p.querySelector('input'), res = p.querySelector('.wb-nsrch-res');
     const offs = [];
     const on = (t, ev, f, o) => { t.addEventListener(ev, f, o); offs.push(() => t.removeEventListener(ev, f, o)); };
-    const close = () => { offs.forEach((f) => f()); p.classList.remove('on'); setTimeout(() => p.remove(), reduce() ? 0 : 220); if (opener) opener.focus(); };
+    const close = (jump) => { offs.forEach((f) => f()); p.classList.remove('on'); setTimeout(() => p.remove(), reduce() ? 0 : 220); if (opener && !jump) opener.focus({ preventScroll: true }); };
     const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const list = m.list.map((o) => ({ o, t: norm(o.t), s: norm(o.s) }));
     const hi = (txt, ws) => { let h = esc(txt); ws.forEach((w) => { if (w.length > 1) h = h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return h; };
@@ -5660,7 +5660,12 @@ html.wb-nw-lock,html.wb-nw-lock body{overflow:hidden}
     });
     on(p.querySelector('.wb-nsrch-bg'), 'click', close);
     on(p.querySelector('.wb-nsrch-x'), 'click', close);
-    on(res, 'click', (e) => { if (e.target.closest('a')) setTimeout(close, 10); });
+    on(res, 'click', (e) => {
+      const a = e.target.closest('a'); if (!a) return;
+      const h = a.getAttribute('href') || '';
+      if (h[0] === '#' && h.length > 1) { e.preventDefault(); close(true); const t = document.createElement('a'); t.href = h; t.style.display = 'none'; root.appendChild(t); t.click(); t.remove(); }
+      else setTimeout(close, 10);
+    });
     requestAnimationFrame(() => { p.classList.add('on'); inp.focus(); });
   }
   function openPanel(m, root, opts, opener) {
