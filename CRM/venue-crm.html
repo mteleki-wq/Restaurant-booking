@@ -337,7 +337,14 @@
   .sbpay .st.on{color:#7ee2a8;border-color:rgba(126,226,168,.5)}.sbpay .st.off{color:var(--muted)}.sbpay .st.test{color:#ffc440;border-color:rgba(255,196,64,.5)}
   .sbpay small{color:var(--muted);flex-basis:100%;font-size:12.5px;line-height:1.5}
   .sbbill{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0}
-  .sbbill h4{margin:0 0 8px;font-size:14px}.sbbill .g{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+  .sbbill h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .gvid-link{margin-left:auto;font:600 12px inherit;font-family:inherit;color:var(--cyan);background:none;border:0;cursor:pointer;padding:0}
+  .gvid{position:fixed;inset:0;z-index:9999;background:rgba(6,5,12,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px}
+  .gvid-box{width:min(1100px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+  .gvid-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}.gvid-top b{font-size:15px}
+  .gvid-tag{font:700 10.5px var(--fmono);letter-spacing:.1em;color:#fff;background:#ff6b6b;border-radius:999px;padding:3px 9px}
+  .gvid-frame{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}.gvid-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .gvid-note{margin:10px 2px 0;color:var(--muted);font-size:12px}.sbbill .g{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
   .sbbill label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
   .sbbill input,.sbbill select{font:inherit;font-size:13px;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit}
   .sbbill .ck{flex-direction:row;align-items:center;gap:8px;grid-column:1/-1;color:inherit;font-size:13px}
@@ -2128,18 +2135,31 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     return fetch(SET.url.replace(/\/functions\/v1\/.*$/,"/functions/v1/builder-billing"),{method:"POST",headers:{"Content-Type":"application/json","x-studio-secret":SET.secret},body:JSON.stringify(Object.assign({action:action},payload||{}))})
       .then(function(r){ return r.json().catch(function(){ return {error:"Unexpected reply"}; }).then(function(d){ if(!r.ok||d.error) throw new Error(d.error||("HTTP "+r.status)); return d; }); });
   }
-  var PAY=null;
+  var PAY=null, GUIDE_ID='Yq26OxR9nvs';
+  var GUIDE_BTN='<button class="btn sm" type="button" data-guide title="Staff guide video, for our team only">▶ Staff guide · 2:49</button>';
+  function guideOpen(){
+    var o=document.createElement("div"); o.className="gvid";
+    o.innerHTML='<div class="gvid-box" role="dialog" aria-label="Staff guide: Platinum plans and payments"><div class="gvid-top"><b>Staff guide: Platinum plans &amp; payments</b><span class="gvid-tag">STAFF ONLY</span><span style="flex:1"></span>'+
+      '<a class="btn sm" href="https://youtu.be/'+GUIDE_ID+'" target="_blank" rel="noopener">Open on YouTube ↗</a><button class="btn sm" type="button" data-gx>✕ Close</button></div>'+
+      '<div class="gvid-frame"><iframe src="https://www.youtube-nocookie.com/embed/'+GUIDE_ID+'?autoplay=1&rel=0&cc_load_policy=1" title="Staff guide: Platinum plans and payments" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>'+
+      '<p class="gvid-note">Unlisted video: share the link only with Webescapade staff.</p></div>';
+    var close=function(){ o.remove(); document.removeEventListener("keydown",esc1); };
+    var esc1=function(e){ if(e.key==="Escape") close(); };
+    o.addEventListener("click",function(e){ if(e.target===o||e.target.closest("[data-gx]")) close(); });
+    document.addEventListener("keydown",esc1); document.body.appendChild(o);
+  }
+  document.addEventListener("click",function(e){ if(e.target.closest("[data-guide]")){ e.preventDefault(); guideOpen(); } });
   function payLoad(){ bbCall("admin_info").then(function(d){ PAY=d; payRender(); }).catch(function(e){ $("#sbPay").innerHTML='<b>Online payments</b><span class="st off">unknown</span><small>'+esc(e.message)+'</small>'; }); }
   function payRender(){
     var el=$("#sbPay"); if(!PAY){ el.innerHTML='<b>Online payments</b><span class="st off">checking…</span>'; return; }
     var p=PAY.price||{}, pr="$"+((p.full||4900)/100)+" or $"+((p.deluxe||2900)/100)+" for Deluxe clients, + GST, monthly";
-    if(!PAY.has_key){ el.innerHTML='<b>Online payments for Platinum</b><span class="st off">Stripe key missing</span><small>The Stripe key used by the shop isn’t in the Supabase secrets, so card payments can’t start. You can still switch Platinum on by hand for anyone below.</small>'; return; }
+    if(!PAY.has_key){ el.innerHTML='<b>Online payments for Platinum</b><span class="st off">Stripe key missing</span><span style="flex:1"></span>'+GUIDE_BTN+'<small>The Stripe key used by the shop isn’t in the Supabase secrets, so card payments can’t start. You can still switch Platinum on by hand for anyone below.</small>'; return; }
     if(!PAY.ready){
-      el.innerHTML='<b>Online payments for Platinum</b><span class="st off">Off</span><span style="flex:1"></span><button class="btn sm primary" type="button" id="paySetup">Set up Stripe payments</button>'+
+      el.innerHTML='<b>Online payments for Platinum</b><span class="st off">Off</span><span style="flex:1"></span>'+GUIDE_BTN+'<button class="btn sm primary" type="button" id="paySetup">Set up Stripe payments</button>'+
         '<small>Right now the Upgrade button asks people to email you. Press <b>Set up Stripe payments</b> to let them pay by card ('+esc(pr)+'). It adds two settings to your Stripe account: a webhook that tells us when someone pays, renews or cancels, and the customer page where they change their card or cancel. Platinum then switches on and off by itself. You can still change anyone by hand below.</small>';
     } else {
       el.innerHTML='<b>Online payments for Platinum</b><span class="st '+(PAY.live?'on':'test')+'">'+(PAY.live?'On · live':'On · TEST mode')+'</span><span style="flex:1"></span>'+
-        '<button class="btn sm" type="button" id="payPause">Pause card payments</button>'+
+        GUIDE_BTN+'<button class="btn sm" type="button" id="payPause">Pause card payments</button>'+
         '<small>People can upgrade by card ('+esc(pr)+'). Stripe tells us when they pay, renew or cancel, and Platinum switches on and off by itself. Promotion codes you create in Stripe work at checkout.'+(PAY.live?'':' <b>Your Stripe key is a test key:</b> no real money moves until it’s a live key.')+'</small>';
     }
   }
@@ -2248,7 +2268,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     } else line=u.plan==="platinum"?"Platinum set by hand"+(u.paid_until?", paid until <b>"+esc(sbAt(u.paid_until))+"</b>":"")+".":"Free plan. No card on file.";
     var dash=u.stripe_customer?'https://dashboard.stripe.com/'+(PAY&&PAY.live===false?'test/':'')+'customers/'+encodeURIComponent(u.stripe_customer):'';
     var dp=u.deluxe_price===true?"yes":u.deluxe_price===false?"no":"";
-    return '<div class="sbbill"><h4>Plan &amp; billing</h4><p class="line">'+line+'</p><div class="g">'+
+    return '<div class="sbbill"><h4>Plan &amp; billing <button class="gvid-link" type="button" data-guide>▶ How this works</button></h4><p class="line">'+line+'</p><div class="g">'+
       '<label>Plan<select id="bbPlan"><option value="standard"'+(u.plan!=="platinum"?" selected":"")+'>Free (Starter)</option><option value="platinum"'+(u.plan==="platinum"?" selected":"")+'>Platinum</option></select></label>'+
       '<label>Paid until (for invoiced customers)<input id="bbPaid" type="date" value="'+(u.paid_until&&!sbStripe(u)?String(u.paid_until).slice(0,10):"")+'"'+(sbStripe(u)?' disabled title="Set by Stripe"':'')+'></label>'+
       '<label>Websites allowed<input id="bbSites" type="number" min="0" max="100" placeholder="'+(u.plan==="platinum"?"3":"1")+' (plan default)" value="'+(u.max_sites==null?"":u.max_sites)+'"></label>'+
