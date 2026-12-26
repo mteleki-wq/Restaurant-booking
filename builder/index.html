@@ -85,6 +85,11 @@ a{color:var(--ui-a2)}
 .dash{min-height:100vh;background:radial-gradient(1000px 500px at 0% 0%,#8b5cf61f,transparent)}
 .dash-top{display:flex;align-items:center;gap:14px;padding:18px 32px;border-bottom:1px solid var(--ui-line)}
 .dash-top .sp{flex:1}
+.plan-chip{font:600 12.5px var(--sans,inherit);color:#e9e6ff;background:rgba(124,92,255,.16);border:1px solid rgba(124,92,255,.55);border-radius:999px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.plan-chip:hover{background:rgba(124,92,255,.28)}.plan-chip.plat{color:#ffe7a8;background:rgba(255,196,64,.12);border-color:rgba(255,196,64,.5)}
+.pl-price{font-size:22px;font-weight:700;margin:2px 0 10px}.pl-tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0b0912;background:#ffc440;border-radius:999px;padding:2px 8px;vertical-align:3px;margin-left:6px}
+.pl-list{margin:0 0 14px;padding-left:20px;line-height:1.7}.pl-warn{color:#ffb4a8;background:rgba(255,90,70,.1);border:1px solid rgba(255,90,70,.35);border-radius:10px;padding:10px 12px}
+@media (max-width:640px){.dash-top .d-email{display:none}}
 .dash-main{padding:34px 32px;max-width:1240px;margin:0 auto}
 .dash-main h1{margin:0 0 4px;font-size:30px}
 .demo-note{margin:18px 0 0;padding:12px 16px;border:1px dashed #6d5bd0;border-radius:12px;background:#8b5cf612;color:#d9d3ff;font-size:13px}
@@ -10529,6 +10534,11 @@ WB.AI_DEMO_PLAN = function (a) {
       const { error } = await sb.storage.from('shop-files').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
       if (error) throw friendly(error); return { path, name: file.name };
     },
+    async billingApi(action, body) {
+      const tok = await this.token();
+      const res = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-billing', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (tok || CFG.supabaseKey) }, body: JSON.stringify(Object.assign({ action }, body || {})) });
+      const j = await res.json().catch(() => ({})); if (!res.ok) { const e = new Error(j.error || 'Billing is not available right now.'); e.status = res.status; throw e; } return j;
+    },
     async shopApi(action, body) {
       const tok = await this.token();
       const res = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-shop', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (tok || CFG.supabaseKey) }, body: JSON.stringify(Object.assign({ action }, body || {})) });
@@ -10796,11 +10806,13 @@ WB.AI_DEMO_PLAN = function (a) {
   async function showDashboard() {
     location.hash = '';
     const v = setView('<div class="dash"><div class="dash-top"><div class="we-logo"><img src="/assets/brand/webescapade-we-v1/builder-logo-on-dark.svg" alt="Webescapade — Site Builder" width="253" height="48"></div><div class="sp"></div>' +
-      (LOCAL ? '' : '<span class="muted" style="font-size:13px">' + esc(user && user.email) + '</span><button class="btn sm ghost" id="d-out">Sign out</button>') +
+      (LOCAL ? '' : '<button class="plan-chip" id="d-plan" type="button" title="Your plan and billing">Plan</button><span class="muted d-email" style="font-size:13px">' + esc(user && user.email) + '</span><button class="btn sm ghost" id="d-out">Sign out</button>') +
       '</div><div class="dash-main"><h1>Your websites</h1><p class="muted" style="margin:0">Pick a website to edit, or start a new one from a template.</p>' +
       (LOCAL && document.getElementById('sc-bar') ? '<div class="demo-note"><b>Demo</b> — a sample steak house with sample bookings, guests and orders. Open any tool and try it: everything stays in this browser, and nothing is sent.</div>' : LOCAL ? '<div class="demo-note"><b>Demo mode</b> — websites are saved in this browser only. Add your Supabase details at the top of this file to save online and publish real links.</div>' : '') +
       '<div class="grid" id="d-grid"><div class="spin"></div></div></div></div>');
     if (!LOCAL) $('#d-out', v).onclick = () => sb.auth.signOut();
+    if (!LOCAL) { const pc = $('#d-plan', v); pc.onclick = () => planModal(); billingReturn();
+      Store.plan().then((p) => { pc.textContent = p === 'platinum' ? '★ Platinum' : 'Free plan · Upgrade'; pc.classList.toggle('plat', p === 'platinum'); }).catch(() => { pc.textContent = 'Your plan'; }); }
     let rows = [];
     try { rows = await Store.list(); } catch (e) { $('#d-grid', v).innerHTML = '<p style="color:var(--ui-bad)">' + esc(e.message) + '</p>'; return; }
     const g = $('#d-grid', v); g.innerHTML = '';
@@ -10889,8 +10901,65 @@ WB.AI_DEMO_PLAN = function (a) {
       '<p style="margin:0 0 18px;font-size:15px"><b>$49 / month + GST</b> — or <b>$29 / month + GST</b> if you already use Restaurant, Service, Trade or Function Deluxe.</p>' +
       '<div class="acts"><button class="btn ghost" data-x>Not now</button>' +
       '<a class="btn ghost" style="text-decoration:none" href="https://webescapade.com/site-builder/#plans" target="_blank" rel="noopener">See plans</a>' +
-      '<a class="btn pri" style="text-decoration:none" href="mailto:sales@webescapade.com?subject=Upgrade%20my%20Site%20Builder%20to%20Platinum">Upgrade to Platinum</a></div>');
+      '<a class="btn pri" style="text-decoration:none" data-up href="mailto:sales@webescapade.com?subject=Upgrade%20my%20Site%20Builder%20to%20Platinum">Upgrade to Platinum</a></div>');
     $('[data-x]', m).onclick = () => m.close();
+    if (!LOCAL) $('[data-up]', m).onclick = (ev) => { ev.preventDefault(); m.close(); planModal(); };
+  }
+
+  /* ---------- plan & billing: Platinum by card through Stripe, or set up by Webescapade ---------- */
+  const money = (c) => '$' + (c / 100).toFixed(c % 100 ? 2 : 0);
+  const dmy = (t) => t ? new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  async function planModal() {
+    const m = modal('<div id="pl-box"><h2>Your plan</h2><div class="spin"></div></div>');
+    const box = $('#pl-box', m);
+    let st;
+    try { st = await Store.billingApi('status'); }
+    catch (e) { box.innerHTML = '<h2>Your plan</h2><p class="muted">' + esc(e.message) + '</p><div class="acts"><button class="btn ghost" data-x>Close</button><a class="btn pri" style="text-decoration:none" href="mailto:sales@webescapade.com?subject=My%20Site%20Builder%20plan">Email us</a></div>'; $('[data-x]', box).onclick = () => m.close(); return; }
+    const price = money(st.price_cents) + ' a month + GST' + (st.deluxe ? ' <span class="pl-tag">Deluxe client price</span>' : '');
+    const incl = '<ul class="pl-list"><li>Booking forms, no-show protection and reminders</li><li>Your own AI assistant, answering customers 24/7</li><li>Scan &amp; Queue, loyalty card and instant estimates</li><li>Business hub: insights, customers and Email Studio</li><li>Your own web address and no Webescapade badge</li><li>Up to 3 websites and 150 photos</li></ul>';
+    if (st.plan === 'platinum') {
+      let line = '';
+      if (st.source === 'stripe' || st.can_manage) {
+        if (st.status === 'past_due') line = '<p class="pl-warn">Your last payment didn’t go through. Stripe will try again; please update your card so Platinum keeps working.</p>';
+        else if (st.cancel_at_period_end && st.paid_until) line = '<p class="muted">Your Platinum plan ends on <b>' + dmy(st.paid_until) + '</b>. Your websites stay online on the free plan after that.</p>';
+        else if (st.paid_until) line = '<p class="muted">Renews on <b>' + dmy(st.paid_until) + '</b>.</p>';
+      } else line = '<p class="muted">Your Platinum plan is set up by Webescapade' + (st.paid_until ? ', paid until <b>' + dmy(st.paid_until) + '</b>' : '') + '. Questions? Email sales@webescapade.com.</p>';
+      box.innerHTML = '<h2>★ You’re on Platinum</h2>' + line + incl +
+        '<div class="acts"><button class="btn ghost" data-x>Close</button>' + (st.can_manage ? '<button class="btn pri" data-portal>' + (st.status === 'past_due' ? 'Update my card' : 'Manage billing') + '</button>' : '') + '</div>' +
+        (st.can_manage ? '<p class="i-note" style="margin-top:12px">Change your card, download invoices or cancel on Stripe’s secure page.</p>' : '');
+    } else {
+      box.innerHTML = '<h2>Upgrade to Platinum</h2><p class="pl-price">' + price + '</p>' + incl +
+        (st.ready ? '<p class="i-note">Paid monthly by card through Stripe. Cancel any time: Platinum keeps working until the end of the month you’ve paid for, then your websites stay online on the free plan.</p>'
+          : '<p class="i-note">Email us and we’ll switch Platinum on for you.</p>') +
+        '<div class="acts"><button class="btn ghost" data-x>Not now</button>' +
+        (st.ready ? '<button class="btn pri" data-go>Upgrade with card</button>' : '<a class="btn pri" style="text-decoration:none" href="mailto:sales@webescapade.com?subject=Upgrade%20my%20Site%20Builder%20to%20Platinum">Email us to upgrade</a>') + '</div>';
+    }
+    $('[data-x]', box).onclick = () => m.close();
+    const go = $('[data-go]', box), po = $('[data-portal]', box);
+    const away = async (btn, action, label) => {
+      btn.disabled = true; btn.textContent = 'Opening Stripe…';
+      try { const r = await Store.billingApi(action); location.href = r.url; }
+      catch (e) { btn.disabled = false; btn.textContent = label; toast(e.message, 'bad', 6000); }
+    };
+    if (go) go.onclick = () => away(go, 'checkout', 'Upgrade with card');
+    if (po) po.onclick = () => away(po, 'portal', po.textContent);
+  }
+  let billingChecked = false;
+  async function billingReturn() {
+    if (billingChecked) return; billingChecked = true;
+    const q = new URLSearchParams(location.search), how = q.get('billing'); if (!how) return;
+    const clean = () => { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* ignore */ } };
+    if (how === 'cancel') { clean(); return toast('No change made: you’re still on the free plan.', '', 4000); }
+    const sid = q.get('session_id'); if (how !== 'success' || !sid) return clean();
+    toast('Confirming your payment…', '', 3000);
+    try {
+      const r = await Store.billingApi('confirm', { session_id: sid }); clean();
+      if (r.plan === 'platinum') {
+        PLAN = 'platinum'; const pc = document.getElementById('d-plan'); if (pc) { pc.textContent = '★ Platinum'; pc.classList.add('plat'); }
+        const m = modal('<h2>★ Welcome to Platinum</h2><p class="muted">Thank you! Platinum is now on for all your websites. Your invoices are under <b>Manage billing</b> on the plan button.</p><p class="muted">Open a website and look in the <b>Platinum</b> tab to add bookings, your AI assistant and more.</p><div class="acts"><button class="btn pri" data-x>Let’s go</button></div>');
+        $('[data-x]', m).onclick = () => m.close();
+      } else toast('Your payment is still being processed. Platinum switches on as soon as Stripe confirms it.', '', 7000);
+    } catch (e) { clean(); toast(e.message, 'bad', 7000); }
   }
 
 

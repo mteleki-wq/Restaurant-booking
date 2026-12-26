@@ -1,0 +1,5 @@
+-- Site Builder Platinum billing (applied as migration builder_platinum_billing, Dec 2026)
+-- builder_accounts gains: paid_until, stripe_customer, stripe_subscription, sub_status, sub_amount_cents,
+--   cancel_at_period_end, plan_lock, plan_source ('stripe' | 'manual'), deluxe_price (null = automatic)
+-- builder_billing_settings (one row: Stripe webhook + portal ids, ready flag) and builder_billing_events (webhook log),
+-- both service-role only. builder_is_deluxe(user) decides the $29 price. builder_crm_users returns the billing fields.

@@ -332,6 +332,17 @@
   .prodsw .sbbtn{border-left:1px solid var(--line)!important}
   .prodsw .sbbtn.on{background:linear-gradient(120deg,#ff7ab6,var(--violet))!important;color:#fff!important}
   .sbh{font-size:16px;margin:4px 0 12px}
+  .sbpay{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:14px 18px;margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+  .sbpay b{font-size:15px}.sbpay .st{font-family:var(--fmono);font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+  .sbpay .st.on{color:#7ee2a8;border-color:rgba(126,226,168,.5)}.sbpay .st.off{color:var(--muted)}.sbpay .st.test{color:#ffc440;border-color:rgba(255,196,64,.5)}
+  .sbpay small{color:var(--muted);flex-basis:100%;font-size:12.5px;line-height:1.5}
+  .sbbill{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0}
+  .sbbill h4{margin:0 0 8px;font-size:14px}.sbbill .g{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+  .sbbill label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  .sbbill input,.sbbill select{font:inherit;font-size:13px;padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit}
+  .sbbill .ck{flex-direction:row;align-items:center;gap:8px;grid-column:1/-1;color:inherit;font-size:13px}
+  .sbbill .line{font-size:13px;margin:0 0 10px;line-height:1.5}.sbbill .warn{color:#ffb4a8}
+  .sbp.warn{background:rgba(255,90,70,.15);color:#ffb4a8;border-color:rgba(255,90,70,.4)}
   .sbsegs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:26px}
   .sbseg{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
   .sbseg.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
@@ -422,6 +433,7 @@
     <span class="eyebrow">Site Builder</span>
     <h2>Who uses the Site Builder</h2>
     <p class="sub">Everyone with a Site Builder account: free or Platinum, their websites and how active they are. Pick a group and send it straight to the Email Studio with a matching email ready to go. New sign-ups are also emailed to you.</p>
+    <div class="sbpay" id="sbPay"></div>
     <div class="kpis" id="sbKpis"></div>
     <h3 class="sbh">Groups to email</h3>
     <div class="sbsegs" id="sbSegs"></div>
@@ -2111,6 +2123,38 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     return fetch(sbUrl(),{method:"POST",headers:{"Content-Type":"application/json","x-studio-secret":SET.secret},body:JSON.stringify(Object.assign({action:action},payload||{}))})
       .then(function(r){ return r.json().catch(function(){ return {error:"Unexpected reply"}; }).then(function(d){ if(!r.ok||d.error) throw new Error(d.error||("HTTP "+r.status)); return d; }); });
   }
+  function bbCall(action,payload){
+    if(!SET.secret){ openModal(); return Promise.reject(new Error("Add the studio secret first")); }
+    return fetch(SET.url.replace(/\/functions\/v1\/.*$/,"/functions/v1/builder-billing"),{method:"POST",headers:{"Content-Type":"application/json","x-studio-secret":SET.secret},body:JSON.stringify(Object.assign({action:action},payload||{}))})
+      .then(function(r){ return r.json().catch(function(){ return {error:"Unexpected reply"}; }).then(function(d){ if(!r.ok||d.error) throw new Error(d.error||("HTTP "+r.status)); return d; }); });
+  }
+  var PAY=null;
+  function payLoad(){ bbCall("admin_info").then(function(d){ PAY=d; payRender(); }).catch(function(e){ $("#sbPay").innerHTML='<b>Online payments</b><span class="st off">unknown</span><small>'+esc(e.message)+'</small>'; }); }
+  function payRender(){
+    var el=$("#sbPay"); if(!PAY){ el.innerHTML='<b>Online payments</b><span class="st off">checking…</span>'; return; }
+    var p=PAY.price||{}, pr="$"+((p.full||4900)/100)+" or $"+((p.deluxe||2900)/100)+" for Deluxe clients, + GST, monthly";
+    if(!PAY.has_key){ el.innerHTML='<b>Online payments for Platinum</b><span class="st off">Stripe key missing</span><small>The Stripe key used by the shop isn’t in the Supabase secrets, so card payments can’t start. You can still switch Platinum on by hand for anyone below.</small>'; return; }
+    if(!PAY.ready){
+      el.innerHTML='<b>Online payments for Platinum</b><span class="st off">Off</span><span style="flex:1"></span><button class="btn sm primary" type="button" id="paySetup">Set up Stripe payments</button>'+
+        '<small>Right now the Upgrade button asks people to email you. Press <b>Set up Stripe payments</b> to let them pay by card ('+esc(pr)+'). It adds two settings to your Stripe account: a webhook that tells us when someone pays, renews or cancels, and the customer page where they change their card or cancel. Platinum then switches on and off by itself. You can still change anyone by hand below.</small>';
+    } else {
+      el.innerHTML='<b>Online payments for Platinum</b><span class="st '+(PAY.live?'on':'test')+'">'+(PAY.live?'On · live':'On · TEST mode')+'</span><span style="flex:1"></span>'+
+        '<button class="btn sm" type="button" id="payPause">Pause card payments</button>'+
+        '<small>People can upgrade by card ('+esc(pr)+'). Stripe tells us when they pay, renew or cancel, and Platinum switches on and off by itself. Promotion codes you create in Stripe work at checkout.'+(PAY.live?'':' <b>Your Stripe key is a test key:</b> no real money moves until it’s a live key.')+'</small>';
+    }
+  }
+  $("#sbPay").addEventListener("click",function(e){
+    var b=e.target.closest("#paySetup");
+    if(b){ if(!confirm("Add the Platinum webhook and customer page to your Stripe account and switch on card payments?")) return;
+      b.disabled=true; b.textContent="Setting up…";
+      bbCall("admin_setup").then(function(d){ toast("Stripe payments are on"+(d.live?"":" (test mode)")); payLoad(); }).catch(function(err){ b.disabled=false; b.textContent="Set up Stripe payments"; toast(err.message); }); return; }
+    b=e.target.closest("#payPause");
+    if(b){ if(!confirm("Pause card payments? The Upgrade button will ask people to email you again. Existing subscriptions keep running.")) return;
+      bbCall("admin_pause",{ready:false}).then(function(){ toast("Card payments paused"); payLoad(); }).catch(function(err){ toast(err.message); }); }
+  });
+  function sbAt(t){ return t?new Date(t).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"}):""; }
+  function sbStripe(u){ return u.plan_source==="stripe"||!!u.stripe_subscription; }
+  function sbTrouble(u){ return u.sub_status==="past_due"||u.sub_status==="unpaid"||(u.plan==="platinum"&&!sbStripe(u)&&u.paid_until&&Date.parse(u.paid_until)<Date.now()+7*DAY); }
   function sbActive(u){ var a=Date.parse(u.last_sign_in_at||0)||0, b=Date.parse(u.last_edit||0)||0; return Math.max(a,b)||Date.parse(u.signed_up_at)||0; }
   function sbAgo(t){ if(!t) return "—"; var d=Math.floor((Date.now()-t)/DAY); return d<=0?"today":d===1?"yesterday":d<31?d+" days ago":new Date(t).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"}); }
   function sbDeluxe(u){ return (u.deluxe||[]).length>0; }
@@ -2121,6 +2165,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     {k:"live", t:"Free with a live website", h:"Your best upgrade candidates for Platinum.", base:"Take your website further with Platinum", f:function(u){ return u.plan!=="platinum" && +u.published>0; }},
     {k:"dlx", t:"Deluxe clients on Free", h:"Already on a Deluxe system: Platinum is $29 for them.", base:"Deluxe clients: Platinum for $29", f:function(u){ return u.plan!=="platinum" && sbDeluxe(u); }},
     {k:"plat", t:"Platinum", h:"Paying customers. Help them get the most from it.", base:"Make the most of Platinum", f:function(u){ return u.plan==="platinum"; }},
+    {k:"due", t:"Payment problem or renewal due", h:"Card failed in Stripe, or a by-hand Platinum whose paid-until date is within 7 days.", base:"", f:function(u){ return sbTrouble(u); }},
     {k:"quiet", t:"Not seen for 14+ days", h:"Haven’t signed in or edited for two weeks.", base:"We miss you: your website is waiting", f:function(u){ return Date.now()-sbActive(u)>14*DAY; }},
     {k:"news", t:"Ticked “tips & news”", h:"Asked for tips, new features and offers at sign-up.", base:"", f:function(u){ return !!u.news_ok; }}
   ];
@@ -2146,7 +2191,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var live=U.reduce(function(n,u){ return n+(+u.published||0); },0);
     var new7=U.filter(sbSeg("new7").f).length, act7=U.filter(function(u){ return Date.now()-sbActive(u)<7*DAY; }).length;
     var k=function(l,v,sm,cls){ return '<div class="kpi'+(cls?" "+cls:"")+'"><span>'+l+'</span><b>'+v+'</b><small>'+sm+'</small></div>'; };
-    $("#sbKpis").innerHTML=k("Users",U.length,"Site Builder accounts")+k("Free",U.length-plat,"on Starter")+k("Platinum",plat,"paying",plat?"good":"")+
+    $("#sbKpis").innerHTML=k("Users",U.length,"Site Builder accounts")+k("Free",U.length-plat,"on Starter")+k("Platinum",plat,U.filter(function(u){ return u.plan==="platinum"&&sbStripe(u); }).length+" by card",plat?"good":"")+
+      k("Monthly by card","$"+(U.reduce(function(n,u){ return n+((u.sub_status==="active"||u.sub_status==="past_due")&&!u.cancel_at_period_end?(+u.sub_amount_cents||0):0); },0)/100).toFixed(0),"incl. GST, renewing")+
       k("Live websites",live,"published")+k("New this week",new7,"sign-ups")+k("Active this week",act7,"signed in or edited");
     $("#sbSegs").innerHTML=SB_SEGS.map(function(g){ var n=U.filter(g.f).length;
       return '<div class="sbseg'+(SBV.seg===g.k?" on":"")+'"><b>'+esc(g.t)+'<em>'+n+'</em></b><small>'+esc(g.h)+(g.base?'<br>Email: <i>'+esc(g.base)+'</i>':'')+'</small>'+
@@ -2158,7 +2204,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       (L.length?L.map(function(u){
         var sites=(u.site_list||[]);
         return '<tr class="u" data-sbu="'+esc(u.user_id)+'"><td><div class="em">'+esc(u.email)+'</div>'+(u.name?'<div class="nm">'+esc(u.name)+'</div>':'')+(u.crm_note?'<div class="nm">📝 '+esc(String(u.crm_note).slice(0,60))+'</div>':'')+'</td>'+
-          '<td><span class="sbp'+(u.plan==="platinum"?" plat":"")+'">'+(u.plan==="platinum"?"Platinum":"Free")+'</span>'+(sbDeluxe(u)?' <span class="sbp dlx" title="'+esc((u.deluxe||[]).join(", "))+'">Deluxe</span>':'')+'</td>'+
+          '<td><span class="sbp'+(u.plan==="platinum"?" plat":"")+'">'+(u.plan==="platinum"?"Platinum":"Free")+'</span>'+(u.plan==="platinum"?'<div class="nm">'+(sbStripe(u)?"by card":"by hand")+(u.cancel_at_period_end?" · ends "+esc(sbAt(u.paid_until)):"")+'</div>':'')+(sbTrouble(u)?' <span class="sbp warn">'+(u.sub_status==="past_due"?"Card failed":u.sub_status==="unpaid"?"Unpaid":"Renewal due")+'</span>':'')+(sbDeluxe(u)?' <span class="sbp dlx" title="'+esc((u.deluxe||[]).join(", "))+'">Deluxe</span>':'')+'</td>'+
           '<td>'+(+u.published||0)+' live / '+(+u.sites||0)+(sites[0]?'<div class="nm">'+esc(sites[0].name)+'</div>':'')+'</td>'+
           '<td>'+esc(sbAgo(sbActive(u)))+'</td><td class="mut">'+esc(sbAgo(Date.parse(u.signed_up_at)))+'</td>'+
           '<td>'+(+u.views_30d||0)+'</td><td>'+(+u.messages||0)+'</td>'+
@@ -2186,10 +2232,34 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       '<dt>Visits (30 days)</dt><dd>'+(+u.views_30d||0)+'</dd><dt>Messages</dt><dd>'+(+u.messages||0)+'</dd>'+
       '<dt>Shop sales</dt><dd>'+(+u.orders||0)+' orders · $'+((+u.sales_cents||0)/100).toFixed(2)+'</dd>'+
       '<dt>AI builds</dt><dd>'+(+u.ai_builds||0)+'</dd><dt>Tips &amp; news</dt><dd>'+(u.news_ok?"Yes, ticked the box":"Didn’t tick the box")+'</dd></dl>'+
+      sbBillHtml(u)+
       '<label class="sub" style="margin:0 0 6px;display:block">Private note (only you see this)</label><textarea id="sbNote">'+esc(u.crm_note||"")+'</textarea>'+
       '<div class="r"><button class="btn sm" type="button" data-sbsave="'+esc(u.user_id)+'">Save note</button><a class="btn sm" href="mailto:'+esc(u.email)+'">Email from my inbox</a><button class="btn sm primary" type="button" data-sbone="'+esc(u.user_id)+'">✉️ Email in the Studio</button></div></div>';
     d.classList.add("on"); $("#scrim").classList.add("on");
   }
+  function sbBillHtml(u){
+    var st=u.sub_status, line;
+    if(sbStripe(u)){
+      var amt=u.sub_amount_cents?"$"+(u.sub_amount_cents/100).toFixed(2)+" a month incl. GST":"";
+      line=(st==="active"?(u.cancel_at_period_end?"Cancelled by the customer: Platinum ends on <b>"+esc(sbAt(u.paid_until))+"</b>.":"Paying by card"+(amt?", "+esc(amt):"")+". Renews <b>"+esc(sbAt(u.paid_until))+"</b>."):
+        st==="past_due"?'<span class="warn">Card payment failed. Stripe is retrying; Platinum stays on for now.</span>':
+        st==="canceled"?"Subscription cancelled"+(u.paid_until?" (ended "+esc(sbAt(u.paid_until))+")":"")+".":
+        st?"Stripe status: "+esc(st)+".":"Has a Stripe customer but no subscription yet.");
+    } else line=u.plan==="platinum"?"Platinum set by hand"+(u.paid_until?", paid until <b>"+esc(sbAt(u.paid_until))+"</b>":"")+".":"Free plan. No card on file.";
+    var dash=u.stripe_customer?'https://dashboard.stripe.com/'+(PAY&&PAY.live===false?'test/':'')+'customers/'+encodeURIComponent(u.stripe_customer):'';
+    var dp=u.deluxe_price===true?"yes":u.deluxe_price===false?"no":"";
+    return '<div class="sbbill"><h4>Plan &amp; billing</h4><p class="line">'+line+'</p><div class="g">'+
+      '<label>Plan<select id="bbPlan"><option value="standard"'+(u.plan!=="platinum"?" selected":"")+'>Free (Starter)</option><option value="platinum"'+(u.plan==="platinum"?" selected":"")+'>Platinum</option></select></label>'+
+      '<label>Paid until (for invoiced customers)<input id="bbPaid" type="date" value="'+(u.paid_until&&!sbStripe(u)?String(u.paid_until).slice(0,10):"")+'"'+(sbStripe(u)?' disabled title="Set by Stripe"':'')+'></label>'+
+      '<label>Websites allowed<input id="bbSites" type="number" min="0" max="100" placeholder="'+(u.plan==="platinum"?"3":"1")+' (plan default)" value="'+(u.max_sites==null?"":u.max_sites)+'"></label>'+
+      '<label>Photos allowed<input id="bbPhotos" type="number" min="0" max="5000" placeholder="'+(u.plan==="platinum"?"150":"30")+' (plan default)" value="'+(u.max_photos==null?"":u.max_photos)+'"></label>'+
+      '<label>Card price<select id="bbDlx"><option value=""'+(dp===""?" selected":"")+'>Automatic ('+(u.deluxe_any?"$29, Deluxe client":"$49")+')</option><option value="yes"'+(dp==="yes"?" selected":"")+'>$29 Deluxe price</option><option value="no"'+(dp==="no"?" selected":"")+'>$49 full price</option></select></label>'+
+      '<label class="ck"><input id="bbLock" type="checkbox"'+(u.plan_lock?" checked":"")+'> Keep the plan as I set it (Stripe won’t switch it on or off)</label></div>'+
+      '<div class="r" style="margin-top:10px"><button class="btn sm primary" type="button" data-bbsave="'+esc(u.user_id)+'">Save plan</button>'+
+      (u.stripe_subscription?'<button class="btn sm" type="button" data-bbsync="'+esc(u.user_id)+'">↻ Check with Stripe</button>':'')+
+      (dash?'<a class="btn sm" href="'+dash+'" target="_blank" rel="noopener">Open in Stripe ↗</a>':'')+'</div></div>';
+  }
+  function sbPatchUser(id,acc){ (SBV.users||[]).forEach(function(u){ if(u.user_id===id&&acc){ ["plan","max_sites","max_photos","paid_until","sub_status","sub_amount_cents","cancel_at_period_end","plan_lock","plan_source","deluxe_price","stripe_customer","stripe_subscription"].forEach(function(k){ if(k in acc) u[k]=acc[k]; }); } }); }
   function sbClose(){ $("#sbDrawer").classList.remove("on"); }
   function sbEnter(){
     SBV.on=true; document.body.classList.add("sbmode"); $("#tab-sb").hidden=false; closeAll();
@@ -2199,6 +2269,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var a=document.getElementById("studioLink"); if(a) a.href=STUDIO_URL+"?prod=builder";
     store.set("rdcrm.sbmode","1");
     if(!SBV.users) sbLoad(); else sbRender();
+    payRender(); payLoad();
   }
   function sbLeave(){
     SBV.on=false; document.body.classList.remove("sbmode"); $("#tab-sb").hidden=true; sbClose();
@@ -2223,6 +2294,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if(e.target.closest("[data-sbx]")){ sbClose(); $("#scrim").classList.remove("on"); return; }
     var b=e.target.closest("[data-sbsave]"); if(b){ var id=b.dataset.sbsave, note=$("#sbNote").value;
       b.disabled=true; sbCall("note",{user_id:id,note:note}).then(function(){ (SBV.users||[]).forEach(function(u){ if(u.user_id===id) u.crm_note=note; }); sbRender(); toast("Note saved"); b.disabled=false; }).catch(function(err){ toast(err.message); b.disabled=false; }); return; }
+    b=e.target.closest("[data-bbsave]"); if(b){ var uid=b.dataset.bbsave, num=function(id){ var v=$(id).value.trim(); return v===""?null:+v; };
+      var dv=$("#bbDlx").value, payload={user_id:uid, plan:$("#bbPlan").value, max_sites:num("#bbSites"), max_photos:num("#bbPhotos"), plan_lock:$("#bbLock").checked, deluxe_price:dv===""?null:dv==="yes"};
+      if(!$("#bbPaid").disabled) payload.paid_until=$("#bbPaid").value||null;
+      var cur=(SBV.users||[]).filter(function(x){ return x.user_id===uid; })[0];
+      if(cur&&cur.plan==="platinum"&&payload.plan!=="platinum"&&cur.sub_status==="active"&&!confirm("This person pays by card in Stripe. Switching them to Free here doesn't stop their subscription: cancel it in Stripe too. Continue?")) return;
+      b.disabled=true; bbCall("admin_set",payload).then(function(d){ sbPatchUser(uid,d.account); sbRender(); sbOpen(uid); toast("Plan saved"); }).catch(function(err){ b.disabled=false; toast(err.message); }); return; }
+    b=e.target.closest("[data-bbsync]"); if(b){ var sid=b.dataset.bbsync; b.disabled=true; b.textContent="Checking…";
+      bbCall("admin_sync",{user_id:sid}).then(function(d){ sbPatchUser(sid,d.account); sbRender(); sbOpen(sid); toast("Up to date with Stripe"); }).catch(function(err){ b.disabled=false; b.textContent="↻ Check with Stripe"; toast(err.message); }); return; }
     b=e.target.closest("[data-sbone]"); if(b){ var u=(SBV.users||[]).filter(function(x){ return x.user_id===b.dataset.sbone; })[0]; if(u) sbHandoff([u], u.email, ""); }
   });
   /* ------------------------------------------------------------ boot */
