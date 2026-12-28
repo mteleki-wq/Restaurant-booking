@@ -8386,7 +8386,8 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
     const HERO = [U('mx8vcdpm-rknvnu'), U('mx8vcfw2-v6i7aj'), U('mx8vcfmv-p14mt0')];
     const ABOUT = U('mx8vce29-lk3ycc');
     const G = ['mx8vcfbi-nm1h39', 'mx8vcerg-54wpw8', 'mx8vcgk7-5yqwy6', 'mx8vcdcv-n7i8z9', 'mx8vcech-7v7my4', 'mx8vcfmv-p14mt0'].map(U);
-    const NOIR = '#0e0d0c', INK = '#f5efe6', SOFT = '#b9b0a3';
+    // theme colours (so a new palette restyles the whole site); LIT/LSOFT stay light on the always-dark 360° and pour panels
+    const NOIR = '@bg', INK = '@text', SOFT = '@muted', CARD = '@surface', LIT = '#f5efe6', LSOFT = '#b9b0a3';
     const AN = (type, delay, x) => Object.assign({ type, delay: delay || 0, dur: 0.9 }, x || {});
     const photo = (x, y, w, h, src, s, a, alt) => Object.assign(E('image', x, y, w, h, Object.assign({ radius: 22, hover: 'zoom', lb: true }, s || {}), { src, alt: alt || '' }, a), { z: 2 });
     const OH = (style) => Object.assign(JSON.parse(JSON.stringify(WB.OH_DEFAULTS || {})), { style, note: 'Kitchen closes 9:30pm',
@@ -8397,7 +8398,7 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
       desc: 'Mega menu, Ken Burns hero with Open now, a photoreal 360° bottle, scroll-to-pour wine, pop-out dish, shaped reveals, tap a dish to book, full-screen photos',
       palette: 'noir', fonts: 'elegant', build: () => {
         // 1. Hero: three photos, Ken Burns zooming into the focus point, open-now badge, headline that leaves as you scroll
-        const hero = sec('Hero', 880, { type: 'image', images: HERO, anim: 'kenburns', kb: 'in', fx: 52, fy: 46, ein: 'easeOut', eout: 'gentle', speed: 'normal', color: NOIR, overlay: 0.62, ovStyle: 'side', ovColor: '#000000' }, [
+        const hero = sec('Hero', 880, { type: 'image', images: HERO, anim: 'kenburns', kb: 'in', fx: 52, fy: 46, ein: 'easeOut', eout: 'gentle', speed: 'normal', color: '#0e0d0c', overlay: 0.62, ovStyle: 'side', ovColor: '#000000' }, [
           Object.assign(E('open', 80, 250, 300, 44, {}, OH('pill'), AN('fadeDown', 0.1)), { z: 3 }),
           eyebrow('Steak house · Sydney', 80, 318, 520, 'left', '@accent', AN('fadeUp', 0.2, { out: true })),
           E('heading', 80, 358, 760, 200, { font: 'head', size: 82, weight: 500, lh: 1.02, color: '#ffffff', tag: 'h1' }, 'Fire, smoke<br>&amp; a great steak.', AN('letters', 0.35, { out: true, eout: 'easeIn' })),
@@ -8411,10 +8412,11 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
         ticker.bg = { type: 'color', color: NOIR }; ticker.els[0].s.color = INK;
         // 3. Statement: words light up
         const words = L.show_words.make({ title: 'We believe a great steak needs only three things: the best beef, real fire, and the patience to get it just right.' });
-        words.bg = { type: 'color', color: NOIR };
+        words.bg = { type: 'color', color: NOIR }; words.els.forEach((e) => { if (e.t === 'heading') e.s.color = INK; });
         // 4. Zoom reveal on our own photo
         const zoom = L.show_zoom.make({ eyebrow: 'The kitchen', title: 'Cooked over fire.', text: 'Every steak meets real flame, then rests before it reaches your table. Scroll and watch it come into focus.' });
         zoom.bg = { type: 'color', color: NOIR }; zoom.anchor = 'kitchen';
+        zoom.els.forEach((e) => { if (e.t === 'heading') e.s.color = INK; else if (e.t === 'text' && !e.s.upper) e.s.color = SOFT; });
         zoom.els.find((e) => e.t === 'image').c = { src: ABOUT, alt: 'From our kitchen' };
         // 5. Pop-out dish over a dark wine-bar backdrop
         const pop = dark(sec('Pop-out dish', 860, { type: 'color', color: NOIR }, [
@@ -8448,16 +8450,16 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
         // 8. Scroll video: a real pour, rendered in 3D for this sample (48 frames)
         const pour = sec('Pour a glass', 820, { type: 'color', color: '#070606' }, [
           eyebrow('The cellar', 300, 60, 600, 'center', '@accent', AN('none')),
-          title('Scroll to pour.', 200, 96, 800, 70, 60, 'center', INK, AN('none')),
+          title('Scroll to pour.', 200, 96, 800, 70, 60, 'center', LIT, AN('none')),
           E('scrub', 180, 200, 840, 525, { radius: 26, bg: '#000000' }, { atlas: SMP + 'scrub-pour-real.jpg?v=1', n: 48, cols: 8, rows: 6, pin: true, len: 'normal', fit: 'cover', peek: 40, alt: 'Our reserve shiraz pouring into a glass at the bar' }, AN('none')),
-          para('Scroll down and the glass fills; scroll back up and it empties. Any short clip can play with the page like this.', 250, 748, 700, 56, 'center', SOFT, AN('none'), 16)
+          para('Scroll down and the glass fills; scroll back up and it empties. Any short clip can play with the page like this.', 250, 748, 700, 56, 'center', LSOFT, AN('none'), 16)
         ], { anchor: 'cellar' });
         // 9. 360° spin bottle: a photoreal 3D render, 36 angles; drag or swipe to turn it
         const BOT = '#0b0a09';
         const spin = sec('Turn the bottle', 820, { type: 'color', color: BOT }, [
           eyebrow('Our house reserve', 80, 230, 460, 'left', '@accent'),
-          title('Turn the bottle.', 80, 264, 480, 70, 58, 'left', INK),
-          para('Drag it, or swipe on your phone, to read the label all the way round. Your own product can turn like this too: film one slow turn on a turntable and the builder does the rest.', 80, 354, 440, 140, 'left', SOFT),
+          title('Turn the bottle.', 80, 264, 480, 70, 58, 'left', LIT),
+          para('Drag it, or swipe on your phone, to read the label all the way round. Your own product can turn like this too: film one slow turn on a turntable and the builder does the rest.', 80, 354, 440, 140, 'left', LSOFT),
           btn('Book a table', 80, 524, 200, 'solid', 'booking:', {}, AN('fadeUp', 0.4)),
           btn('Pour a glass ↓', 296, 524, 200, 'outline', '#cellar', { bg: '#ffffff' }, AN('fadeUp', 0.45)),
           E('spin', 600, 72, 560, 700, { radius: 0, bg: BOT }, { atlas: SMP + 'spin-reserve.jpg?v=1', n: 36, cols: 6, rows: 6, auto: true, hint: true, fit: 'contain', peek: 0, alt: 'Steak house Reserve Shiraz, sample label' }, AN('blurIn', 0.1, { dur: 1.2 }))
@@ -8529,10 +8531,10 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
         const ink = (sc) => { sc.els.forEach((e) => { if (e.t === 'heading') e.s.color = INK; else if (e.t === 'text' && !e.s.upper) e.s.color = SOFT; }); return dark(sc); };
         // 1. the live Restaurant Deluxe menu replaces the typed one (same menu as the QR order-at-the-table)
         const live = ink(L.livemenu.make({ venue: 'sunset-grill', eyebrow: 'Live menu', title: 'Tonight’s menu' }));
-        live.els.find((e) => e.t === 'livemenu').s = { color: INK, muted: SOFT, bg: '#171412' };
+        live.els.find((e) => e.t === 'livemenu').s = { color: INK, muted: SOFT, bg: CARD };
         P.splice(at('menu'), 1, live);
         // 2. scan, order and pay at the table
-        const order = dark(sec('Order at your table', 700, { type: 'color', color: '#0a0909' }, [
+        const order = dark(sec('Order at your table', 700, { type: 'color', color: NOIR }, [
           eyebrow('Scan · order · pay', 80, 150, 460, 'left', '@accent'),
           title('Order from<br>your table.', 80, 184, 520, 130, 56, 'left', INK),
           para('Every table has its own QR code. Scan it with your phone camera, choose from the same live menu, send your order to the kitchen and pay at the table. No app, no waiting to catch someone’s eye.', 80, 330, 500, 140, 'left', SOFT),
@@ -8547,7 +8549,7 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
         // 3. reviews, loyalty card and news
         const rev = ink(L.reviews.make()); rev.h = 470;
         const rv = rev.els.find((e) => e.t === 'reviews');
-        rv.s = { color: INK, muted: SOFT, bg: '#171412' };
+        rv.s = { color: INK, muted: SOFT, bg: CARD };
         Object.assign(rv.c, { title: 'What our guests say', btn: 'Leave us a review', items: [
           { name: 'Sample review', stars: 5, src: 'Google review', text: 'Your best reviews show here, word for word. Paste them in, or link your Google reviews.' },
           { name: 'Sample review', stars: 5, src: 'Google review', text: 'Short and specific works best: the dish, the service, the night.' },
@@ -8560,7 +8562,7 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
         P.splice(P.findIndex((x) => x.name === 'Testimonial'), 1);
         // 4a. the owner's side in pictures: real screens from the demo dashboard, filled with sample data
         const OS = SMP + 'steak-owner-';
-        const ostory = L.show_story.make({}); ostory.anchor = 'backend'; ostory.name = 'Behind the scenes'; ostory.bg = { type: 'color', color: '#0a0909' };
+        const ostory = L.show_story.make({}); ostory.anchor = 'backend'; ostory.name = 'Behind the scenes'; ostory.bg = { type: 'color', color: NOIR };
         const ost = ostory.els.find((e) => e.t === 'story'); ost.s.color = INK; ost.s.muted = SOFT;
         ost.c.items = [
           { title: 'The front desk', text: 'Today’s bookings and the walk-in queue on one screen. Seat, call or cancel with one tap.', img: OS + 'desk.jpg?v=1' },
@@ -8572,7 +8574,7 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
           title('The owner’s side, in pictures.', 60, 92, 900, 70, 48, 'left', INK, AN('none')));
         // 4. the owner's side: open the demo dashboard
         const box = (x, y, t, d, b, open) => [
-          card(x, y, 330, 250, { bg: '#171412', radius: 24, shadow: 'soft' }, AN('fadeUp', 0.1)),
+          card(x, y, 330, 250, { bg: CARD, radius: 24, shadow: 'soft' }, AN('fadeUp', 0.1)),
           Object.assign(E('heading', x + 28, y + 30, 274, 36, { font: 'head', size: 24, weight: 600, color: INK, lh: 1.25, tag: 'h3' }, t, AN('fadeUp', 0.15)), { z: 2 }),
           Object.assign(E('text', x + 28, y + 76, 274, 96, { size: 15, lh: 1.6, color: SOFT }, d, AN('fadeUp', 0.2)), { z: 2 }),
           Object.assign(btn(b, x + 28, y + 176, 274, 'outline', OWNER + open, { bg: INK, size: 14 }, AN('fadeUp', 0.25)), { z: 2, h: 48 })];
@@ -14787,7 +14789,7 @@ WB.AI_DEMO_PLAN = function (a) {
 
   /* ---------------- boot ---------------- */
   /* public demo (webescapade.com/builder/demo/?showcase=steak&open=desk): the steak house showcase with sample data, in this browser only */
-  const SHOWCASE = { steak: { tpl: 'steak_everything', id: 'showcase-steak', slug: 'steak-house-sample', name: 'Steak house', ver: 2, live: 'https://webescapade.com/sites/?s=steak-house-showcase' },
+  const SHOWCASE = { steak: { tpl: 'steak_everything', id: 'showcase-steak', slug: 'steak-house-sample', name: 'Steak house', ver: 3, live: 'https://webescapade.com/sites/?s=steak-house-showcase' },
     croque: { json: '/builder/demo/showcase-croque.json', id: 'showcase-croque', slug: 'croque-en-bouche-sample', name: 'Croque en bouche', ver: 1, live: 'https://webescapade.com/sites/?s=croque-en-bouche-showcase' },
     fashion: { json: '/builder/demo/showcase-fashion.json', id: 'showcase-fashion', slug: 'teleki-fashion-sample', name: 'Teleki fashion boutique', ver: 1, live: 'https://webescapade.com/sites/?s=teleki-fashion-showcase' },
     cafe: { json: '/builder/demo/showcase-cafe.json', id: 'showcase-cafe', slug: 'daily-grind-sample', name: 'Daily Grind', ver: 1, live: 'https://webescapade.com/sites/?s=daily-grind-showcase' },
