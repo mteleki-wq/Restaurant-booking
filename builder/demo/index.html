@@ -17660,7 +17660,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
 #weTut .s{display:flex;align-items:center;gap:8px;background:var(--ui-bg,#0d0d16);border:1px solid var(--ui-line,#2a2a3c);border-radius:12px;padding:0 12px;margin-bottom:14px}
 #weTut .s input{flex:1;border:0;outline:0;background:none;color:inherit;font:inherit;padding:10px 0;min-width:0}
 #weTut h4{margin:14px 2px 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ui-m,#9a99b4)}
-#weTut h4.sug{color:#c4b5fd}
+#weTut h4.sug{color:#c4b5fd}#weTut h4.sug.flash{animation:wtF 1.2s ease}#weTut h4.sug.flash+.sg .it{animation:wtI .45s ease both}#weTut h4.sug.flash+.sg .it:nth-child(2){animation-delay:.06s}#weTut h4.sug.flash+.sg .it:nth-child(3){animation-delay:.12s}#weTut h4.sug.flash+.sg .it:nth-child(4){animation-delay:.18s}#weTut h4.sug.flash+.sg .it:nth-child(5){animation-delay:.24s}@keyframes wtF{0%{color:#fff;text-shadow:0 0 12px rgba(167,139,250,.9)}100%{color:#c4b5fd}}@keyframes wtI{from{opacity:0;transform:translateX(14px)}}
 #weTut .it{display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:1px solid transparent;background:none;color:inherit;padding:7px;border-radius:12px;cursor:pointer;font:inherit}
 #weTut .it:hover,#weTut .it.cur{background:var(--ui-p2,#1b1b29);border-color:var(--ui-line,#2a2a3c)}
 #weTut .it.cur{border-color:var(--ui-a,#8b5cf6)}
@@ -17692,7 +17692,7 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     var q=(P.querySelector('.s input').value||'').toLowerCase().trim(),h='';
     if(q){var w=q.split(/\s+/),m=D.v.filter(function(v){var t=(v.t+' '+v.d+' '+v.lab+' '+(GN[v.g]||'')).toLowerCase();return w.every(function(x){return t.indexOf(x)>=0;});});
       h=m.length?'<h4>'+m.length+' found</h4>'+m.map(item).join(''):'<p class="none">No video for that yet. Try another word, or ask the Help assistant.</p>';}
-    else{h='<h4 class="sug">Suggested for '+esc(NAME[ctx])+'</h4>'+(CTX[ctx]||[]).map(function(s){return BY[s];}).filter(Boolean).map(item).join('');
+    else{h='<h4 class="sug">Suggested for '+esc(NAME[ctx])+'</h4><div class="sg">'+(CTX[ctx]||[]).map(function(s){return BY[s];}).filter(Boolean).map(item).join('')+'</div>';
       D.g.forEach(function(g){h+='<h4>'+esc(g[1])+'</h4>'+D.v.filter(function(v){return v.g===g[0];}).map(item).join('');});}
     P.querySelector('.bd .ls').innerHTML=h;
   }
@@ -17726,7 +17726,12 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     var v=BY['lesson-1'],c=document.createElement('div');c.className='we-tut-card';
     c.innerHTML='<img src="https://webescapade.com'+v.th+'" alt=""><div><b>New here? Start with a 2-minute video</b><span>Lesson 1, Getting started: pick a template, find your way around and publish. There are '+D.v.length+' short tutorials whenever you need them.</span></div><button type="button" class="go" data-tut-play="lesson-1">▶ Watch Lesson 1</button><button type="button" class="no" aria-label="Hide this">×</button>';
     g.parentNode.insertBefore(c,g);}
-  new MutationObserver(function(){card();}).observe(document.body,{childList:true,subtree:true});
+  /* follow the builder: when the left tab changes while the panel is open, the suggestions change with it */
+  function follow(){if(!P||!P.classList.contains('on'))return;var w=where();if(w===ctx)return;ctx=w;
+    if(P.querySelector('.s input').value)return;list();var h=P.querySelector('h4.sug');if(h){h.classList.remove('flash');void h.offsetWidth;h.classList.add('flash');}
+    var bd=P.querySelector('.bd');if(bd.scrollTo)bd.scrollTo({top:0,behavior:'smooth'});else bd.scrollTop=0;}
+  document.addEventListener('click',function(e){if(e.target.closest('.ed-left .tabs button'))setTimeout(follow,30);});
+  new MutationObserver(function(){card();follow();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>
