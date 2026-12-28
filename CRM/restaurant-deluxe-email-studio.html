@@ -5062,7 +5062,7 @@
     $('#pfFacts').value=info.facts||'';
     var o=offerFor(PRODUCT);
     $('#pfOffer').hidden=!o;
-    $('#pfFactsHelp').textContent=o ? 'Prices live in the boxes above; keep them out of the facts.' : 'Restaurant Deluxe prices and setup terms are written inside these facts.';
+    $('#pfFactsHelp').textContent=o ? 'Prices live in the boxes above; keep them out of the facts.' : PRODUCT==='cheflink' ? 'ChefLink is free for venues. The chef plan prices ($0 trial, Basic $29, Premium $59) are written inside these facts.' : 'Restaurant Deluxe prices and setup terms are written inside these facts.';
     if(o){
       $('#pfTrial').value=o.trial_days==null?'':o.trial_days; $('#pfGst').checked=o.gst!==false;
       $('#pfPlans').innerHTML=(o.plans||[]).map(pfPlanRow).join('');
@@ -5132,7 +5132,6 @@
     return 'https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/rd-control';
   }
   function aiCall(action,payload){
-    if(PRODUCT==='cheflink' && /^ai_|^product_save$/.test(action)) return Promise.reject(new Error('AI writing and saved product facts aren’t set up for ChefLink Sydney yet, so they’re switched off on this tab (they would use Restaurant Deluxe facts). Edit the ChefLink emails by hand, or ask Claude to add ChefLink to the AI.'));
     if(!SET.secret) return Promise.reject(new Error('Add the studio secret in the Send tab first — the AI uses the same one.'));
     return fetch(aiUrl(),{method:'POST',
       headers:{'Content-Type':'application/json','x-studio-secret':SET.secret},
