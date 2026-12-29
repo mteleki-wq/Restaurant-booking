@@ -75,6 +75,25 @@ main{max-width:1180px;margin:0 auto;padding:18px}
 .tq a{display:block;background:#fff;color:#1b1834;border-radius:14px;padding:12px;text-align:center;text-decoration:none;font-weight:800}
 .tq a svg,.tq a img{display:block;width:100%;height:auto;margin-bottom:6px}
 .hide{display:none!important}
+.nb{display:none;min-width:18px;height:18px;border-radius:99px;background:#ff9a8a;color:#2a0d07;font-size:11px;font-weight:800;line-height:18px;padding:0 5px;margin-left:4px}
+.nb.on{display:inline-block}
+.tix{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tk{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:14px}
+.tk.fresh{border-color:var(--edge);box-shadow:0 0 0 3px rgba(240,207,133,.12)}
+.tk-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tk-h b{font-family:'Unbounded',sans-serif;font-size:16px}
+.tk-h em{font-style:normal;color:var(--m);font-size:12px;white-space:nowrap}
+.tk ul{list-style:none;margin:10px 0;padding:0}
+.tk li{padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+.tk li:last-child{border-bottom:0}
+.tk li small{display:block;color:var(--m);font-size:12px}
+.tk-f{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px;border:1px solid var(--line)}
+.pill.paid{color:#7fd6a3;border-color:rgba(127,214,163,.45)}
+.pill.due{color:var(--a);border-color:var(--edge)}
+.st{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--m)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--p);border:1px solid var(--edge);color:var(--t);border-radius:99px;padding:11px 18px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s;z-index:60;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
 #veil{position:fixed;inset:0;background:rgba(5,4,10,.6);z-index:50;opacity:0;pointer-events:none;transition:opacity .25s}
 #veil.on{opacity:1;pointer-events:auto}
 #sheet{position:fixed;z-index:51;left:50%;top:50%;width:min(480px,94vw);max-height:88vh;display:flex;flex-direction:column;background:var(--p);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:opacity .25s,transform .3s}
@@ -183,12 +202,13 @@ header small{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:
     <button data-m="tables">1 · Order &amp; pay at the table</button>
     <button data-m="waiter">2 · Waiter tablet</button>
     <button data-m="counter">3 · Counter</button>
+    <button data-m="kitchen">4 · Kitchen &amp; orders <span class="nb" id="kBadge"></span></button>
   </div>
 </header>
 <main>
   <!-- 1. guests order and pay on their phone -->
   <section id="m-tables" class="hide">
-    <p class="help"><b>Scan a table’s QR code with your phone.</b> Order from the menu, add a tip if you like, and pay with the sample checkout. The order goes to the kitchen already paid. On a phone? Tap a table instead.</p>
+    <p class="help"><b>Scan a table’s QR code with your phone.</b> Order from the menu, add a tip if you like, and pay with the sample checkout. The order goes to the kitchen already paid. On a phone? Tap a table instead. Then open <b>4 · Kitchen &amp; orders</b> to watch it arrive.</p>
     <div class="tq" id="tq"></div>
   </section>
 
@@ -212,7 +232,13 @@ header small{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:
       <div class="panel" id="cSide"><p class="empty">Choose a bill.</p></div>
     </div>
   </section>
+  <!-- 4. kitchen & orders: every order, from the phone or the waiter -->
+  <section id="m-kitchen" class="hide">
+    <p class="help"><b>Every order, as it arrives.</b> Orders placed on a guest’s phone (already paid) and orders the waiter takes, with how each one was paid. This updates by itself. The real kitchen screen shows the same tickets.</p>
+    <div class="tix" id="kTix"></div>
+  </section>
 </main>
+<div class="toast" id="toast"></div>
 <div id="veil"></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shName">
   <div class="sh-h"><h3 id="shName"></h3><button class="sh-x" data-act="shclose" aria-label="Close">&times;</button></div>
@@ -471,21 +497,57 @@ document.addEventListener('click',function(e){
   }
 });
 
+/* ---------- 4. kitchen & orders: every order, and a heads-up when a new one arrives ---------- */
+var ORDERS=[], SEEN=null, FRESH={}, UNSEEN=0, toastT=null;
+function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(function(){ t.classList.remove('on'); },3800); }
+function ago(iso){ var m=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/60000)); return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h '+(m%60)+' min ago'; }
+var PAYTXT={phone:['paid','\ud83d\udcf1 Ordered & paid on the phone'],due:['due','\ud83e\uddfe Waiter order \u00b7 to pay'],qr:['paid','\u2713 Paid by phone (QR)'],cash:['paid','\u2713 Paid cash'],card:['paid','\u2713 Paid by card'],paid:['paid','\u2713 Paid'],closed:['','Closed']};
+var STTXT={new:'New',preparing:'Preparing',ready:'Ready',served:'Served'};
+function paintKitchen(){
+  $('kTix').innerHTML=ORDERS.length?ORDERS.map(function(o){
+    var pt=PAYTXT[o.pay]||['',''];
+    return '<div class="tk'+(FRESH[o.id]?' fresh':'')+'"><div class="tk-h"><b>Table '+esc(o.table)+' \u00b7 #'+o.number+'</b><em>'+ago(o.created_at)+'</em></div><ul>'+
+      (o.items||[]).map(function(i){ return '<li>'+i.qty+'\u00d7 '+esc(i.name)+((i.mods||i.note)?'<small>'+esc([i.mods,i.note].filter(Boolean).join(' \u00b7 '))+'</small>':'')+'</li>'; }).join('')+
+      '</ul><div class="tk-f"><span class="pill '+pt[0]+'">'+pt[1]+'</span><span class="st">'+(STTXT[o.status]||esc(o.status))+' \u00b7 '+money(o.total_cents+(o.tip_cents||0))+'</span></div></div>';
+  }).join(''):'<p class="empty">No orders yet. Scan a table’s QR code with your phone (tab 1), or take an order on the waiter tablet (tab 2).</p>';
+}
+function loadOrders(){
+  return rpc('rd_demo_recent_orders',{p_venue_slug:SLUG}).then(function(d){
+    ORDERS=(d&&d.orders)||[];
+    var ids=ORDERS.map(function(o){return o.id;});
+    if(SEEN){
+      ORDERS.filter(function(o){return SEEN.indexOf(o.id)<0;}).forEach(function(o){
+        FRESH[o.id]=1; setTimeout(function(){ delete FRESH[o.id]; if(MODE==='kitchen') paintKitchen(); },15000);
+        toast('\ud83d\udd14 New order \u00b7 Table '+o.table+' \u00b7 '+(o.source==='phone'?'ordered & paid on the phone':'taken by the waiter'));
+        if(MODE!=='kitchen') UNSEEN++;
+        if(MODE!=='kitchen'&&!W.qr&&!C.qr) loadTables().then(function(){ if(MODE==='waiter') paintWaiter(); else if(MODE==='counter') paintCounter(); });
+      });
+    }
+    SEEN=ids;
+    var nb=$('kBadge'); nb.textContent=UNSEEN; nb.classList.toggle('on',UNSEEN>0);
+    if(MODE==='kitchen') paintKitchen();
+  }).catch(function(){});
+}
+setInterval(loadOrders,5000);
+
 var refresh=null;
 function setMode(m){
-  MODE=['tables','waiter','counter'].indexOf(m)>=0?m:'tables';
+  MODE=['tables','waiter','counter','kitchen'].indexOf(m)>=0?m:'tables';
+  if(MODE==='kitchen'){ UNSEEN=0; var nb=$('kBadge'); if(nb) nb.classList.remove('on'); }
   document.querySelectorAll('#tabs [data-m]').forEach(function(x){x.classList.toggle('on',x.dataset.m===MODE);});
-  ['tables','waiter','counter'].forEach(function(k){ $('m-'+k).classList.toggle('hide',k!==MODE); });
+  ['tables','waiter','counter','kitchen'].forEach(function(k){ $('m-'+k).classList.toggle('hide',k!==MODE); });
   try{ history.replaceState({},'',location.pathname+'?v='+encodeURIComponent(SLUG)+'&mode='+MODE); }catch(e){}
   clearInterval(refresh);
   loadTables().then(function(){
     if(MODE==='tables') paintTq();
     else if(MODE==='waiter') loadMenu().then(paintWaiter);
+    else if(MODE==='kitchen') loadOrders().then(paintKitchen);
     else paintCounter();
   }).catch(function(){ document.querySelector('main').innerHTML='<p class="help">This page only works for the sample restaurant.</p>'; });
   if(MODE==='counter') refresh=setInterval(function(){ if(!C.qr) loadTables().then(paintCounter); }, 6000);
 }
 setMode(MODE);
+loadOrders();
 })();
 </script>
 </body>
