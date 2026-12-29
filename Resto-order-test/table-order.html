@@ -1919,6 +1919,18 @@ function payAtTable(){
     return { item_id:l.item_id, qty:l.qty, options:l.options, note:l.note || null };
   });
   if(!IDEM) issueIdem(payload);
+  /* Sample restaurant: the order is held for a sample checkout page.
+     No Stripe and no money; the database refuses this for real venues. */
+  if(V && V.is_demo){
+    return rpc('rd_demo_start_order', { p_venue_slug: VENUE, p_table_token: TOKEN, p_items: payload,
+        p_idempotency_key: IDEM, p_note: null, p_tip_cents: TIP_CENTS })
+      .then(function(res){
+        if(!res || !res.order_id) throw { kind:'server', data:res };
+        try{ sessionStorage.setItem('rd_paying', JSON.stringify({ order_id: res.order_id, cart: CART, tip: TIP_CENTS })); }catch(e){}
+        location.href = 'demo-checkout.html?k=o&o=' + encodeURIComponent(res.order_id) +
+          '&v=' + encodeURIComponent(VENUE) + '&t=' + encodeURIComponent(TOKEN);
+      });
+  }
   return fetch(CHECKOUT_URL, {
     method:'POST',
     headers:{ 'Content-Type':'application/json', apikey: SUPABASE_KEY,

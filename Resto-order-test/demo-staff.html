@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Try the staff screens · Steak House (sample)</title>
+<!-- =====================================================================
+     RESTAURANT DELUXE: SAMPLE STAFF SCREENS (demonstrations only)
+     A waiter tablet and a counter for the sample restaurant, open to anyone
+     so prospects can try "the guest scans the bill and pays on their phone".
+     Every database call refuses any venue that is not a sample restaurant
+     (rd_venues.is_demo). Payments go to the sample checkout: no money.
+       ?v=<slug>&mode=waiter|counter|tables
+     ===================================================================== -->
+<script>
+  var SUPABASE_URL = 'https://tehxobdokbvqtwtgqzrh.supabase.co';
+  var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+  var PAGE_BASE = 'https://webescapade.com/Resto-order-test/';
+</script>
+<script src="/builder/lib/qrcode.js"></script>
+<style>
+:root{--bg:#0e0d14;--p:#17151f;--p2:#201d2b;--line:#2d2a3b;--t:#eeeaf8;--m:#a29cbc;--a:#8b5cf6;--a2:#22d3ee;--ok:#22c55e;--warn:#fbbf24}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.demo{background:#fef3c7;color:#78350f;text-align:center;font-size:13px;font-weight:700;padding:8px 12px}
+.demo span{font-weight:500}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--p)}
+header h1{font-size:18px;margin:0}header small{display:block;color:var(--m);font-size:12.5px;font-weight:500}
+.tabs{display:flex;gap:6px;background:var(--bg);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{background:none;border:0;color:var(--m);font-weight:600;font-size:14px;font-family:inherit;line-height:1.2;padding:9px 14px;border-radius:9px;cursor:pointer}
+.tabs button.on{background:var(--a);color:#fff}
+main{max-width:1180px;margin:0 auto;padding:18px}
+.help{color:var(--m);font-size:14px;margin:0 0 16px;max-width:820px}
+.help b{color:var(--t)}
+.grid{display:grid;grid-template-columns:1fr 360px;gap:18px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font-size:15px;margin:0 0 12px}
+.tbls{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-bottom:14px}
+.tbls button{background:var(--p2);border:1px solid var(--line);color:var(--t);border-radius:10px;padding:10px 0;font-weight:700;font-size:15px;font-family:inherit;line-height:1.2;cursor:pointer}
+.tbls button.on{border-color:var(--a);background:rgba(139,92,246,.25)}
+.tbls button small{display:block;font-size:10.5px;font-weight:600;color:var(--warn)}
+.cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.cats button{background:var(--p2);border:1px solid var(--line);color:var(--m);border-radius:99px;padding:6px 12px;font-weight:600;font-size:13px;font-family:inherit;line-height:1.2;cursor:pointer}
+.cats button.on{color:#fff;border-color:var(--a);background:rgba(139,92,246,.3)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.items button{text-align:left;background:var(--p2);border:1px solid var(--line);color:var(--t);border-radius:12px;padding:11px 12px;font-weight:600;font-size:14px;font-family:inherit;line-height:1.2;cursor:pointer;display:flex;justify-content:space-between;gap:8px;min-height:58px}
+.items button:active{transform:scale(.98)}
+.items button em{font-style:normal;color:var(--m);font-weight:600;white-space:nowrap}
+.ln{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.ln .q{color:var(--m);min-width:26px}.ln .n{flex:1}
+.ln button{background:none;border:0;color:var(--m);font-size:16px;cursor:pointer;padding:0 4px}
+.tot{display:flex;justify-content:space-between;font-weight:800;font-size:22px;margin:12px 0}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:15px;font-family:inherit;line-height:1.2;cursor:pointer;margin-top:8px}
+.btn.pri{background:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee);color:#fff}
+.btn.sec{background:#e9e6ff;color:#1b1834}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--m)}
+.btn:disabled{opacity:.5;cursor:default}
+.empty{color:var(--m);font-size:14px;margin:6px 0 10px}
+.qr{background:#fff;border-radius:14px;padding:12px;width:230px;margin:6px auto 8px}
+.qr svg,.qr img{display:block;width:100%;height:auto}
+.qrl{text-align:center;color:var(--m);font-size:13px}
+.qrl b{color:var(--t);display:block;font-size:20px}
+.paid{background:var(--ok);color:#06200f;border-radius:12px;padding:14px;text-align:center;font-weight:800;font-size:16px;margin-top:10px}
+.ok{color:var(--ok);font-weight:700;font-size:14px;margin:8px 0 0}
+.err{background:#3b1520;color:#fecaca;border-radius:10px;padding:9px 12px;font-size:13.5px;margin-top:8px;display:none}
+.bills{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.bill{background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;color:var(--t);text-align:left;font-family:inherit}
+.bill.on{border-color:var(--a)}
+.bill b{font-size:16px}.bill em{float:right;font-style:normal;font-weight:800}
+.bill span{display:block;color:var(--m);font-size:12.5px;margin-top:4px}
+.tq{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.tq a{display:block;background:#fff;color:#1b1834;border-radius:14px;padding:12px;text-align:center;text-decoration:none;font-weight:800}
+.tq a svg,.tq a img{display:block;width:100%;height:auto;margin-bottom:6px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="demo">Sample restaurant · staff screens for demonstrations · <span>no login, no card details and no money taken</span></div>
+<header>
+  <div><h1 id="vn">Steak House (sample)</h1><small>Restaurant Deluxe · try it with your own phone</small></div>
+  <div class="tabs" id="tabs">
+    <button data-m="tables">1 · Order &amp; pay at the table</button>
+    <button data-m="waiter">2 · Waiter tablet</button>
+    <button data-m="counter">3 · Counter</button>
+  </div>
+</header>
+<main>
+  <!-- 1. guests order and pay on their phone -->
+  <section id="m-tables" class="hide">
+    <p class="help"><b>Scan a table’s QR code with your phone.</b> Order from the menu, add a tip if you like, and pay with the sample checkout. The order goes to the kitchen already paid. On a phone? Tap a table instead.</p>
+    <div class="tq" id="tq"></div>
+  </section>
+
+  <!-- 2. waiter tablet -->
+  <section id="m-waiter" class="hide">
+    <p class="help"><b>You’re the waiter.</b> Pick a table, tap a few dishes and send the order to the kitchen. When the guests want to pay, press <b>“Guest pays on their phone”</b> and scan the QR code with your phone.</p>
+    <div class="grid">
+      <div class="panel">
+        <h2>Table</h2><div class="tbls" id="wTables"></div>
+        <h2>Menu</h2><div class="cats" id="wCats"></div><div class="items" id="wItems"></div>
+      </div>
+      <div class="panel" id="wSide"></div>
+    </div>
+  </section>
+
+  <!-- 3. counter -->
+  <section id="m-counter" class="hide">
+    <p class="help"><b>You’re at the counter.</b> These are the tables with a bill still to pay. Open one and press <b>“Guest pays on their phone”</b>: the guest scans the QR code and pays. No bills yet? Send an order from the waiter tablet first.</p>
+    <div class="grid">
+      <div class="panel"><h2>Open bills</h2><div class="bills" id="cBills"></div></div>
+      <div class="panel" id="cSide"><p class="empty">Choose a bill.</p></div>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+var q=new URLSearchParams(location.search), SLUG=q.get('v')||'steak-house-sample', MODE=q.get('mode')||'tables';
+var SYM='$', MENU=null, TABLES=[], CAT=null;
+var W={table:null, cart:[], sent:null, qr:null, paid:false};
+var C={table:null, qr:null, paid:false};
+var poll=null;
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function money(c){return SYM+(Math.round(c||0)/100).toFixed(2);}
+function rpc(fn,body){
+  return fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){return r.text().then(function(t){var d=null;try{d=t?JSON.parse(t):null;}catch(e){} if(!r.ok) throw (d||{message:'error'}); return d;});});
+}
+function qrSvg(url){
+  try{ var qr=qrcode(0,'M'); qr.addData(url); qr.make(); return qr.createSvgTag({cellSize:6,margin:2,scalable:true}); }
+  catch(e){ return '<p style="color:#000;font-size:12px;word-break:break-all">'+esc(url)+'</p>'; }
+}
+function tableUrl(t){ return PAGE_BASE+'table-order.html?v='+encodeURIComponent(SLUG)+'&t='+encodeURIComponent(t.token); }
+function billUrl(tok){ return PAGE_BASE+'pay-bill.html?p='+encodeURIComponent(tok); }
+function idem(){ return 'demo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function errMsg(e){
+  var m=String((e&&e.message)||'');
+  if(/nothing_due|no_open_bill/.test(m)) return 'Nothing left to pay on this table.';
+  if(/sold_out/.test(m)) return 'One of those dishes is sold out.';
+  return 'Something went wrong. Please try again.';
+}
+
+/* ---------- loading ---------- */
+function loadTables(){
+  return rpc('rd_demo_staff_tables',{p_venue_slug:SLUG}).then(function(d){
+    if(!d||!d.ok) throw d; SYM=d.symbol||'$'; TABLES=d.tables||[]; $('vn').textContent=d.venue; document.title='Try the staff screens \u00b7 '+d.venue;
+  });
+}
+function loadMenu(){
+  if(MENU) return Promise.resolve();
+  return rpc('rd_menu',{p_venue_slug:SLUG}).then(function(d){ MENU=(d&&d.categories)||[]; if(MENU.length) CAT=MENU[0].id; });
+}
+
+/* ---------- 1. table QR codes ---------- */
+function paintTq(){
+  $('tq').innerHTML=TABLES.map(function(t){ var u=tableUrl(t);
+    return '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+qrSvg(u)+'Table '+esc(t.label)+'</a>'; }).join('');
+}
+
+/* ---------- 2. waiter tablet ---------- */
+function defaults(it){
+  /* the sample tablet picks each dish's default choices, so one tap adds it */
+  var opts=[];
+  (it.groups||[]).forEach(function(g){
+    var d=(g.options||[]).filter(function(o){return o.is_default&&!o.sold_out;});
+    var need=g.required?Math.max(g.min_select||1,1):0;
+    if(!d.length && need) d=(g.options||[]).filter(function(o){return !o.sold_out;}).slice(0,need);
+    d.slice(0,g.max_select||1).forEach(function(o){opts.push(o);});
+  });
+  return opts;
+}
+function paintWaiter(){
+  $('wTables').innerHTML=TABLES.map(function(t){
+    return '<button data-wt="'+esc(t.token)+'"'+(W.table&&W.table.token===t.token?' class="on"':'')+'>'+esc(t.label)+(t.due_cents>0?'<small>'+money(t.due_cents)+'</small>':'')+'</button>'; }).join('');
+  $('wCats').innerHTML=(MENU||[]).map(function(c){ return '<button data-cat="'+c.id+'"'+(c.id===CAT?' class="on"':'')+'>'+esc(c.name)+'</button>'; }).join('');
+  var cat=(MENU||[]).filter(function(c){return c.id===CAT;})[0];
+  $('wItems').innerHTML=cat?(cat.items||[]).filter(function(i){return !i.sold_out;}).map(function(i){
+    var extra=defaults(i).reduce(function(a,o){return a+(o.price_delta||0);},0);
+    return '<button data-add="'+i.id+'"><span>'+esc(i.name)+'</span><em>'+money(i.price_cents+extra)+'</em></button>'; }).join(''):'';
+  paintWaiterSide();
+}
+function findItem(id){ var f=null; (MENU||[]).forEach(function(c){(c.items||[]).forEach(function(i){ if(i.id===id) f=i; });}); return f; }
+function paintWaiterSide(){
+  var s=$('wSide');
+  if(!W.table){ s.innerHTML='<h2>Order</h2><p class="empty">Pick a table to start.</p>'; return; }
+  var t=TABLES.filter(function(x){return x.token===W.table.token;})[0]||W.table;
+  var h='<h2>Table '+esc(t.label)+'</h2>';
+  if(W.qr){
+    h+= W.paid ? '<div class="qr">'+qrSvg(billUrl(W.qr.token))+'</div><div class="paid">\u2713 Paid by phone \u00b7 Table '+esc(t.label)+' closed</div><button class="btn ghost" data-act="wnew">Next table</button>'
+               : '<div class="qrl">Ask the guest to scan<b>'+money(W.qr.amount_cents)+'</b></div><div class="qr">'+qrSvg(billUrl(W.qr.token))+'</div>'+
+                 '<p class="qrl">Waiting for the guest to pay\u2026 This updates by itself.</p><button class="btn ghost" data-act="wback">Back to the order</button>';
+    s.innerHTML=h; return;
+  }
+  var total=0;
+  var lines=W.cart.map(function(l,n){ total+=l.unit*l.qty;
+    return '<div class="ln"><span class="q">'+l.qty+'\u00d7</span><span class="n">'+esc(l.name)+'</span><span>'+money(l.unit*l.qty)+'</span><button data-rm="'+n+'" aria-label="Remove">\u00d7</button></div>'; }).join('');
+  h+= lines || '<p class="empty">Tap dishes on the menu to add them.</p>';
+  h+='<div class="tot"><span>New items</span><span>'+money(total)+'</span></div>';
+  h+='<button class="btn pri" data-act="send"'+(W.cart.length?'':' disabled')+'>Send to kitchen</button>';
+  if(W.sent) h+='<p class="ok">\u2713 Order #'+W.sent+' sent to the kitchen</p>';
+  h+='<button class="btn sec" data-act="wpay"'+(t.due_cents>0?'':' disabled')+'>\ud83d\udcf1 Guest pays on their phone'+(t.due_cents>0?' \u00b7 '+money(t.due_cents):'')+'</button>';
+  h+='<div class="err" id="wErr"></div>';
+  s.innerHTML=h;
+}
+function wErr(e){ var x=$('wErr'); if(x){ x.textContent=errMsg(e); x.style.display='block'; } }
+
+/* ---------- 3. counter ---------- */
+function paintCounter(){
+  var open=TABLES.filter(function(t){return t.due_cents>0;});
+  $('cBills').innerHTML=open.length?open.map(function(t){
+    var n=(t.lines||[]).length;
+    return '<button class="bill'+(C.table&&C.table.token===t.token?' on':'')+'" data-ct="'+esc(t.token)+'"><em>'+money(t.due_cents)+'</em><b>Table '+esc(t.label)+'</b><span>'+n+' item'+(n===1?'':'s')+' to pay</span></button>'; }).join('')
+    :'<p class="empty">No open bills right now. Send an order from the waiter tablet (tab 2), then come back here.</p>';
+  paintCounterSide();
+}
+function paintCounterSide(){
+  var s=$('cSide');
+  if(!C.table){ s.innerHTML='<p class="empty">Choose a bill.</p>'; return; }
+  var t=TABLES.filter(function(x){return x.token===C.table.token;})[0]||C.table;
+  var h='<h2>Counter \u00b7 Table '+esc(t.label)+'</h2>';
+  if(C.qr){
+    h+= C.paid ? '<div class="qr">'+qrSvg(billUrl(C.qr.token))+'</div><div class="paid">\u2713 Paid by phone \u00b7 Table '+esc(t.label)+' closed</div>'
+               : '<div class="qrl">Ask the guest to scan<b>'+money(C.qr.amount_cents)+'</b></div><div class="qr">'+qrSvg(billUrl(C.qr.token))+'</div><p class="qrl">Waiting for the guest to pay\u2026</p>';
+    s.innerHTML=h; return;
+  }
+  h+=(t.lines||[]).map(function(l){return '<div class="ln"><span class="q">'+l.qty+'\u00d7</span><span class="n">'+esc(l.name)+'</span><span>'+money(l.cents)+'</span></div>';}).join('');
+  h+='<div class="tot"><span>To pay</span><span>'+money(t.due_cents)+'</span></div>';
+  h+='<button class="btn sec" data-act="cpay">\ud83d\udcf1 Guest pays on their phone</button>';
+  h+='<p class="qrl" style="margin-top:10px">Or take the card on your own machine and mark it paid (in the real counter screen).</p><div class="err" id="cErr"></div>';
+  s.innerHTML=h;
+}
+
+/* ---------- paying: watch the QR until it is paid ---------- */
+function watch(state, repaint){
+  clearInterval(poll);
+  poll=setInterval(function(){
+    if(!state.qr){ clearInterval(poll); return; }
+    rpc('rd_billpay_view',{p_token:state.qr.token}).then(function(d){
+      if(d&&d.ok&&(d.state==='paid'||d.state==='settled')){ state.paid=true; clearInterval(poll); loadTables().then(repaint); }
+    }).catch(function(){});
+  }, 2000);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var b;
+  if((b=e.target.closest('[data-m]'))){ setMode(b.dataset.m); return; }
+  if((b=e.target.closest('[data-wt]'))){ W={table:TABLES.filter(function(t){return t.token===b.dataset.wt;})[0],cart:[],sent:null,qr:null,paid:false}; clearInterval(poll); paintWaiter(); return; }
+  if((b=e.target.closest('[data-cat]'))){ CAT=b.dataset.cat; paintWaiter(); return; }
+  if((b=e.target.closest('[data-add]'))){
+    if(!W.table){ W.table=TABLES[0]; }
+    if(W.qr) return;
+    var it=findItem(b.dataset.add); if(!it) return;
+    var ops=defaults(it), unit=it.price_cents+ops.reduce(function(a,o){return a+(o.price_delta||0);},0);
+    var key=it.id+'|'+ops.map(function(o){return o.id;}).join(',');
+    var ex=W.cart.filter(function(l){return l.key===key;})[0];
+    if(ex) ex.qty++; else W.cart.push({key:key,item_id:it.id,name:it.name+(ops.length?' \u00b7 '+ops.map(function(o){return o.name;}).join(', '):''),unit:unit,qty:1,options:ops.map(function(o){return o.id;})});
+    W.sent=null; paintWaiter(); return;
+  }
+  if((b=e.target.closest('[data-rm]'))){ W.cart.splice(+b.dataset.rm,1); paintWaiterSide(); return; }
+  if((b=e.target.closest('[data-ct]'))){ C={table:TABLES.filter(function(t){return t.token===b.dataset.ct;})[0],qr:null,paid:false}; clearInterval(poll); paintCounter(); return; }
+  if(!(b=e.target.closest('[data-act]'))) return;
+  var a=b.dataset.act;
+  if(a==='send'){
+    b.disabled=true; b.textContent='Sending\u2026';
+    rpc('rd_demo_waiter_order',{p_venue_slug:SLUG,p_table_token:W.table.token,p_items:W.cart.map(function(l){return {item_id:l.item_id,qty:l.qty,options:l.options,note:null};}),p_idempotency_key:idem()})
+      .then(function(r){ W.cart=[]; W.sent=r.order_number; return loadTables(); }).then(paintWaiter, function(err){ paintWaiterSide(); wErr(err); });
+  } else if(a==='wpay'){
+    b.disabled=true;
+    rpc('rd_demo_bill_qr',{p_venue_slug:SLUG,p_table_token:W.table.token}).then(function(r){ W.qr=r; W.paid=false; paintWaiterSide(); watch(W, paintWaiter); }, function(err){ paintWaiterSide(); wErr(err); });
+  } else if(a==='wback'){ W.qr=null; clearInterval(poll); paintWaiterSide(); }
+  else if(a==='wnew'){ W={table:null,cart:[],sent:null,qr:null,paid:false}; paintWaiter(); }
+  else if(a==='cpay'){
+    b.disabled=true;
+    rpc('rd_demo_bill_qr',{p_venue_slug:SLUG,p_table_token:C.table.token}).then(function(r){ C.qr=r; C.paid=false; paintCounterSide(); watch(C, paintCounter); },
+      function(err){ paintCounterSide(); var x=$('cErr'); if(x){ x.textContent=errMsg(err); x.style.display='block'; } });
+  }
+});
+
+var refresh=null;
+function setMode(m){
+  MODE=['tables','waiter','counter'].indexOf(m)>=0?m:'tables';
+  document.querySelectorAll('#tabs [data-m]').forEach(function(x){x.classList.toggle('on',x.dataset.m===MODE);});
+  ['tables','waiter','counter'].forEach(function(k){ $('m-'+k).classList.toggle('hide',k!==MODE); });
+  try{ history.replaceState({},'',location.pathname+'?v='+encodeURIComponent(SLUG)+'&mode='+MODE); }catch(e){}
+  clearInterval(refresh);
+  loadTables().then(function(){
+    if(MODE==='tables') paintTq();
+    else if(MODE==='waiter') loadMenu().then(paintWaiter);
+    else paintCounter();
+  }).catch(function(){ document.querySelector('main').innerHTML='<p class="help">This page only works for the sample restaurant.</p>'; });
+  if(MODE==='counter') refresh=setInterval(function(){ if(!C.qr) loadTables().then(paintCounter); }, 6000);
+}
+setMode(MODE);
+})();
+</script>
+</body>
+</html>
