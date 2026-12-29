@@ -218,3 +218,8 @@ grant execute on function public.rd_demo_start_order(text,text,jsonb,text,text,i
 grant execute on function public.rd_demo_order_view(uuid) to anon, authenticated;
 grant execute on function public.rd_demo_pay_order(uuid) to anon, authenticated;
 grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authenticated;
+
+-- ---------- Paid another way (cash / own card machine) — Dec 2026 ----------
+-- rd_session_due(p_session_id)  staff only: what is still owed (waiter tablet "Paid another way")
+-- rd_demo_settle(slug, table_token, 'cash'|'card')  sample restaurant only
+-- (applied as migration rd_paid_another_way)

@@ -275,6 +275,11 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
 .cf-qr-t.on{display:block}
 .cf-qr-s{display:none;margin:2px 0 0;font-size:13px;color:var(--muted)}
 .cf-qr-s.on{display:block}
+.cf-alt{display:none;margin:12px auto 0;max-width:360px;padding:14px;border:1px solid var(--line);border-radius:16px}
+.cf-alt.on{display:block}
+.cf-alt p{margin:0 0 10px;font-weight:600}
+.cf-alt-r{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.cf-alt .btn{width:100%;margin:0}
 .tpick-btn.ctr{border-color:var(--edge)}
 
 .toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,18px);z-index:130;
@@ -402,6 +407,10 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
     <p class="cf-qr-t" id="cfQrT">Scan to follow your order</p>
     <p class="cf-qr-s" id="cfQrS">Customer scans with their phone camera — no app needed. Keep the page open; it shows when it’s ready.</p>
     <button class="btn btn-quiet" id="cfPayBtn" style="display:none;margin:14px auto 0">&#128241; Guest pays on their phone</button>
+    <button class="btn btn-quiet" id="cfAltBtn" style="display:none;margin:10px auto 0">&#128181; Paid another way (cash or card)</button>
+    <div class="cf-alt" id="cfAlt"><p id="cfAltT"></p>
+      <div class="cf-alt-r"><button class="btn" data-alt="cash">&#128181; Cash</button><button class="btn" data-alt="card">&#128179; Card (own machine)</button></div>
+      <button class="btn btn-quiet" data-alt="x">Cancel</button></div>
     <div class="cf-qr" id="cfPayQr"></div>
     <p class="cf-qr-t" id="cfPayT"></p>
     <p class="cf-qr-s" id="cfPayS"></p>
@@ -942,6 +951,9 @@ function payReset(orderId, counter){
   b.disabled = false;
   b.textContent = '\ud83d\udcf1 ' + (counter ? 'Pay on their phone' : 'Guest pays on their phone \u00b7 whole table');
   b.style.display = (PP_READY && orderId) ? '' : 'none';
+  ALT = null; PAY_COUNTER = !!counter; $('cfAlt').classList.remove('on');
+  var ab = $('cfAltBtn'); ab.disabled = false; ab.innerHTML = '\ud83d\udcb5 Paid another way (cash or card)';
+  ab.style.display = orderId ? '' : 'none';
 }
 function payErr(e){
   var m = (e && e.data && e.data.message) || '';
@@ -971,6 +983,52 @@ $('cfPayBtn').addEventListener('click', function(){
     payShow(true); b.style.display = 'none';
     payPoll();
   }).catch(function(e){ b.disabled = false; b.textContent = '\ud83d\udcf1 Try again'; toast(payErr(e)); });
+});
+/* ---------- paid another way: cash, or the venue's own card machine ----------
+   Marks the whole bill paid for exactly what is owed and closes the table,
+   the same as "Mark paid" on the counter. An open phone QR then shows
+   "already settled", so the bill can never be paid twice. */
+var ALT = null, PAY_COUNTER = false;
+function altSession(){
+  return authFetch('/rest/v1/rd_orders?id=eq.' + encodeURIComponent(PAY_ORDER) + '&select=session_id').then(function(rows){
+    var sid = rows && rows[0] && rows[0].session_id;
+    if(!sid) throw { data:{ message:'no_open_bill' } };
+    return rpc('rd_session_due', { p_session_id: sid }).then(function(d){ return { sid: sid, d: d }; });
+  });
+}
+$('cfAltBtn').addEventListener('click', function(){
+  var b = this; if(!PAY_ORDER) return;
+  b.disabled = true;
+  altSession().then(function(x){
+    b.disabled = false;
+    if(!x.d || !x.d.ok || x.d.status !== 'open' || !(x.d.due_cents > 0)){ toast('This bill is already settled.'); b.style.display = 'none'; return; }
+    ALT = { sid: x.sid, due: x.d.due_cents, label: x.d.table_label };
+    $('cfAltT').textContent = (PAY_COUNTER ? 'This order' : 'Table ' + x.d.table_label) + ' owes ' + money(x.d.due_cents) + '. How did they pay?';
+    $('cfAlt').classList.add('on'); b.style.display = 'none';
+  }).catch(function(e){ b.disabled = false; toast(payErr(e)); });
+});
+$('cfAlt').addEventListener('click', function(e){
+  var t = e.target.closest('[data-alt]'); if(!t || !ALT) return;
+  if(t.dataset.alt === 'x'){ $('cfAlt').classList.remove('on'); $('cfAltBtn').style.display = ''; ALT = null; return; }
+  var meth = t.dataset.alt, a = ALT;
+  $('cfAlt').querySelectorAll('button').forEach(function(x){ x.disabled = true; });
+  rpc('rd_settle_session', { p_session_id: a.sid, p_amount_cents: a.due, p_method: meth, p_close: true }).then(function(r){
+    if(!r || !r.ok) throw { data:r };
+    clearTimeout(PAYQ_T); PAYQ = null; ALT = null;
+    $('cfAlt').classList.remove('on'); $('cfPayBtn').style.display = 'none';
+    $('cfPayQr').classList.remove('on'); $('cfPayS').classList.remove('on');
+    $('cfPayT').textContent = '\u2713 Paid ' + money(a.due) + ' by ' + (meth === 'cash' ? 'cash' : 'card') + (PAY_COUNTER ? '' : ' \u00b7 Table ' + a.label + ' closed');
+    $('cfPayT').classList.add('on');
+    if(PICKUP_HIDDEN) pickupShow(true);
+    toast('Paid by ' + meth + ' \u00b7 ' + money(a.due));
+  }).catch(function(err){
+    $('cfAlt').querySelectorAll('button').forEach(function(x){ x.disabled = false; });
+    var m = (err && err.data && err.data.message) || '';
+    if(/session_not_open/.test(m)){ $('cfAlt').classList.remove('on'); toast('This bill is already settled.'); return; }
+    if(/amount_mismatch/.test(m)){ toast('The bill changed \u2014 checking the new total'); $('cfAlt').classList.remove('on'); $('cfAltBtn').style.display = ''; return; }
+    if(/terminal_in_progress/.test(m)){ toast('A card payment is running on the terminal for this table.'); return; }
+    toast('Could not mark it paid. Try again.');
+  });
 });
 function payPoll(){
   clearTimeout(PAYQ_T);

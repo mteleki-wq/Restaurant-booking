@@ -108,6 +108,11 @@ main{max-width:1180px;margin:0 auto;padding:18px}
 .why{color:var(--warn);font-size:13px;padding:0 18px 10px;display:none}
 .items button small{display:block;color:var(--a2);font-size:11px;font-weight:600;margin-top:3px}
 .ln .n small{display:block;color:var(--m);font-size:12px}
+.alt{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.alt p{margin:0 0 8px;font-weight:600;font-size:14px}
+.alt-r{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alt-r .btn{margin:0;background:var(--p2);color:var(--t);border:1px solid var(--line)}
+.btn.link{background:none;color:var(--m);text-decoration:underline;font-weight:600;padding:8px}
 </style>
 </head>
 <body>
@@ -285,10 +290,11 @@ function paintWaiterSide(){
   if(!W.table){ s.innerHTML='<h2>Order</h2><p class="empty">Pick a table to start.</p>'; return; }
   var t=TABLES.filter(function(x){return x.token===W.table.token;})[0]||W.table;
   var h='<h2>Table '+esc(t.label)+'</h2>';
+  if(W.done){ s.innerHTML=h+altBox(W,t.label,0)+'<button class="btn ghost" data-act="wnew">Next table</button>'; return; }
   if(W.qr){
     h+= W.paid ? '<div class="qr">'+qrSvg(billUrl(W.qr.token))+'</div><div class="paid">\u2713 Paid by phone \u00b7 Table '+esc(t.label)+' closed</div><button class="btn ghost" data-act="wnew">Next table</button>'
                : '<div class="qrl">Ask the guest to scan<b>'+money(W.qr.amount_cents)+'</b></div><div class="qr">'+qrSvg(billUrl(W.qr.token))+'</div>'+
-                 '<p class="qrl">Waiting for the guest to pay\u2026 This updates by itself.</p><button class="btn ghost" data-act="wback">Back to the order</button>';
+                 '<p class="qrl">Waiting for the guest to pay\u2026 This updates by itself.</p>'+altBox(W,t.label,W.qr.amount_cents)+'<button class="btn ghost" data-act="wback">Back to the order</button>';
     s.innerHTML=h; return;
   }
   var total=0;
@@ -299,10 +305,18 @@ function paintWaiterSide(){
   h+='<button class="btn pri" data-act="send"'+(W.cart.length?'':' disabled')+'>Send to kitchen</button>';
   if(W.sent) h+='<p class="ok">\u2713 Order #'+W.sent+' sent to the kitchen</p>';
   h+='<button class="btn sec" data-act="wpay"'+(t.due_cents>0?'':' disabled')+'>\ud83d\udcf1 Guest pays on their phone'+(t.due_cents>0?' \u00b7 '+money(t.due_cents):'')+'</button>';
+  if(t.due_cents>0) h+=altBox(W,t.label,t.due_cents);
   h+='<div class="err" id="wErr"></div>';
   s.innerHTML=h;
 }
 function wErr(e){ var x=$('wErr'); if(x){ x.textContent=errMsg(e); x.style.display='block'; } }
+
+/* ---------- paid another way (cash or the venue's own card machine) ---------- */
+function altBox(st, who, due){
+  if(st.done) return '<div class="paid">\u2713 Paid '+money(st.done.amount)+' by '+st.done.method+' \u00b7 Table '+esc(who)+' closed</div>';
+  if(st.alt) return '<div class="alt"><p>Table '+esc(who)+' owes '+money(due)+'. How did they pay?</p><div class="alt-r"><button class="btn" data-settle="cash">\ud83d\udcb5 Cash</button><button class="btn" data-settle="card">\ud83d\udcb3 Card (own machine)</button></div><button class="btn link" data-act="altx">Cancel</button></div>';
+  return '<button class="btn ghost" data-act="alt"'+(due>0?'':' disabled')+'>\ud83d\udcb5 Paid another way (cash or card)</button>';
+}
 
 /* ---------- 3. counter ---------- */
 function paintCounter(){
@@ -318,15 +332,16 @@ function paintCounterSide(){
   if(!C.table){ s.innerHTML='<p class="empty">Choose a bill.</p>'; return; }
   var t=TABLES.filter(function(x){return x.token===C.table.token;})[0]||C.table;
   var h='<h2>Counter \u00b7 Table '+esc(t.label)+'</h2>';
+  if(C.done){ s.innerHTML=h+altBox(C,t.label,0); return; }
   if(C.qr){
     h+= C.paid ? '<div class="qr">'+qrSvg(billUrl(C.qr.token))+'</div><div class="paid">\u2713 Paid by phone \u00b7 Table '+esc(t.label)+' closed</div>'
-               : '<div class="qrl">Ask the guest to scan<b>'+money(C.qr.amount_cents)+'</b></div><div class="qr">'+qrSvg(billUrl(C.qr.token))+'</div><p class="qrl">Waiting for the guest to pay\u2026</p>';
+               : '<div class="qrl">Ask the guest to scan<b>'+money(C.qr.amount_cents)+'</b></div><div class="qr">'+qrSvg(billUrl(C.qr.token))+'</div><p class="qrl">Waiting for the guest to pay\u2026</p>'+altBox(C,t.label,C.qr.amount_cents);
     s.innerHTML=h; return;
   }
   h+=(t.lines||[]).map(function(l){return '<div class="ln"><span class="q">'+l.qty+'\u00d7</span><span class="n">'+esc(l.name)+'</span><span>'+money(l.cents)+'</span></div>';}).join('');
   h+='<div class="tot"><span>To pay</span><span>'+money(t.due_cents)+'</span></div>';
   h+='<button class="btn sec" data-act="cpay">\ud83d\udcf1 Guest pays on their phone</button>';
-  h+='<p class="qrl" style="margin-top:10px">Or take the card on your own machine and mark it paid (in the real counter screen).</p><div class="err" id="cErr"></div>';
+  h+=altBox(C,t.label,t.due_cents)+'<div class="err" id="cErr"></div>';
   s.innerHTML=h;
 }
 
@@ -346,7 +361,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&EDIT) clos
 document.addEventListener('click',function(e){
   var b;
   if((b=e.target.closest('[data-m]'))){ setMode(b.dataset.m); return; }
-  if((b=e.target.closest('[data-wt]'))){ W={table:TABLES.filter(function(t){return t.token===b.dataset.wt;})[0],cart:[],sent:null,qr:null,paid:false}; clearInterval(poll); paintWaiter(); return; }
+  if((b=e.target.closest('[data-wt]'))){ W={table:TABLES.filter(function(t){return t.token===b.dataset.wt;})[0],cart:[],sent:null,qr:null,paid:false,alt:false,done:null}; clearInterval(poll); paintWaiter(); return; }
   if((b=e.target.closest('[data-cat]'))){ CAT=b.dataset.cat; paintWaiter(); return; }
   if((b=e.target.closest('#shBody .opt'))){ pickOpt(b); return; }
   if(e.target.id==='veil'){ closeItem(); return; }
@@ -358,10 +373,20 @@ document.addEventListener('click',function(e){
     addLine(it,[],1,''); paintWaiter(); return;
   }
   if((b=e.target.closest('[data-rm]'))){ W.cart.splice(+b.dataset.rm,1); paintWaiterSide(); return; }
-  if((b=e.target.closest('[data-ct]'))){ C={table:TABLES.filter(function(t){return t.token===b.dataset.ct;})[0],qr:null,paid:false}; clearInterval(poll); paintCounter(); return; }
+  if((b=e.target.closest('[data-ct]'))){ C={table:TABLES.filter(function(t){return t.token===b.dataset.ct;})[0],qr:null,paid:false,alt:false,done:null}; clearInterval(poll); paintCounter(); return; }
+  if((b=e.target.closest('[data-settle]'))){
+    var isW=MODE==='waiter', st=isW?W:C, tb=st.table; if(!tb) return;
+    b.disabled=true;
+    rpc('rd_demo_settle',{p_venue_slug:SLUG,p_table_token:tb.token,p_method:b.dataset.settle}).then(function(r){
+      clearInterval(poll); st.alt=false; st.qr=null; st.done={amount:r.amount_cents,method:r.method};
+      return loadTables();
+    }).then(function(){ isW?paintWaiter():paintCounter(); }, function(err){ st.alt=false; isW?paintWaiter():paintCounter(); var x=$(isW?'wErr':'cErr'); if(x){ x.textContent=errMsg(err); x.style.display='block'; } });
+    return;
+  }
   if(!(b=e.target.closest('[data-act]'))) return;
   var a=b.dataset.act;
   if(a==='shclose'){ closeItem(); return; }
+  if(a==='alt'||a==='altx'){ var st2=MODE==='waiter'?W:C; st2.alt=(a==='alt'); MODE==='waiter'?paintWaiterSide():paintCounterSide(); return; }
   if(a==='qminus'&&EDIT){ EDIT.qty=Math.max(1,EDIT.qty-1); syncItem(); return; }
   if(a==='qplus'&&EDIT){ EDIT.qty=Math.min(20,EDIT.qty+1); syncItem(); return; }
   if(a==='shadd'&&EDIT){
@@ -378,7 +403,7 @@ document.addEventListener('click',function(e){
     b.disabled=true;
     rpc('rd_demo_bill_qr',{p_venue_slug:SLUG,p_table_token:W.table.token}).then(function(r){ W.qr=r; W.paid=false; paintWaiterSide(); watch(W, paintWaiter); }, function(err){ paintWaiterSide(); wErr(err); });
   } else if(a==='wback'){ W.qr=null; clearInterval(poll); paintWaiterSide(); }
-  else if(a==='wnew'){ W={table:null,cart:[],sent:null,qr:null,paid:false}; paintWaiter(); }
+  else if(a==='wnew'){ W={table:null,cart:[],sent:null,qr:null,paid:false,alt:false,done:null}; paintWaiter(); }
   else if(a==='cpay'){
     b.disabled=true;
     rpc('rd_demo_bill_qr',{p_venue_slug:SLUG,p_table_token:C.table.token}).then(function(r){ C.qr=r; C.paid=false; paintCounterSide(); watch(C, paintCounter); },
