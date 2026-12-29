@@ -14357,6 +14357,14 @@ WB.AI_DEMO_PLAN = function (a) {
         h += grp('lm', 'Live menu (Restaurant Deluxe)', '<p class="i-note" style="margin:0 0 10px">Shows your menu straight from the Restaurant Deluxe <b>Menu Manager</b> — the same menu guests order from when they scan the QR code at the table. Change a dish, price or sold-out there and your website updates by itself.</p>' +
           row('Venue code', C.text('el', 'c.venue', cs.venue, 'e.g. bella-cucina')) +
           '<div class="i-acts" style="margin:6px 0 12px"><button class="btn sm" data-ia="lmrefresh">Refresh menu</button><a class="btn sm" target="_blank" rel="noopener" href="https://webescapade.com/Resto-order-test/restaurant-menu-manager.html' + (cs.venue ? '?v=' + encodeURIComponent(String(cs.venue).trim()) : '') + '">Open Menu Manager</a></div>' +
+          (() => {
+            /* the restaurant's own screens, each opening this venue (they open in a new tab) */
+            const vc = String(cs.venue || '').trim(), q = vc ? '?v=' + encodeURIComponent(vc) : '', R = 'https://webescapade.com/Resto-order-test/';
+            const go = (f, label) => '<a class="btn sm" target="_blank" rel="noopener" href="' + R + f + q + '">' + label + '</a>';
+            return '<p class="i-note" style="margin:2px 0 6px"><b>Restaurant screens</b> · open in a new tab. Sign in with your Restaurant Deluxe login.</p>' +
+              '<div class="i-acts" style="margin:0 0 8px;flex-wrap:wrap">' + go('staff-order-entry.html', 'Waiter tablet') + go('staff-kds.html', 'Kitchen screen') + go('staff-counter.html', 'Counter') + '</div>' +
+              (vc === 'steak-house-sample' ? '<p class="i-note" style="margin:2px 0 6px"><b>Sample restaurant</b> · no login needed, no money taken.</p><div class="i-acts" style="margin:0 0 12px;flex-wrap:wrap"><a class="btn sm" target="_blank" rel="noopener" href="' + R + 'demo-staff.html?v=steak-house-sample&mode=waiter">Sample waiter tablet & counter</a></div>' : '');
+          })() +
           row('Columns', C.seg('el', 'c.cols', cs.cols || 2, [[1, '1'], [2, '2']])) +
           C.chk('el', 'c.photos', cs.photos !== false, 'Show dish photos') + C.chk('el', 'c.tags', cs.tags !== false, 'Show dietary & allergen tags') +
           C.chk('el', 'c.soldout', cs.soldout !== false, 'Show “Sold out” label') + C.chk('el', 'c.note', cs.note !== false, 'Show “Order at your table” note') +

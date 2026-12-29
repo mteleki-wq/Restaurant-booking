@@ -734,6 +734,10 @@ function loadVenue(){
       if(!list || !list.length) throw { kind:'nostaff' };
       var want = savedVenueId();
       var pick = list.filter(function(v){ return v.id === want; })[0];
+      /* opened with ?v=<venue code> (Site Builder buttons): open that restaurant if this login works there */
+      try{ var _q=new URLSearchParams(location.search), _qv=(_q.get('v')||'').toLowerCase();
+        if(_qv){ var _bc=list.filter(function(v){ return String(v.slug||'').toLowerCase()===_qv; })[0]; if(_bc) pick=_bc;
+          _q.delete('v'); history.replaceState({},'',location.pathname+(_q.toString()?'?'+_q.toString():'')); } }catch(e){}
       if(list.length === 1) pick = list[0];
       if(!pick){
         document.querySelector('#signin .card').innerHTML = paintVenuePicker(list);
