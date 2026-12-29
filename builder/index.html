@@ -10872,7 +10872,7 @@ WB.AI_DEMO_PLAN = function (a) {
       const c = frag('<div class="scard"><div class="thumb"><div class="tpv"></div><span class="tletter">' + esc((r.name || '?').trim().charAt(0).toUpperCase()) + '</span><small class="' + (r.published_at ? 'live' : '') + '">' + (r.published_at ? '● LIVE' : 'DRAFT') + '</small></div>' +
         '<div class="meta"><b>' + esc(r.name) + '</b><span>/' + esc(r.slug) + ' · edited ' + new Date(r.updated_at).toLocaleDateString() + '</span></div>' +
         '<div class="acts"><button class="btn sm pri" data-a="edit">' + I('edit') + 'Edit</button>' + (r.published_at ? '<button class="btn sm" data-a="view">' + I('ext') + 'View</button>' : '') +
-        (WB.siteHas && (WB.siteHas(r).bk || WB.siteHas(r).q) ? '<button class="btn sm desk" data-a="desk" title="Bookings and the queue, live, on one screen">🛎 Front desk</button>' : '') + '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + '<button class="btn sm" data-a="roster" title="Staff roster with a Fair Work pay check">' + I('cal') + 'Staff roster</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"loyalty"') >= 0 ? '<button class="btn sm" data-a="loyalty" title="Add stamps to guests’ loyalty cards">⭐ Loyalty</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="phone" title="AI phone agent: coming soon, try the simulation">📞 Phone agent</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
+        (WB.siteHas && (WB.siteHas(r).bk || WB.siteHas(r).q) ? '<button class="btn sm desk" data-a="desk" title="Bookings and the queue, live, on one screen">🛎 Front desk</button>' : '') + '<button class="btn sm" data-a="hub" title="Insights, customers and email">' + I('chart') + 'Insights &amp; customers</button>' + '<button class="btn sm" data-a="roster" title="Staff roster with a Fair Work pay check">' + I('cal') + 'Staff roster</button>' + (JSON.stringify(r.draft || {}).indexOf('"t":"booking"') >= 0 ? '<button class="btn sm" data-a="bk">' + I('cal') + 'Bookings</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"queue"') >= 0 ? '<button class="btn sm" data-a="queue">' + I('users') + 'Queue</button>' : '') + (JSON.stringify(r.draft || {}).indexOf('"t":"loyalty"') >= 0 ? '<button class="btn sm" data-a="loyalty" title="Add stamps to guests’ loyalty cards">⭐ Loyalty</button>' : '') + '<button class="btn sm" data-a="tables" title="Scan, order and pay at the table">🍽 Table ordering</button><button class="btn sm" data-a="phone" title="AI phone agent: coming soon, try the simulation">📞 Phone agent</button><button class="btn sm" data-a="wa" title="WhatsApp booking: coming soon, try the live demo">💬 WhatsApp</button><button class="btn sm" data-a="domain" title="Show this website at your own address">🌐 Web address</button>' + '<button class="btn sm" data-a="msg">' + I('mail') + 'Messages</button><button class="btn sm" data-a="dup" title="Duplicate">' + I('copy') + '</button><button class="btn sm danger" data-a="del" title="Delete">' + I('trash') + '</button></div></div>');
       c.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-a]'); const a = b ? b.dataset.a : (ev.target.closest('.thumb') ? 'edit' : null);
         if (a === 'edit') openEditor(r.id);
@@ -10883,6 +10883,7 @@ WB.AI_DEMO_PLAN = function (a) {
         if (a === 'queue') WB.openQueue(r);
         if (a === 'loyalty') WB.openLoyalty(r);
         if (a === 'phone') WB.openPhone(r);
+        if (a === 'wa') WB.openWhatsApp(r);
         if (a === 'tables') WB.openTables(r);
         if (a === 'domain') WB.openDomain(r);
         if (a === 'hub') WB.openHub(r);
@@ -17653,6 +17654,208 @@ if (typeof window !== 'undefined') window.WBMail = WBMail;
     }
 
     show(tab0 && ['try', 'calls', 'setup', 'get'].indexOf(tab0) >= 0 ? tab0 : 'try');
+    return m;
+  };
+
+  /* =====================================================================
+     WhatsApp booking (29 Dec 2026): coming soon. Live demo: a real AI in Webescapade's n8n automation
+     answers from the website and books into the demo bookings. Not connected to WhatsApp yet.
+     ===================================================================== */
+  const WA_HOOK = 'https://trainerapex.app.n8n.cloud/webhook/webescapade-whatsapp-demo';
+  let waCss = false;
+  function addWaCss() {
+    if (waCss) return; waCss = true;
+    const st = document.createElement('style');
+    st.textContent = `
+.wa .bkm-h{align-items:center}
+.wa-call{display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start}
+.wa-ph{border:8px solid #22222f;border-radius:38px;height:580px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px #0008;background:#efe7dd}
+.wa-top{display:flex;align-items:center;gap:10px;padding:14px 12px 10px;background:#0b6156;color:#fff}
+.wa-av{width:38px;height:38px;border-radius:50%;background:#e6f4f1;color:#0b6156;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none}
+.wa-top b{display:block;font-size:15px;line-height:1.2}.wa-top small{font-size:12px;opacity:.85}
+.wa-new{margin-left:auto;background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.wa-log{flex:1;overflow:auto;padding:12px 10px;display:flex;flex-direction:column;gap:6px;background:#efe7dd radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px) 0 0/14px 14px;scroll-behavior:smooth}
+.wa-m{max-width:82%;padding:7px 10px 18px;border-radius:10px;font-size:14px;line-height:1.38;color:#111b21;position:relative;box-shadow:0 1px 1px rgba(0,0,0,.12);animation:paIn .22s ease;white-space:pre-wrap;word-wrap:break-word}
+.wa-m.a{background:#fff;align-self:flex-start;border-top-left-radius:2px}.wa-m.c{background:#d9fdd3;align-self:flex-end;border-top-right-radius:2px}
+.wa-m time{position:absolute;right:8px;bottom:3px;font-size:10.5px;color:#667781}.wa-m.c time::after{content:" ✓✓";color:#53bdeb}
+.wa-m.sys{align-self:center;background:#fff7d6;color:#54656f;font-size:12px;padding:5px 10px;border-radius:8px;box-shadow:none;text-align:center}
+.wa-m.done{align-self:stretch;max-width:none;background:#e7f8ee;border:1px solid #9ad9b2;color:#14532d;padding:9px 11px;box-shadow:none}
+.wa-m.typing{padding:10px 12px}.wa-m.typing .pa-dots i{background:#8696a0}
+.wa-chips{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;background:#efe7dd;scrollbar-width:none}.wa-chips::-webkit-scrollbar{display:none}.wa-chips:empty{padding:0}
+.wa-chips button{flex:none;background:#fff;border:1px solid #d1d7db;color:#0b6156;border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer}
+.wa-in{display:flex;gap:6px;padding:8px;background:#efe7dd}.wa-in input{flex:1;min-width:0;border:0;border-radius:999px;padding:10px 14px;font-size:14px;background:#fff;color:#111b21;outline:0}
+.wa-in button{width:42px;height:42px;border-radius:50%;border:0;background:#0b6156;color:#fff;font-size:17px;cursor:pointer;flex:none}.wa-in button:disabled{opacity:.5}
+.wa-steps{counter-reset:s;list-style:none;padding:0;margin:0 0 14px}.wa-steps li{counter-increment:s;position:relative;padding:0 0 10px 34px;color:#cfcde6;font-size:13.5px}
+.wa-steps li::before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:#123a33;color:#7ee2c8;font-weight:800;font-size:12px;display:grid;place-items:center}
+.wa-live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#7ee2c8;margin-bottom:8px}.wa-live i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.2)}
+@media (max-width:760px){.wa-call{grid-template-columns:1fr}.wa-ph{height:540px}}`;
+    document.head.appendChild(st);
+  }
+  function waFacts(K, S) {
+    const L = [];
+    const kind = { salon: 'salon', restaurant: 'restaurant', trade: 'trade business (quotes and visits)', cafe: 'café' }[K.kind] || 'business';
+    L.push('Business: ' + K.name + ' (' + kind + ')');
+    if (K.hours) L.push('Opening hours: ' + hoursText(K.hours) + '.');
+    const addr = [K.biz.street, K.biz.suburb, K.biz.state].filter(Boolean).join(', ');
+    if (addr) L.push('Address: ' + addr + '.');
+    if (K.biz.phone) L.push('Phone: ' + K.biz.phone + '.');
+    if (K.salon) {
+      L.push('Services: ' + K.salon.services.map((x) => x.name + (x.price ? ' ' + x.price : '') + (x.min ? ' (' + x.min + ' min)' : '')).join('; ') + '.');
+      L.push('Team: ' + K.salon.staff.map((x) => x.name).join(', ') + '.');
+    }
+    const c = K.booking;
+    if (c && K.kind === 'restaurant') L.push('Table bookings online' + (c.maxParty ? ', up to ' + c.maxParty + ' people' : '') + '. Bigger groups: pass a message to the team.');
+    else if (c && K.kind === 'trade') { L.push('Free measure and quote visits, morning or afternoon.'); if (c.jobs) L.push('Jobs: ' + String(c.jobs).split('\n').filter(Boolean).join('; ') + '.'); }
+    else if (c && !K.salon) L.push('Bookings: ' + t12(toM(c.from || '09:00')) + ' to ' + t12(toM(c.to || '17:00')) + '.');
+    if (K.area) L.push('Service area: ' + K.area + '.');
+    if (K.queue) L.push('Walk-in queue: customers can join the queue from the website and get a text when it is their turn.');
+    if (K.menu) L.push('The menu is on the website.');
+    if (S && S.faq) L.push('Owner’s notes: ' + S.faq);
+    return L.join('\n');
+  }
+  async function waSlots(K, row) {
+    if (!K.booking) return { text: '', offered: {} };
+    let list = []; try { list = await D().Store.bookings(row); } catch (e) { list = []; }
+    const days = bookDays(K, 5, list), out = [], offered = {};
+    const lab = (d) => DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' (' + ymd(d) + ')';
+    days.forEach((d) => {
+      const key = ymd(d);
+      if (K.kind === 'trade') { out.push(lab(d) + ': morning or afternoon visit'); offered[key] = ['am', 'pm']; return; }
+      if (K.salon) {
+        const parts = [];
+        K.salon.staff.forEach((st) => { const t = freeTimes(K, list, d, st.id, 45); if (t.length) { parts.push(st.name + ' ' + t.map(t12).join(', ')); t.forEach((m) => (offered[key] = offered[key] || []).push(hhmm(m) + '|' + st.name)); } });
+        if (parts.length) out.push(lab(d) + ': ' + parts.join('; '));
+        return;
+      }
+      const t = freeTimes(K, list, d, 'any', 90);
+      if (t.length) { out.push(lab(d) + ': ' + t.map(t12).join(', ')); offered[key] = t.map(hhmm); }
+    });
+    return { text: out.join('\n'), offered };
+  }
+
+  WB.openWhatsApp = async function (row, tab0) {
+    const { modal, Store, esc, CFG } = D();
+    addCss(); addWaCss();
+    const LOCAL = !(CFG.supabaseUrl && CFG.supabaseKey) || !window.supabase;
+    let site = row.draft || null;
+    try { const full = await Store.get(row.id); site = full.published || full.draft || site; } catch (e) { /* use what we have */ }
+    site = site || {};
+    const K = know(site, row);
+    let S; try { S = JSON.parse(localStorage.getItem('wb.phone.' + row.id) || 'null'); } catch (e) { S = null; }
+    S = Object.assign({ agent: 'Sam', faq: '' }, S || {});
+    const m = modal('<div class="pa wa"><div class="bkm-h"><div><small>WHATSAPP BOOKING</small><h2>' + esc(K.name) + '<span class="pa-soon">Coming soon · live demo</span></h2></div><button class="btn sm ghost" data-x>Close</button></div>' +
+      '<div class="pa-note">A preview of booking by WhatsApp. The replies come from a real AI, built with our n8n automation, reading your website. It isn’t connected to WhatsApp yet, so nobody can message this number.' + (LOCAL ? ' In this demo, bookings it makes go into the sample bookings.' : ' Nothing it says is booked for real yet.') + '</div>' +
+      '<div class="pa-tabs"><button data-t="try" class="on">💬 Try a chat</button><button data-t="get">✨ Get it for my business</button></div><div class="pa-body"></div></div>',
+      { wide: true, sticky: true });
+    m.querySelector('[data-x]').onclick = () => m.close();
+    const body = m.querySelector('.pa-body');
+    m.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => show(b.dataset.t));
+    function show(t) { m.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x.dataset.t === t)); (t === 'get' ? drawGet : drawTry)(); }
+
+    function suggestions() {
+      if (K.kind === 'salon') return ['Can I book a gel manicure tomorrow?', 'How much is a pedicure?', 'Who’s free Saturday morning?', 'Where are you?'];
+      if (K.kind === 'restaurant') return ['Table for 4 tomorrow night?', 'What time do you open?', 'Can we walk in?', 'Where are you?'];
+      if (K.kind === 'trade') return ['Can someone quote for painting?', 'Do you work in my area?', 'When can you come out?', 'What jobs do you do?'];
+      return ['What time do you open?', 'Can I book for tomorrow?', 'Where are you?', 'Do you have a queue?'];
+    }
+    let session = '', busy = false, slots = { text: '', offered: {} }, hist = [];
+    const now = () => { const d = new Date(); return d.getHours() % 12 + (d.getHours() % 12 ? 0 : 12) + ':' + pad(d.getMinutes()) + (d.getHours() >= 12 ? ' pm' : ' am'); };
+    function newSession() { session = 'wa-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); hist = []; }
+    function drawTry() {
+      newSession();
+      const kn = waFacts(K, S).split('\n').map((l) => { const i = l.indexOf(': '); return i > 0 ? '<b>' + esc(l.slice(0, i)) + ':</b> ' + esc(l.slice(i + 2)) : esc(l); });
+      body.innerHTML = '<div class="wa-call"><div class="wa-ph"><div class="wa-top"><div class="wa-av">' + esc((K.name || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(K.name) + '</b><small data-st>online</small></div><button class="wa-new" data-new title="Start a new chat">New chat</button></div>' +
+        '<div class="wa-log"><div class="wa-m sys">Demo chat · messages go to our AI, not to WhatsApp</div></div><div class="wa-chips"></div>' +
+        '<form class="wa-in"><input placeholder="Message" autocomplete="off" maxlength="400" aria-label="Your message"><button aria-label="Send">➤</button></form></div>' +
+        '<div class="pa-side"><div class="wa-live"><i></i> Live demo: a real AI replies</div><h3 style="margin-top:0">How it will work</h3><ol class="wa-steps"><li>A customer messages your business on WhatsApp, any time.</li><li>The assistant answers from your website: hours, prices, services, team.</li><li>It offers your real free times and books straight into your Site Builder bookings, then sends a confirmation.</li></ol>' +
+        '<h3>Try asking</h3><div class="pa-try">' + suggestions().map((s) => '<button data-s="' + esc(s) + '">“' + esc(s) + '”</button>').join('') + '</div>' +
+        '<h3>What it knows</h3><p>Read from your website. Change your website and it knows straight away.</p><div class="pa-kn">' + kn.join('<br>') + '</div>' +
+        '<p class="muted" style="font-size:12px;margin-top:10px">Free times come from your booking settings and existing bookings. ' + (slots.text ? '' : '') + '</p></div></div>';
+      const form = body.querySelector('.wa-in'), inp = form.querySelector('input');
+      form.onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { inp.value = ''; send(v); } };
+      body.querySelector('[data-new]').onclick = () => drawTry();
+      body.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => send(b.dataset.s));
+      chips(suggestions());
+      waSlots(K, row).then((s) => { slots = s; });
+      setTimeout(() => inp.focus(), 60);
+    }
+    function chips(list) { const c = body.querySelector('.wa-chips'); if (!c) return; c.innerHTML = list.map((s) => '<button type="button">' + esc(s) + '</button>').join(''); c.querySelectorAll('button').forEach((b) => b.onclick = () => send(b.textContent)); }
+    function add(cls, text, html) {
+      const log = body.querySelector('.wa-log'); if (!log) return null;
+      const d = document.createElement('div'); d.className = 'wa-m ' + cls;
+      if (html) d.innerHTML = html; else { d.textContent = text; if (cls === 'a' || cls === 'c') { const t = document.createElement('time'); t.textContent = now(); d.appendChild(t); } }
+      log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+    }
+    async function send(text) {
+      if (busy || !body.querySelector('.wa-log')) return;
+      busy = true; chips([]); add('c', text); hist.push(['c', text]);
+      const st = body.querySelector('[data-st]'), btn = body.querySelector('.wa-in button');
+      if (btn) btn.disabled = true;
+      await new Promise((ok) => setTimeout(ok, 450));
+      if (st) st.textContent = 'typing…';
+      const dots = add('a typing', '', '<span class="pa-dots"><i></i><i></i><i></i></span>');
+      if (!slots.text && K.booking) { try { slots = await waSlots(K, row); } catch (e) { /* none */ } }
+      const d = new Date();
+      let res = null;
+      try {
+        const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 30000);
+        const r = await fetch(WA_HOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+          body: JSON.stringify({ session, message: text, biz: { name: K.name, agent: S.agent || 'Sam', kind: K.kind, today: DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' + t12(d.getHours() * 60 + d.getMinutes()), facts: waFacts(K, S), slots: slots.text } }) });
+        clearTimeout(to);
+        res = await r.json();
+      } catch (e) { res = null; }
+      if (dots) dots.remove();
+      if (st) st.textContent = 'online';
+      if (!res || !res.reply) add('sys', 'Sorry, the demo couldn’t reply just now. Please try again in a moment.');
+      else { add('a', res.reply); hist.push(['a', res.reply]); if (res.booking) saveBooking(res.booking); }
+      if (btn) btn.disabled = false;
+      busy = false;
+      const inp = body.querySelector('.wa-in input'); if (inp) inp.focus();
+    }
+    function saveBooking(b) {
+      const day = String(b.date || ''), off = slots.offered[day];
+      let ok = !!off, rec = null;
+      const svc = K.salon && K.salon.services.find((x) => String(b.item || '').toLowerCase().indexOf(String(x.name).toLowerCase().split(' ')[0]) >= 0);
+      const tech = K.salon && K.salon.staff.find((x) => String(b.staff || '').toLowerCase() === String(x.name).toLowerCase());
+      if (K.kind === 'trade') { ok = ok && /^(am|pm)$/.test(b.window || 'am'); rec = { kind: 'trade', bdate: day, bwin: b.window === 'pm' ? 'pm' : 'am', job: b.item || 'Quote', status: 'requested' }; }
+      else if (K.salon) { ok = ok && off.some((x) => x.split('|')[0] === b.time); rec = { kind: 'salon', bdate: day, btime: b.time, job: (svc && svc.name) || b.item || 'Appointment', minutes: +(svc && svc.min) || 30, staff: tech ? tech.id : 'any', staff_name: tech ? tech.name : (b.staff || null), party: 1 }; }
+      else { ok = ok && off.indexOf(b.time) >= 0; rec = { kind: K.kind === 'restaurant' ? 'restaurant' : 'general', bdate: day, btime: b.time, party: Math.max(1, Math.min(20, +b.party || 2)), job: b.item || '' }; }
+      const nm = String(b.name || 'Guest').slice(0, 40);
+      let saved = false;
+      if (ok && LOCAL) {
+        try {
+          const k = 'wb.bk.' + row.id, list = JSON.parse(localStorage.getItem(k) || '[]');
+          list.push(Object.assign({ id: 'wa' + Date.now(), ref: Math.random().toString(36).slice(2, 8).toUpperCase(), status: rec.status || 'confirmed', name: nm, phone: '', email: '', created_at: new Date().toISOString(), details: 'Booked by WhatsApp (demo)' }, rec));
+          localStorage.setItem(k, JSON.stringify(list)); saved = true;
+        } catch (e) { /* none */ }
+      }
+      const dd = new Date(day + 'T12:00:00');
+      const when = isNaN(dd) ? day : DAYS[dd.getDay()] + ' ' + dd.getDate() + ' ' + MONTHS[dd.getMonth()] + (rec.btime ? ' at ' + t12(toM(rec.btime)) : rec.bwin ? (rec.bwin === 'pm' ? ', afternoon' : ', morning') : '');
+      add('done', '', '✓ <b>' + (rec.kind === 'trade' ? 'Request sent' : 'Booked') + ':</b> ' + esc((rec.job || (rec.party ? 'Table for ' + rec.party : 'Booking')) + ' · ' + when + (rec.staff_name ? ' with ' + rec.staff_name : '') + ' · ' + nm) +
+        (saved ? '<br><small>Added to the demo bookings: open the Front desk or Bookings to see it.</small>' : ok ? '<br><small>Preview only: nothing was booked for real.</small>' : '<br><small>Preview only: that time wasn’t in the free times, so nothing was booked.</small>'));
+    }
+    function drawGet() {
+      body.innerHTML = '<div class="pa-get"><div><h3 style="margin-top:0">Let customers book by WhatsApp</h3><p class="muted">Most of your customers already use WhatsApp. Soon they’ll be able to message your business and book in a few messages, day or night.</p><ul>' +
+        '<li>Answers from your website: hours, prices, services and team</li><li>Offers your real free times and books into your Site Builder bookings</li><li>Sends a confirmation in the same chat</li><li>Anything it can’t answer becomes a message for you</li><li>Works alongside the phone agent and your website chat</li></ul>' +
+        '<p class="muted" style="font-size:13px">Coming soon as an add-on with its own monthly price. You’ll need a WhatsApp Business number, and WhatsApp (Meta) may charge for some messages. Tell us you’re interested and we’ll be in touch first.</p></div>' +
+        '<form class="pa-f" data-int><label>Your name</label><input class="inp" name="name" required maxlength="80"><label>Business</label><input class="inp" name="business" maxlength="120" value="' + esc(K.name && !/sample/i.test(row.name || '') ? K.name : '') + '">' +
+        '<div class="pa-row"><div><label>Email</label><input class="inp" name="email" type="email" required maxlength="160"></div><div><label>Phone (optional)</label><input class="inp" name="phone" maxlength="30"></div></div>' +
+        '<label>Anything we should know? (optional)</label><textarea class="inp" name="note" rows="3" maxlength="800" placeholder="e.g. our customers already message us on WhatsApp"></textarea><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">' +
+        '<button class="btn pri" style="margin-top:12px">I’m interested</button><p class="muted pa-msg" style="font-size:12px"></p></form></div>';
+      const f = body.querySelector('[data-int]');
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(f).entries()), btn = f.querySelector('button'), msg = f.querySelector('.pa-msg');
+        btn.disabled = true; btn.textContent = 'Sending…';
+        try {
+          const r = await fetch(CRM, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(v, { action: 'interest', feature: 'whatsapp-booking', page: location.href.split('?')[0] + (LOCAL ? ' (demo)' : ' (builder)'), sample: row.name || '' })) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.ok) throw new Error(j.error || 'Sorry, that didn’t send. Please try again.');
+          f.outerHTML = '<div class="pa-ok"><b>Thanks, you’re on the list.</b><br>We’ll email you as soon as WhatsApp booking is ready.</div>';
+        } catch (err) { btn.disabled = false; btn.textContent = 'I’m interested'; msg.textContent = err.message; }
+      };
+    }
+    show(tab0 === 'get' ? 'get' : 'try');
     return m;
   };
 })();

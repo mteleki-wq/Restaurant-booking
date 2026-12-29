@@ -1,19 +1,24 @@
 // Site Builder users in Webescapade's CRM.
 // POST from the builder (signed-in user's token): { action:"register", news, source }
 //   -> records the sign-up once (builder_profiles) and emails Marc about new sign-ups.
+// POST from anyone (landing page, demo, builder): { action:"interest", feature, name, business, email, phone, note, page }
+//   -> saves interest in a coming-soon feature (builder_interest) and emails Marc. Honeypot field "website" must be empty.
 // POST from the Venue CRM (header x-studio-secret = STUDIO_SECRET):
 //   { action:"users" } -> every Site Builder user with plan, websites and activity
 //   { action:"note", user_id, note } -> saves Marc's private note on a user
+//   { action:"interest_list" } -> everyone who registered interest
 const SB = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const RESEND = Deno.env.get("RESEND_API_KEY") || "";
 const FROM = Deno.env.get("FROM_EMAIL") || "onboarding@resend.dev";
 const MARC = "marc@webescapade.com";
 const CRM_URL = "https://webescapade.com/CRM/venue-crm.html?prod=builder";
+const FEATURES: Record<string, string> = { "phone-agent": "AI phone agent", "whatsapp-booking": "WhatsApp booking" };
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-studio-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 async function db(path: string, init: RequestInit = {}) {
   const r = await fetch(`${SB}/rest/v1/${path}`, { ...init, headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json", ...(init.headers || {}) } });
@@ -43,6 +48,22 @@ async function alertMarc(u: any, news: boolean, source: string) {
   if (!r.ok) console.error("[builder-crm] alert", r.status, (await r.text()).slice(0, 200));
 }
 
+async function interestMail(v: any) {
+  if (!RESEND) return;
+  const label = FEATURES[v.feature] || v.feature;
+  const when = new Date().toLocaleString("en-AU", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
+  const row = (k: string, x: string) => x ? `<tr><td style="padding:3px 14px 3px 0;color:#777;vertical-align:top">${k}</td><td>${esc(x)}</td></tr>` : "";
+  const html = `<div style="font:15px/1.6 Arial,sans-serif;color:#1d1b2e;max-width:520px">
+    <p style="font:bold 12px Arial;letter-spacing:2px;color:#6d5cf0;margin:0 0 6px">INTERESTED IN: ${esc(label.toUpperCase())}</p>
+    <h2 style="margin:0 0 14px;font:bold 22px Arial">${esc(v.name || v.email)}</h2>
+    <table style="font-size:14px;border-collapse:collapse">${row("Email", v.email)}${row("Phone", v.phone)}${row("Business", v.business)}${row("Note", v.note)}${row("From", v.page)}${row("When", when)}</table>
+    <p style="margin:18px 0 0"><a href="mailto:${esc(v.email)}" style="background:#6d5cf0;color:#fff;padding:11px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Reply to ${esc(v.name || "them")}</a></p>
+    <p style="color:#888;font-size:12px">Sent automatically by the Webescapade Site Builder.</p></div>`;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: `Webescapade Site Builder <${FROM}>`, to: MARC, reply_to: v.email, subject: `${label}: ${v.name || v.email}${v.business ? " (" + v.business + ")" : ""} is interested`, html }) });
+  if (!r.ok) console.error("[builder-crm] interest mail", r.status, (await r.text()).slice(0, 200));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Use POST" }, 405);
@@ -56,12 +77,28 @@ Deno.serve(async (req) => {
       const expected = Deno.env.get("STUDIO_SECRET");
       if (!expected || secret !== expected) return json({ error: "Wrong studio secret" }, 401);
       if (action === "users") return json({ ok: true, users: await db("rpc/builder_crm_users", { method: "POST", body: "{}" }) });
+      if (action === "interest_list") return json({ ok: true, interest: await db("builder_interest?select=*&order=created_at.desc&limit=500") });
       if (action === "note") {
         if (!/^[0-9a-f-]{36}$/i.test(String(b.user_id || ""))) return json({ error: "Unknown user" }, 400);
         await db(`builder_profiles?user_id=eq.${b.user_id}`, { method: "PATCH", body: JSON.stringify({ crm_note: String(b.note || "").slice(0, 2000), updated_at: new Date().toISOString() }) });
         return json({ ok: true });
       }
       return json({ error: "Unknown action" }, 400);
+    }
+
+    // ---------------- interest in a coming-soon feature (anyone) ----------------
+    if (action === "interest") {
+      if (clip(b.website, 200)) return json({ ok: true }); // honeypot: pretend it worked
+      const v = { feature: clip(b.feature, 40), name: clip(b.name, 80), business: clip(b.business, 120), email: clip(b.email, 160).toLowerCase(), phone: clip(b.phone, 30), note: String(b.note ?? "").trim().slice(0, 800), page: clip(b.page, 300) };
+      if (!FEATURES[v.feature]) return json({ error: "Unknown feature" }, 400);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v.email)) return json({ error: "Please check your email address." }, 400);
+      if (!v.name) return json({ error: "Please add your name." }, 400);
+      const since = new Date(Date.now() - 864e5).toISOString();
+      const prev = await db(`builder_interest?select=id&email=eq.${encodeURIComponent(v.email)}&feature=eq.${encodeURIComponent(v.feature)}&created_at=gte.${since}`);
+      if (Array.isArray(prev) && prev.length >= 2) return json({ ok: true, repeat: true });
+      await db("builder_interest", { method: "POST", body: JSON.stringify(v) });
+      await interestMail(v).catch((e) => console.error("[builder-crm] interest mail failed", e));
+      return json({ ok: true });
     }
 
     // ---------------- the builder (signed-in user) ----------------
@@ -86,3 +123,4 @@ Deno.serve(async (req) => {
     return json({ error: "Sorry, something went wrong." }, 500);
   }
 });
+
