@@ -357,6 +357,8 @@ input:-webkit-autofill,input:-webkit-autofill:focus{
 .term-pick{width:100%;margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
   background:var(--bg);color:var(--ink);font-size:15px;min-height:46px}
 .term-test{display:flex;gap:8px;margin-top:12px}.term-test .btn{flex:1}
+.qp-code{background:#fff;border-radius:18px;padding:14px;width:max-content;max-width:100%;margin:10px auto 4px}
+.qp-code svg{display:block;width:240px;height:240px;max-width:70vw;max-height:70vw}
 .opt-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
 .opt-row button{border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:46px;
   font-weight:600;font-size:13px;color:var(--ink);background:none}
@@ -470,6 +472,12 @@ input:-webkit-autofill,input:-webkit-autofill:focus{
   <div class="sh-h"><h3 id="tTitle">Card terminal</h3></div>
   <div class="sh-b" id="tBody"></div>
   <div class="sh-f" id="tFoot"></div>
+</div></div>
+
+<div class="modal" id="qp"><div class="sheet">
+  <div class="sh-h"><h3 id="qpTitle">Pay by phone</h3></div>
+  <div class="sh-b" id="qpBody"></div>
+  <div class="sh-f" id="qpFoot"></div>
 </div></div>
 
 <div id="poAlert" role="alert" aria-live="assertive"></div>
@@ -665,6 +673,7 @@ function start(){
       handleAccountingReturn();
       startReceiptPrinter();
       startTerminals();
+      startPhonePay();
       startPrintOnly();
       return refresh();
     })
@@ -1843,6 +1852,7 @@ function paintSplit(s){
         '<button class="btn full" data-spterm="1"'+(can?'':' disabled')+'>Charge '+money(sh.amount)+' on '+esc(termChosen().label)+'</button>'+
         '<button class="btn quiet full" data-sppay="1" style="margin-top:10px"'+(can?'':' disabled')+'>Card taken on another machine \u00b7 '+money(sh.amount)+'</button>'
       : '<button class="btn full" data-sppay="1"'+(can?'':' disabled')+'>Take '+money(sh.amount)+' \u00b7 '+METHOD+'</button>')+
+    ppBtn('This guest pays on their phone \u00b7 '+money(sh.amount),'data-qpshare="1"',can)+
     '<button class="btn quiet full" data-spclose="1" style="margin-top:10px">Back to the full bill</button>';
 }
 function splitPaidShare(s, res, method){
@@ -2280,6 +2290,121 @@ $('mX').addEventListener('click',closeBill);
 $('modal').addEventListener('click',function(e){if(e.target===$('modal'))closeBill();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeBill();});
 
+/* ---------- scan to pay on the guest's phone ----------
+   Staff show a QR code for the bill (or one guest's share). The guest pays
+   on their own phone through the venue's own Stripe account (pay-bill.html
+   + the bill-checkout function). The amount is worked out by the database,
+   and the table is only marked paid once Stripe confirms (stripe-webhook).
+   Shown only when the venue's Stripe is connected (Pay at the table). */
+var PP_READY=false, QP=null, QP_T=null;
+function startPhonePay(){
+  PP_READY=false; if(!VENUE) return;
+  var vid=VENUE.id;
+  api('/rest/v1/rpc/rd_billpay_ready',{method:'POST',body:JSON.stringify({p_venue_id:vid})}).then(function(d){
+    if(!VENUE||VENUE.id!==vid) return;
+    PP_READY=!!(d&&d.ready);
+    if(CURRENT&&$('modal').classList.contains('on')&&!PAID_VIEW) paintBill();
+  }).catch(function(){ /* not installed or not connected: the counter works as before */ });
+}
+function ppBtn(label, attr, can){
+  return PP_READY ? '<button class="btn quiet full" '+attr+' style="margin-top:10px"'+(can===false?' disabled':'')+'>\ud83d\udcf1 '+label+'</button>' : '';
+}
+function qpErr(e){
+  var m=e&&e.data&&(e.data.message||'')||'';
+  if(/payment_not_connected/.test(m)) return 'Phone payments are not connected for this venue yet (Stripe).';
+  if(/terminal_in_progress/.test(m)) return 'A card payment is running on the terminal for this table \u2014 finish or cancel it first.';
+  if(/nothing_due/.test(m)) return 'Nothing is left to pay on this bill.';
+  if(/amount_too_small/.test(m)) return 'That amount is too small for a card payment (minimum $0.50).';
+  if(/item_already_paid/.test(m)) return 'One of those dishes is already paid, or waiting for a phone payment.';
+  if(/no_open_bill|session_not_open/.test(m)) return 'This table has no open bill.';
+  return apiErr(e);
+}
+function qpStart(s, share){
+  var body={p_session_id:s.id};
+  if(share){ if(share.items&&share.items.length) body.p_items=share.items; else body.p_amount_cents=share.amount; }
+  QP={session:s, table:tName(s), share:share||null, state:'making'};
+  qpPaint(); $('qp').classList.add('on');
+  var t=QP;
+  api('/rest/v1/rpc/rd_billpay_create',{method:'POST',body:JSON.stringify(body)}).then(function(d){
+    if(QP!==t) return;
+    if(!d||!d.ok) throw {data:d};
+    t.id=d.id; t.amount=d.amount_cents; t.state='showing';
+    t.url=new URL('pay-bill.html', location.href).href.split('?')[0].split('#')[0]+'?p='+d.token;
+    qpPaint(); qpPoll();
+  }).catch(function(e){ if(QP!==t) return; t.state='error'; t.message=qpErr(e); qpPaint(); });
+}
+function qpPoll(){
+  clearTimeout(QP_T);
+  var t=QP; if(!t||!t.id||t.state!=='showing') return;
+  QP_T=setTimeout(function(){
+    if(QP!==t) return;
+    api('/rest/v1/rpc/rd_billpay_staff_status',{method:'POST',body:JSON.stringify({p_ids:[t.id]})}).then(function(rows){
+      if(QP!==t) return;
+      var r=rows&&rows[0];
+      if(r&&r.status==='succeeded'){
+        t.state='paid'; t.paid=r; qpPaint();
+        toast(t.table+' \u00b7 '+money(r.amount_cents)+' paid by phone'+(r.tip_cents?' + '+money(r.tip_cents)+' tip':''));
+        var s=t.session;
+        if(SPLIT&&SPLIT.sid===s.id&&SPLIT.mode==='equal'&&t.share&&!(t.share.items&&t.share.items.length)) SPLIT.sharesPaid++;
+        refresh().then(function(){
+          if(!CURRENT||CURRENT.id!==s.id) return;
+          if(r.session_status!=='open') showPaid(s,{amount:r.amount_cents, method:'phone (Stripe)'});
+          else if(SPLIT) splitLoadPaid(s).then(function(){ if(CURRENT) paintBill(); });
+          else paintBill();
+        });
+        return;
+      }
+      if(r&&r.status==='cancelled'){ t.state='cancelled'; qpPaint(); return; }
+      if(r&&r.session_status&&r.session_status!=='open'&&r.status!=='pending'){ t.state='settled'; qpPaint(); return; }
+      t.waiting=!!(r&&r.status==='pending'); qpPaint(true); qpPoll();
+    }, function(){ qpPoll(); });
+  }, 3000);
+}
+function qpPaint(soft){
+  var t=QP; if(!t) return;
+  $('qpTitle').textContent=t.table+' \u00b7 pay by phone';
+  if(soft&&t.state==='showing'&&$('qpLine')){
+    $('qpLine').textContent=t.waiting?'The guest is paying now\u2026':'Waiting for the guest to scan and pay';
+    return;
+  }
+  var h='';
+  if(t.state==='making') h='<p class="term-msg" style="margin-top:18px">Making the QR code\u2026</p>';
+  else if(t.state==='error') h='<p class="term-msg" style="margin-top:18px;color:var(--warn)">'+esc(t.message)+'</p>';
+  else if(t.state==='showing'){
+    var svg=''; try{ svg=QR.toSvg(t.url,{px:240,ecl:'M'}); }catch(e){}
+    h='<div class="term-amt">'+money(t.amount)+'</div>'+
+      (t.share?'<p class="term-msg" style="margin:0">This guest\u2019s '+esc(t.share.label||'share')+'</p>':'')+
+      '<div class="qp-code">'+svg+'</div>'+
+      '<div class="term-state"><span class="term-dot"></span><span id="qpLine">Waiting for the guest to scan and pay</span></div>'+
+      '<p class="term-msg">The guest scans with their phone camera and pays with Apple Pay, Google Pay or a card. This screen updates by itself when it\u2019s paid.</p>';
+  } else if(t.state==='paid'){
+    var w=t.paid.warning;
+    h='<div class="term-amt">'+money(t.paid.amount_cents)+'</div>'+
+      '<div class="term-state"><span class="term-dot ok"></span><span>Paid by phone'+(t.paid.tip_cents?' \u00b7 '+money(t.paid.tip_cents)+' tip':'')+'</span></div>'+
+      (w==='already_paid_another_way'?'<p class="term-msg" style="color:var(--warn)">This table had already been marked paid another way. A manager may need to refund one of the payments.</p>':'')+
+      ((w==='part_paid'||w==='still_owing')&&t.paid.outstanding_cents>0?'<p class="term-msg">'+money(t.paid.outstanding_cents)+' is still to pay on this table.</p>':'');
+  } else if(t.state==='settled') h='<p class="term-msg" style="margin-top:18px">This bill was settled another way.</p>';
+  else if(t.state==='cancelled') h='<p class="term-msg" style="margin-top:18px">This QR code was cancelled.</p>';
+  $('qpBody').innerHTML=h;
+  $('qpFoot').innerHTML=t.state==='showing'
+    ? '<button class="btn full" data-qp="close">Close \u00b7 the code stays valid</button>'+
+      '<button class="btn quiet full" data-qp="cancel" style="margin-top:10px">Cancel this code</button>'
+    : '<button class="btn full" data-qp="close">Close</button>';
+}
+function qpClose(){ clearTimeout(QP_T); QP=null; $('qp').classList.remove('on'); }
+$('qpFoot').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b||!QP) return;
+  var t=QP;
+  if(b.dataset.qp==='close'){ qpClose(); return; }
+  if(b.dataset.qp==='cancel'&&t.id){
+    b.disabled=true;
+    api('/rest/v1/rpc/rd_billpay_cancel',{method:'POST',body:JSON.stringify({p_id:t.id})}).then(function(d){
+      if(d&&d.status==='cancelled'){ qpClose(); toast('QR code cancelled'); }
+      else { b.disabled=false; toast('The guest is already paying \u2014 it can\u2019t be cancelled now.'); }
+    }, function(err){ b.disabled=false; toast(apiErr(err)); });
+  }
+});
+
 function paintBill(){
   var s=CURRENT;if(!s)return;
   $('mTitle').textContent=tName(s);
@@ -2330,6 +2455,7 @@ function paintBill(){
         '<button class="btn full" data-termcharge="1">Charge '+money(total)+' on '+esc(termChosen().label)+'</button>'+
         '<button class="btn quiet full" id="takePay" style="margin-top:10px">Mark paid \u00b7 card taken on another machine</button>'
       : '<button class="btn full" id="takePay">Mark paid \u00b7 '+money(total)+'</button>')+
+    (total>0?ppBtn('Guest pays on their phone \u00b7 '+money(total),'data-qpfull="1"'):'')+
     (total>0?'<button class="btn quiet full" id="splitOpen" style="margin-top:10px">Split the bill\u2026</button>':'')+
     '<div id="printSlot" data-kind="bill" style="margin-top:10px">'+printSlotHtml('bill')+'</div>';
   buildReceipt(s, null);
@@ -2351,6 +2477,8 @@ $('mFoot').addEventListener('click',function(e){
   if(b.id==='expRead'){ return exportReport(LAST_READING_ID, b); }
   if(b.id==='closeRead'){ closeBill(); return; }
   if(b.dataset.termcharge){ if(CURRENT) termStart(CURRENT); return; }
+  if(b.dataset.qpfull){ if(CURRENT) qpStart(CURRENT); return; }
+  if(b.dataset.qpshare){ if(CURRENT&&SPLIT){ var shq=splitShare(CURRENT); if(shq.amount>0) qpStart(CURRENT, shq); } return; }
   if(b.id==='splitOpen'){ if(CURRENT) splitStart(CURRENT); return; }
   if(b.dataset.spclose){ SPLIT=null; paintBill(); return; }
   if(b.dataset.spterm){ if(CURRENT&&SPLIT){ var sh=splitShare(CURRENT); if(sh.amount>0) termStart(CURRENT, sh); } return; }

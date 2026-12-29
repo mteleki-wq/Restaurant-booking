@@ -401,6 +401,10 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
     <div class="cf-qr" id="cfQr"></div>
     <p class="cf-qr-t" id="cfQrT">Scan to follow your order</p>
     <p class="cf-qr-s" id="cfQrS">Customer scans with their phone camera — no app needed. Keep the page open; it shows when it’s ready.</p>
+    <button class="btn btn-quiet" id="cfPayBtn" style="display:none;margin:14px auto 0">&#128241; Guest pays on their phone</button>
+    <div class="cf-qr" id="cfPayQr"></div>
+    <p class="cf-qr-t" id="cfPayT"></p>
+    <p class="cf-qr-s" id="cfPayS"></p>
     <div class="confirm-acts">
       <button class="btn" id="cfSame">New order — same table</button>
       <button class="btn btn-quiet" id="cfOther">Choose a different table</button>
@@ -629,6 +633,7 @@ function afterSignIn(){
     }
     rememberVenue(pick.id);
     VENUE = pick;
+    checkPhonePay();
     $('pkVenue').textContent = VENUE.name || '';
     $('ordVenue').textContent = VENUE.name || '';
     if(VENUES.length > 1){
@@ -913,6 +918,84 @@ function showPickupQr(orderId){
   }).catch(function(){ /* the order is placed either way; the number still works */ });
 }
 
+/* ================= scan to pay on the guest's phone =================
+   After an order is sent, staff can show a QR code for the bill (the whole
+   table, or this counter order). The guest pays on their own phone through
+   the venue's own Stripe account (pay-bill.html + bill-checkout). The amount
+   is worked out by the database; only Stripe's confirmation marks it paid.
+   Only offered when the venue's Stripe is connected (Pay at the table). */
+var PP_READY = false, PAYQ = null, PAYQ_T = null, PAY_ORDER = null, PICKUP_HIDDEN = false;
+function checkPhonePay(){
+  PP_READY = false; var vid = VENUE && VENUE.id; if(!vid) return;
+  rpc('rd_billpay_ready', { p_venue_id: vid }).then(function(d){ if(VENUE && VENUE.id === vid) PP_READY = !!(d && d.ready); })
+    .catch(function(){ /* not connected: nothing changes */ });
+}
+function payShow(on){ ['cfPayQr','cfPayT','cfPayS'].forEach(function(id){ $(id).classList.toggle('on', !!on); }); }
+function pickupShow(on){
+  if(!$('cfQr').innerHTML) return;
+  ['cfQr','cfQrT','cfQrS'].forEach(function(id){ $(id).classList.toggle('on', !!on); });
+}
+function payReset(orderId, counter){
+  clearTimeout(PAYQ_T); PAYQ = null; PAY_ORDER = orderId || null; PICKUP_HIDDEN = false;
+  payShow(false); $('cfPayQr').innerHTML = '';
+  var b = $('cfPayBtn');
+  b.disabled = false;
+  b.textContent = '\ud83d\udcf1 ' + (counter ? 'Pay on their phone' : 'Guest pays on their phone \u00b7 whole table');
+  b.style.display = (PP_READY && orderId) ? '' : 'none';
+}
+function payErr(e){
+  var m = (e && e.data && e.data.message) || '';
+  if(/terminal_in_progress/.test(m)) return 'A card payment is running on the terminal for this table.';
+  if(/nothing_due/.test(m)) return 'Nothing is left to pay on this bill.';
+  if(/payment_not_connected/.test(m)) return 'Phone payments are not connected for this venue (Stripe).';
+  if(/amount_too_small/.test(m)) return 'Too small for a card payment (minimum $0.50).';
+  if(/no_open_bill|session_not_open/.test(m)) return 'This bill is already settled.';
+  return 'Could not make the QR code. Try again.';
+}
+$('cfPayBtn').addEventListener('click', function(){
+  var b = this; if(!PAY_ORDER) return;
+  b.disabled = true; b.textContent = 'Making the QR code\u2026';
+  authFetch('/rest/v1/rd_orders?id=eq.' + encodeURIComponent(PAY_ORDER) + '&select=session_id').then(function(rows){
+    var sid = rows && rows[0] && rows[0].session_id;
+    if(!sid) throw { data:{ message:'no_open_bill' } };
+    return rpc('rd_billpay_create', { p_session_id: sid });
+  }).then(function(d){
+    if(!d || !d.ok) throw { data:d };
+    var url = new URL('pay-bill.html', location.href).href.split('?')[0].split('#')[0] + '?p=' + d.token;
+    var svg; try { svg = QR.toSvg(url, { px:210, ecl:'M' }); } catch(e){ throw { data:{} }; }
+    PAYQ = { id:d.id, amount:d.amount_cents };
+    $('cfPayQr').innerHTML = svg;
+    $('cfPayT').textContent = 'Scan to pay \u00b7 ' + money(d.amount_cents);
+    $('cfPayS').textContent = 'Apple Pay, Google Pay or card on their own phone. This updates by itself when it\u2019s paid.';
+    if($('cfQr').classList.contains('on')){ pickupShow(false); PICKUP_HIDDEN = true; }
+    payShow(true); b.style.display = 'none';
+    payPoll();
+  }).catch(function(e){ b.disabled = false; b.textContent = '\ud83d\udcf1 Try again'; toast(payErr(e)); });
+});
+function payPoll(){
+  clearTimeout(PAYQ_T);
+  var q = PAYQ; if(!q) return;
+  PAYQ_T = setTimeout(function(){
+    if(PAYQ !== q) return;
+    if(!$('confirmMask').classList.contains('on')){ PAYQ = null; return; }   /* the screen moved on */
+    rpc('rd_billpay_staff_status', { p_ids:[q.id] }).then(function(rows){
+      if(PAYQ !== q) return;
+      var r = rows && rows[0];
+      if(r && r.status === 'succeeded'){
+        $('cfPayQr').classList.remove('on'); $('cfPayS').classList.remove('on');
+        $('cfPayT').textContent = '\u2713 Paid ' + money(r.amount_cents) + ' by phone' + (r.tip_cents ? ' + ' + money(r.tip_cents) + ' tip' : '');
+        toast('Paid by phone \u00b7 ' + money(r.amount_cents));
+        if(PICKUP_HIDDEN) pickupShow(true);
+        PAYQ = null; return;
+      }
+      if(r && (r.status === 'cancelled' || (r.session_status && r.session_status !== 'open' && r.status !== 'pending'))){
+        payShow(false); if(PICKUP_HIDDEN) pickupShow(true); PAYQ = null; return;
+      }
+      payPoll();
+    }, function(){ payPoll(); });
+  }, 3000);
+}
+
 /* ================= submit — always pay at counter, this is a staff device ================= */
 function readErr(e){
   var m = (e && e.data && (e.data.message || e.data.hint)) || '';
@@ -977,6 +1060,7 @@ $('sendBtn').addEventListener('click', function(){
     if(COUNTER){ $('taName').value = ''; }
     $('confirmMask').classList.add('on');
     if(COUNTER && dineNow === 'takeaway' && res.order_id) showPickupQr(res.order_id);
+    payReset(res.order_id, COUNTER);
   }).catch(function(e){
     var msg = readErr(e);
     if(box){ box.style.display=''; box.textContent = msg; } else toast(msg);
