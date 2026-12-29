@@ -281,6 +281,22 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
 .cf-alt-r{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .cf-alt .btn{width:100%;margin:0}
 .tpick-btn.ctr{border-color:var(--edge)}
+/* tables with a bill still to pay: the waiter can open the bill later */
+.tpick-cell{display:flex;flex-direction:column;gap:6px}
+.tpick-cell .tpick-btn{width:100%}
+.tpick-sub.due{color:var(--accent);font-weight:700}
+.tpick-bill{min-height:40px;border-radius:12px;border:1px solid var(--edge);background:rgba(240,207,133,.08);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.bill-card{text-align:left;max-height:92vh;overflow:auto}
+.bill-card h2{font-family:'Unbounded',sans-serif;font-size:24px;margin:4px 0 12px}
+.bl-lines{border-top:1px solid var(--line);margin-bottom:6px}
+.bl-ln{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.bl-ln .q{color:var(--muted);min-width:26px}.bl-ln .n{flex:1}
+.bl-tot{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:18px;margin:10px 0 14px}
+.bl-tot b{font-size:26px}
+.bl-note{color:var(--muted);font-size:12.5px;margin:-8px 0 12px}
+.bill-card .btn{width:100%;margin-top:8px}
+.bill-card .cf-qr,.bill-card .cf-qr-t,.bill-card .cf-qr-s{text-align:center}
+#billBtn{display:none}
 
 .toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,18px);z-index:130;
   background:var(--panel-2);border:1px solid var(--edge);border-radius:100px;padding:11px 20px;
@@ -348,6 +364,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
     <a id="navKds" href="staff-kds.html" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:100px;border:1px solid var(--line);color:var(--muted);font-size:12.5px;font-weight:600">Kitchen</a>
     <a id="navMgr" href="restaurant-menu-manager.html" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:100px;border:1px solid var(--line);color:var(--muted);font-size:12.5px;font-weight:600">Menu Manager</a>
     <button id="switchVenueBtn" style="display:none">Switch restaurant</button>
+    <button id="billBtn">&#129534; Bill</button>
     <button id="changeTableBtn">Change table</button>
     <button id="signOutBtn">Sign out</button>
   </div>
@@ -394,6 +411,29 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:v
       <button id="itPlus" aria-label="More">+</button>
     </div>
     <button class="btn" id="itAdd" style="flex:1">Add · $0.00</button>
+  </div>
+</div>
+
+<!-- ============ A TABLE'S BILL (waiter shows it later) ============ -->
+<div class="confirm-mask" id="billMask">
+  <div class="confirm-card bill-card">
+    <span class="mono" style="color:var(--muted)">Bill</span>
+    <h2 id="blTitle">Table</h2>
+    <div class="bl-lines" id="blLines"></div>
+    <div class="bl-tot"><span>To pay</span><b id="blDue">$0.00</b></div>
+    <p class="bl-note" id="blNote"></p>
+    <button class="btn" id="blPayBtn" style="display:none">&#128241; Guest pays on their phone</button>
+    <div class="cf-qr" id="blQr"></div>
+    <p class="cf-qr-t" id="blQrT"></p>
+    <p class="cf-qr-s" id="blQrS"></p>
+    <button class="btn btn-quiet" id="blAltBtn">&#128181; Paid another way (cash or card)</button>
+    <div class="cf-alt" id="blAlt"><p id="blAltT"></p>
+      <div class="cf-alt-r"><button class="btn" data-balt="cash">&#128181; Cash</button><button class="btn" data-balt="card">&#128179; Card (own machine)</button></div>
+      <button class="btn btn-quiet" data-balt="x">Cancel</button></div>
+    <div class="confirm-acts">
+      <button class="btn btn-quiet" id="blAdd">Add to this table&rsquo;s order</button>
+      <button class="btn btn-quiet" id="blClose">Close</button>
+    </div>
   </div>
 </div>
 
@@ -450,6 +490,7 @@ function money(c){ return SYM + ((c||0)/100).toFixed(2); }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function show(id){
   ['scBoot','scSetup','scSignin','scPicker'].forEach(function(s){ $(s).classList.toggle('on', s===id); });
+  if(id === 'scPicker' && typeof refreshBills === 'function' && TABLES.length) refreshBills();
   $('scOrder').classList.toggle('on', id === 'scOrder');
   window.scrollTo(0,0);
 }
@@ -675,12 +716,129 @@ function loadTables(){
   return authFetch('/rest/v1/rd_tables?select=id,label,token,is_counter&venue_id=eq.'+encodeURIComponent(VENUE.id)+'&order=sort')
     .then(function(rows){
       TABLES = rows || [];
-      $('tpickGrid').innerHTML = TABLES.map(function(t){
-        return '<button class="tpick-btn'+(t.is_counter?' ctr':'')+'" data-table="'+esc(t.id)+'">'+
-          '<span class="tpick-lbl">'+(t.is_counter?'\ud83e\udd61 ':'')+esc(t.label)+'</span><span class="tpick-sub">'+(t.is_counter?'Takeaway / counter':'Table')+'</span></button>';
-      }).join('') || '<p style="color:var(--muted)">No tables set up yet — add tables in the menu manager first.</p>';
+      paintPicker();
+      refreshBills();
     });
 }
+function paintPicker(){
+  $('tpickGrid').innerHTML = TABLES.map(function(t){
+    var b = !t.is_counter && BILLS[t.id];
+    var main = '<button class="tpick-btn'+(t.is_counter?' ctr':'')+'" data-table="'+esc(t.id)+'">'+
+      '<span class="tpick-lbl">'+(t.is_counter?'\ud83e\udd61 ':'')+esc(t.label)+'</span>'+
+      (b ? '<span class="tpick-sub due">'+money(b.due_cents)+' to pay</span>' : '<span class="tpick-sub">'+(t.is_counter?'Takeaway / counter':'Table')+'</span>')+'</button>';
+    return b ? '<div class="tpick-cell">'+main+'<button class="tpick-bill" data-bill="'+esc(t.id)+'">\ud83e\uddfe Bill \u00b7 '+money(b.due_cents)+'</button></div>' : main;
+  }).join('') || '<p style="color:var(--muted)">No tables set up yet — add tables in the menu manager first.</p>';
+}
+
+/* ================= a table's bill, shown later (pay on the phone, or another way) ================= */
+var BILLS = {}, BL = null, BLQ_T = null;
+function refreshBills(){
+  if(!VENUE || !VENUE.id) return Promise.resolve();
+  var vid = VENUE.id;
+  return rpc('rd_staff_open_bills', { p_venue_id: vid }).then(function(list){
+    if(!VENUE || VENUE.id !== vid) return;
+    BILLS = {}; (list || []).forEach(function(b){ BILLS[b.table_id] = b; });
+    if($('scPicker').classList.contains('on')) paintPicker();
+    $('billBtn').style.display = (CURRENT_TABLE && BILLS[CURRENT_TABLE.id]) ? '' : 'none';
+  }).catch(function(){ /* older database or no access: the picker simply shows no bills */ });
+}
+setInterval(function(){ if($('scPicker').classList.contains('on') && !$('billMask').classList.contains('on')) refreshBills(); }, 20000);
+function blPaint(){
+  var t = BL.table, b = BL.bill;
+  $('blTitle').textContent = 'Table ' + t.label;
+  $('blLines').innerHTML = (b.lines||[]).map(function(l){ return '<div class="bl-ln"><span class="q">'+l.qty+'\u00d7</span><span class="n">'+esc(l.name)+'</span><span>'+money(l.cents)+'</span></div>'; }).join('');
+  $('blDue').textContent = money(b.due_cents);
+  $('blNote').textContent = b.paid_cents > 0 ? money(b.paid_cents) + ' already paid on this table.' : '';
+}
+function blReset(){
+  clearTimeout(BLQ_T); BL && (BL.qr = null);
+  ['blQr','blQrT','blQrS'].forEach(function(id){ $(id).classList.remove('on'); });
+  $('blQr').innerHTML = ''; $('blQrT').textContent = ''; $('blAlt').classList.remove('on');
+  var pb = $('blPayBtn'); pb.disabled = false; pb.innerHTML = '\ud83d\udcf1 Guest pays on their phone'; pb.style.display = PP_READY ? '' : 'none';
+  var ab = $('blAltBtn'); ab.disabled = false; ab.style.display = '';
+  $('blAdd').style.display = '';
+}
+function openBill(tableId){
+  var t = TABLES.filter(function(x){ return x.id === tableId; })[0], b = BILLS[tableId];
+  if(!t || !b){ toast('This table has nothing left to pay.'); refreshBills(); return; }
+  BL = { table: t, bill: b, qr: null };
+  blReset(); blPaint();
+  $('billMask').classList.add('on');
+}
+function closeBill(){ clearTimeout(BLQ_T); $('billMask').classList.remove('on'); BL = null; refreshBills(); }
+function blDone(text){
+  clearTimeout(BLQ_T);
+  ['blQr','blQrS'].forEach(function(id){ $(id).classList.remove('on'); });
+  $('blAlt').classList.remove('on'); $('blPayBtn').style.display = 'none'; $('blAltBtn').style.display = 'none'; $('blAdd').style.display = 'none';
+  $('blQrT').textContent = text; $('blQrT').classList.add('on');
+  toast(text); refreshBills();
+}
+$('tpickGrid').addEventListener('click', function(e){ var b = e.target.closest('[data-bill]'); if(b){ e.stopPropagation(); openBill(b.dataset.bill); } }, true);
+$('billBtn').addEventListener('click', function(){ if(CURRENT_TABLE) openBill(CURRENT_TABLE.id); });
+$('blClose').addEventListener('click', closeBill);
+$('blAdd').addEventListener('click', function(){
+  var t = BL && BL.table; closeBill(); if(!t) return;
+  var btn = document.querySelector('#tpickGrid [data-table="'+t.id+'"]');
+  if(btn) btn.click(); else { show('scPicker'); }
+});
+$('blPayBtn').addEventListener('click', function(){
+  var b = this, a = BL; if(!a) return;
+  b.disabled = true; b.textContent = 'Making the QR code\u2026';
+  rpc('rd_billpay_create', { p_session_id: a.bill.session_id }).then(function(d){
+    if(!d || !d.ok) throw { data:d };
+    if(BL !== a) return;
+    var url = new URL('pay-bill.html', location.href).href.split('?')[0].split('#')[0] + '?p=' + d.token;
+    var svg; try { svg = QR.toSvg(url, { px:210, ecl:'M' }); } catch(e){ throw { data:{} }; }
+    a.qr = { id: d.id, amount: d.amount_cents };
+    $('blQr').innerHTML = svg; $('blQr').classList.add('on');
+    $('blQrT').textContent = 'Scan to pay \u00b7 ' + money(d.amount_cents); $('blQrT').classList.add('on');
+    $('blQrS').textContent = 'Apple Pay, Google Pay or card on their own phone. This updates by itself when it\u2019s paid.'; $('blQrS').classList.add('on');
+    b.style.display = 'none';
+    blPoll(a);
+  }).catch(function(e){ b.disabled = false; b.innerHTML = '\ud83d\udcf1 Try again'; toast(payErr(e)); });
+});
+function blPoll(a){
+  clearTimeout(BLQ_T);
+  BLQ_T = setTimeout(function(){
+    if(BL !== a || !a.qr) return;
+    rpc('rd_billpay_staff_status', { p_ids:[a.qr.id] }).then(function(rows){
+      if(BL !== a) return;
+      var r = rows && rows[0];
+      if(r && r.status === 'succeeded'){ blDone('\u2713 Paid ' + money(r.amount_cents) + ' by phone' + (r.tip_cents ? ' + ' + money(r.tip_cents) + ' tip' : '') + ' \u00b7 Table ' + a.table.label + (r.session_status && r.session_status !== 'open' ? ' closed' : '')); return; }
+      if(r && r.session_status && r.session_status !== 'open'){ blDone('\u2713 Table ' + a.table.label + ' is settled'); return; }
+      blPoll(a);
+    }, function(){ blPoll(a); });
+  }, 3000);
+}
+$('blAltBtn').addEventListener('click', function(){
+  var b = this, a = BL; if(!a) return;
+  b.disabled = true;
+  rpc('rd_session_due', { p_session_id: a.bill.session_id }).then(function(d){
+    b.disabled = false;
+    if(!d || !d.ok || d.status !== 'open' || !(d.due_cents > 0)){ blDone('\u2713 Table ' + a.table.label + ' is settled'); return; }
+    a.due = d.due_cents;
+    $('blAltT').textContent = 'Table ' + a.table.label + ' owes ' + money(d.due_cents) + '. How did they pay?';
+    $('blAlt').classList.add('on'); b.style.display = 'none';
+  }).catch(function(e){ b.disabled = false; toast(payErr(e)); });
+});
+$('blAlt').addEventListener('click', function(e){
+  var t = e.target.closest('[data-balt]'), a = BL; if(!t || !a) return;
+  if(t.dataset.balt === 'x'){ $('blAlt').classList.remove('on'); $('blAltBtn').style.display = ''; return; }
+  var meth = t.dataset.balt;
+  $('blAlt').querySelectorAll('button').forEach(function(x){ x.disabled = true; });
+  rpc('rd_settle_session', { p_session_id: a.bill.session_id, p_amount_cents: a.due, p_method: meth, p_close: true }).then(function(r){
+    if(!r || !r.ok) throw { data:r };
+    $('blAlt').querySelectorAll('button').forEach(function(x){ x.disabled = false; });
+    blDone('\u2713 Paid ' + money(a.due) + ' by ' + meth + ' \u00b7 Table ' + a.table.label + ' closed');
+  }).catch(function(err){
+    $('blAlt').querySelectorAll('button').forEach(function(x){ x.disabled = false; });
+    var m = (err && err.data && err.data.message) || '';
+    if(/session_not_open/.test(m)){ blDone('\u2713 Table ' + a.table.label + ' is settled'); return; }
+    if(/amount_mismatch/.test(m)){ toast('The bill changed \u2014 showing the new total'); refreshBills().then(function(){ if(BL === a && BILLS[a.table.id]){ a.bill = BILLS[a.table.id]; blReset(); blPaint(); } else closeBill(); }); return; }
+    if(/terminal_in_progress/.test(m)){ toast('A card payment is running on the terminal for this table.'); return; }
+    toast('Could not mark it paid. Try again.');
+  });
+});
 $('tpickGrid').addEventListener('click', function(e){
   var b = e.target.closest('[data-table]'); if(!b) return;
   CURRENT_TABLE = TABLES.filter(function(t){ return t.id===b.dataset.table; })[0];
@@ -688,6 +846,7 @@ $('tpickGrid').addEventListener('click', function(e){
   $('ordTable').textContent = CURRENT_TABLE.is_counter ? CURRENT_TABLE.label + ' \u00b7 takeaway' : 'Table ' + CURRENT_TABLE.label;
   $('taBox').classList.toggle('on', !!CURRENT_TABLE.is_counter); $('taName').value = ''; setDine('takeaway');
   CART = []; paintCart();
+  $('billBtn').style.display = (!CURRENT_TABLE.is_counter && BILLS[CURRENT_TABLE.id]) ? '' : 'none';
   show('scOrder');
   if(!MENU.length) loadMenu(); else { paintSidebar(); paintMenu(); }
 });

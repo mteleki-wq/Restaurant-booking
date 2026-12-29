@@ -223,3 +223,4 @@ grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authent
 -- rd_session_due(p_session_id)  staff only: what is still owed (waiter tablet "Paid another way")
 -- rd_demo_settle(slug, table_token, 'cash'|'card')  sample restaurant only
 -- (applied as migration rd_paid_another_way)
+-- rd_staff_open_bills(p_venue_id)  staff only: tables with a bill still to pay (waiter tablet "Bill") — migration rd_staff_open_bills
