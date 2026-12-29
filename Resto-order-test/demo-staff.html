@@ -77,6 +77,11 @@ main{max-width:1180px;margin:0 auto;padding:18px}
 .hide{display:none!important}
 .nb{display:none;min-width:18px;height:18px;border-radius:99px;background:#ff9a8a;color:#2a0d07;font-size:11px;font-weight:800;line-height:18px;padding:0 5px;margin-left:4px}
 .nb.on{display:inline-block}
+.kbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.kbar .btn{width:auto;margin:0;padding:0 18px;min-height:44px;display:inline-flex;align-items:center}
+.kconf{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--t)}
+.kconf.hide{display:none!important}
+.tix .empty{grid-column:1/-1}
 .tix{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .tk{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:14px}
 .tk.fresh{border-color:var(--edge);box-shadow:0 0 0 3px rgba(240,207,133,.12)}
@@ -235,6 +240,8 @@ header small{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:
   <!-- 4. kitchen & orders: every order, from the phone or the waiter -->
   <section id="m-kitchen" class="hide">
     <p class="help"><b>Every order, as it arrives.</b> Orders placed on a guest’s phone (already paid) and orders the waiter takes, with how each one was paid. This updates by itself. The real kitchen screen shows the same tickets.</p>
+    <div class="kbar"><button class="btn ghost" id="kClear">&#8634; Clear the demo &amp; start fresh</button>
+      <span class="kconf hide" id="kConf">Clear every order and open bill from the screens? <button class="btn pri" id="kYes">Yes, clear</button><button class="btn ghost" id="kNo">Cancel</button></span></div>
     <div class="tix" id="kTix"></div>
   </section>
 </main>
@@ -529,6 +536,18 @@ function loadOrders(){
   }).catch(function(){});
 }
 setInterval(loadOrders,5000);
+/* start the demo fresh: nothing is deleted; open bills are set aside and the screens only show new orders */
+$('kClear').addEventListener('click',function(){ $('kConf').classList.remove('hide'); this.classList.add('hide'); });
+$('kNo').addEventListener('click',function(){ $('kConf').classList.add('hide'); $('kClear').classList.remove('hide'); });
+$('kYes').addEventListener('click',function(){
+  var b=this; b.disabled=true; b.textContent='Clearing\u2026';
+  rpc('rd_demo_clear',{p_venue_slug:SLUG}).then(function(){
+    clearInterval(poll); ORDERS=[]; SEEN=[]; FRESH={}; UNSEEN=0; $('kBadge').classList.remove('on');
+    W={table:null,cart:[],sent:null,qr:null,paid:false,alt:false,done:null}; C={table:null,qr:null,paid:false,alt:false,done:null};
+    return loadTables();
+  }).then(function(){ paintKitchen(); toast('\u2713 Demo cleared \u00b7 ready for a fresh start'); }, function(){ toast('Could not clear. Please try again.'); })
+  .then(function(){ b.disabled=false; b.textContent='Yes, clear'; $('kConf').classList.add('hide'); $('kClear').classList.remove('hide'); });
+});
 
 var refresh=null;
 function setMode(m){
