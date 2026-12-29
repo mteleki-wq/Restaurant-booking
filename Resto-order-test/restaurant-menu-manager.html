@@ -848,6 +848,13 @@ function loadAll(){
       if(!list||!list.length) throw {kind:'nostaff'};
       var want=savedVenueId();
       var pick=list.filter(function(v){return v.id===want;})[0];
+      /* opened from the Site Builder's Live menu with ?v=<venue code>: open that restaurant if this login works there */
+      var qv=''; try{ qv=(new URLSearchParams(location.search).get('v')||'').toLowerCase(); }catch(e){}
+      if(qv){
+        var byCode=list.filter(function(v){return String(v.slug||'').toLowerCase()===qv;})[0];
+        if(byCode) pick=byCode;
+        try{ history.replaceState({},'',location.pathname); }catch(e){}
+      }
       if(list.length===1) pick=list[0];
       if(!pick){
         document.querySelector('#gate .card').innerHTML=paintVenuePicker(list);
