@@ -6531,6 +6531,18 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
     try { data = await load(); } catch (e) { return notFound(e.message); }
     if (!data) return notFound();
     const site = WB.normalizeSite(data.site);
+    // "Try it live" from Snap a venue: show the showcase (or a preview) with another menu bar, in this browser only
+    const tryNav = (q.get('trynav') || '').toLowerCase();
+    if (['morph', 'curtain', 'cards', 'island'].indexOf(tryNav) >= 0 && (data.slug === 'steak-house-showcase' || (site.settings && site.settings.preview))) {
+      try {
+        const nv = ((site.header && site.header.els) || []).find((e) => e.t === 'nav');
+        if (nv) { nv.c.style = tryNav; nv.c.hover = true; delete nv.c.split; }
+        const tag = document.createElement('div');
+        tag.textContent = 'Trying the ' + { morph: 'Morphing dropdown', curtain: 'Full-width curtain', cards: 'Photo card row', island: 'Floating island' }[tryNav] + ' menu bar · open the Menu items';
+        tag.setAttribute('style', 'position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9989;background:rgba(17,17,17,.88);color:#fff;font:600 13px/1.3 system-ui,-apple-system,sans-serif;padding:9px 14px;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none');
+        setTimeout(() => document.body.appendChild(tag), 600);
+      } catch (e) { console.warn(e); }
+    }
     const page = site.pages.find((p) => p.slug === pslug) || site.pages[0];
     const base = localId ? '?local=' + encodeURIComponent(localId) : (ownHost && !q.get('s')) ? '/?' : (window.WB_SLUG && !q.get('s')) ? '?' : '?s=' + encodeURIComponent(data.slug);
     state = { site, page, base, slug: data.slug, plan: data.plan || 'standard', shop: { products: [], enabled: false } };
