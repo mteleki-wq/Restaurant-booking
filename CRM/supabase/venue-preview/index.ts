@@ -57,14 +57,23 @@ async function upload(path: string, bytes: Uint8Array, type: string) {
 }
 const b64 = (s: string) => Uint8Array.from(atob(String(s || "").replace(/^data:[^,]+,/, "")), (c) => c.charCodeAt(0));
 
+// The model refuses a forced tool_choice, so ask normally and nudge it (at most twice) to answer with the tool.
 async function claude(body: Record<string, unknown>) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  const out = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error("AI error: " + (out?.error?.message || r.status));
-  const tool = (out.content || []).find((c: any) => c.type === "tool_use");
-  return tool?.input;
+  const name = (body.tool_choice as any)?.name || "";
+  const messages: any[] = [...((body.messages as any[]) || [])];
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, tool_choice: { type: "auto" }, messages }),
+    });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error("AI error: " + (out?.error?.message || r.status));
+    const tool = (out.content || []).find((c: any) => c.type === "tool_use" && (!name || c.name === name));
+    if (tool) return tool.input;
+    messages.push({ role: "assistant", content: (out.content || []).length ? out.content : [{ type: "text", text: "(no answer)" }] });
+    messages.push({ role: "user", content: [{ type: "text", text: `Please answer now by calling ${name || "the tool"}.` }] });
+  }
+  return undefined;
 }
 const imgBlocks = (files: { type?: string; data?: string }[], label: string) => {
   const c: unknown[] = [];

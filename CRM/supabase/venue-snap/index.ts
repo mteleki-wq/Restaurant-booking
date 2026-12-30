@@ -277,11 +277,18 @@ async function readMenu(files: { type?: string; data?: string }[]) {
     content.push({ type: "image", source: { type: "base64", media_type: /png|webp/.test(String(f.type)) ? f.type : "image/jpeg", data } });
   });
   content.push({ type: "text", text: "Transcribe this menu by calling save_menu." });
-  const res = await claude({ model: MODEL, max_tokens: 12000, system: MENU_SYSTEM, tools: [MENU_TOOL], tool_choice: { type: "tool", name: "save_menu" }, messages: [{ role: "user", content }] }, false);
-  if (!res.ok) throw new Error("AI error: " + (res.out?.error?.message || res.status));
-  const tool = (res.out.content || []).find((c: any) => c.type === "tool_use");
-  if (!tool?.input?.categories?.length) throw new Error("Couldn't read a menu in those photos. Try closer, straight-on photos.");
-  return tool.input;
+  // the model refuses a forced tool_choice: ask normally, nudge at most twice
+  const messages: any[] = [{ role: "user", content }];
+  for (let i = 0; i < 3; i++) {
+    const res = await claude({ model: MODEL, max_tokens: 12000, system: MENU_SYSTEM, tools: [MENU_TOOL], tool_choice: { type: "auto" }, messages }, false);
+    if (!res.ok) throw new Error("AI error: " + (res.out?.error?.message || res.status));
+    const tool = (res.out.content || []).find((c: any) => c.type === "tool_use" && c.name === "save_menu");
+    if (tool?.input?.categories?.length) return tool.input;
+    if (tool) break;
+    messages.push({ role: "assistant", content: (res.out.content || []).length ? res.out.content : [{ type: "text", text: "(no answer)" }] });
+    messages.push({ role: "user", content: [{ type: "text", text: "Please answer now by calling save_menu." }] });
+  }
+  throw new Error("Couldn't read a menu in those photos. Try closer, straight-on photos.");
 }
 
 async function rpc(fn: string, args: Record<string, unknown>) {
