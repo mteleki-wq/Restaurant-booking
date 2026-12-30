@@ -8,6 +8,8 @@
 //   { action:"save", venue:{...}, product, priority, notes, lat?, lng? }
 //     -> { ok, added_to_crm, already_in_crm, prospect_id, snap_id }
 //   { action:"recent" } -> { snaps:[...] }
+//   { action:"make_demo", name, files:[menu photos], snap_id? } -> { slug, name, items, skipped, tables:[{label,token}] }
+//     Makes a demo restaurant (sample payments only) with their own menu, via rd_demo_create_from_menu.
 // Never sends email. Only keeps an email the business itself publishes (with its source page).
 // Secrets: ANTHROPIC_API_KEY. Optional: VENUE_SNAP_MODEL.
 
@@ -135,6 +137,64 @@ async function lookupVenue(files: { type?: string; data?: string }[], context: s
   throw new Error("The AI couldn't finish. Try again, or add a clearer photo of the sign.");
 }
 
+
+/* ---------- menu -> demo restaurant ---------- */
+const MENU_TOOL = {
+  name: "save_menu",
+  description: "Return the dishes and drinks readable on the menu, in printed order.",
+  input_schema: {
+    type: "object",
+    properties: {
+      categories: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Section heading as printed (Entrées, Mains, Drinks…). 'Menu' if there are no headings." },
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string", description: "Dish name as printed, in normal Title/Sentence case (not ALL CAPS)." },
+                  desc: { type: "string", description: "Description as printed, sentence case. Empty if none. No price in here." },
+                  price: { type: "string", description: "Main price as printed, e.g. \"$24\" or \"$18.50\". If several (glass/bottle, small/large), the first one. Empty if none." },
+                },
+                required: ["name", "price"],
+              },
+            },
+          },
+          required: ["title", "items"],
+        },
+      },
+    },
+    required: ["categories"],
+  },
+};
+const MENU_SYSTEM = `You transcribe photos of restaurant and café menus (including menus photographed through a window, chalk boards and takeaway flyers) into structured data.
+Copy names, descriptions and prices exactly as printed; never invent dishes or prices. Keep printed order; several photos are pages of the same menu.
+Prices keep the $ sign ("24" -> "$24"). Skip opening hours, addresses and decoration. If a word is unreadable, give your best reading.`;
+
+async function readMenu(files: { type?: string; data?: string }[]) {
+  const content: unknown[] = [];
+  files.forEach((f, i) => {
+    const data = String(f.data || "").replace(/^data:[^,]+,/, "");
+    if (!data) return;
+    content.push({ type: "text", text: `Page ${i + 1}:` });
+    content.push({ type: "image", source: { type: "base64", media_type: /png|webp/.test(String(f.type)) ? f.type : "image/jpeg", data } });
+  });
+  content.push({ type: "text", text: "Transcribe this menu by calling save_menu." });
+  const res = await claude({ model: MODEL, max_tokens: 12000, system: MENU_SYSTEM, tools: [MENU_TOOL], tool_choice: { type: "tool", name: "save_menu" }, messages: [{ role: "user", content }] }, false);
+  if (!res.ok) throw new Error("AI error: " + (res.out?.error?.message || res.status));
+  const tool = (res.out.content || []).find((c: any) => c.type === "tool_use");
+  if (!tool?.input?.categories?.length) throw new Error("Couldn't read a menu in those photos. Try closer, straight-on photos.");
+  return tool.input;
+}
+
+async function rpc(fn: string, args: Record<string, unknown>) {
+  return await rest(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args) });
+}
+
 /* ---------- checks against the CRM ---------- */
 async function checks(v: { business?: string; email?: string }) {
   const email = str(v.email, 200).toLowerCase();
@@ -166,7 +226,7 @@ Deno.serve(async (req) => {
     const hasLoc = body.lat != null && body.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 
     if (action === "recent") {
-      const snaps = await rest("crm_venue_snaps?select=id,created_at,business,venue_type,suburb,phone,website,email,product,status,prospect_id&order=created_at.desc&limit=30");
+      const snaps = await rest("crm_venue_snaps?select=id,created_at,business,venue_type,suburb,phone,website,email,product,status,prospect_id,demo_slug&order=created_at.desc&limit=30");
       return json({ snaps });
     }
 
@@ -249,6 +309,22 @@ Deno.serve(async (req) => {
         }),
       });
       return json({ ok: true, added_to_crm: added, already_in_crm: !!dupe, prospect_id, snap_id: snap?.[0]?.id });
+    }
+
+
+    if (action === "make_demo") {
+      if (!AK) return json({ error: "ANTHROPIC_API_KEY is not set." }, 500);
+      const name = str(body.name, 80);
+      if (!name) return json({ error: "Add the restaurant's name." }, 400);
+      const files = Array.isArray(body.files) ? body.files.slice(0, 6) : [];
+      if (!files.length) return json({ error: "Take a photo of their menu first." }, 400);
+      const menu = await readMenu(files);
+      const d = await rpc("rd_demo_create_from_menu", { p_name: name, p_menu: menu });
+      const snapId = str(body.snap_id, 60);
+      if (/^[0-9a-f-]{36}$/i.test(snapId)) {
+        await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ demo_slug: d.slug }) }).catch(() => null);
+      }
+      return json({ ok: true, ...d });
     }
 
     return json({ error: "Unknown action" }, 400);

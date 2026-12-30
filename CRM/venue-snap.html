@@ -12,6 +12,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0d0d16">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--bg:#0d0d16;--p:#14141f;--p2:#1b1b29;--line:#2a2a3c;--t:#ececf6;--m:#9a99b4;--a:#8b5cf6;--a2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--grad:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee)}
 *{box-sizing:border-box}
@@ -75,6 +76,11 @@ textarea{resize:vertical;min-height:46px}
 .it .acts{display:flex;gap:12px;margin-top:6px;font-size:13.5px}
 .st{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap}
 .st.added_to_crm{background:#0f3b2e;color:var(--ok)} .st.call_list{background:#3d3210;color:var(--warn)} .st.already_in_crm{background:#2d2b4a;color:#c9c2ff}
+.qr{background:#fff;border-radius:16px;padding:14px;width:220px;margin:6px auto 4px}
+.qr img,.qr canvas{display:block;width:100%!important;height:auto!important}
+.cen{text-align:center}
+.links{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.links a{display:block;text-align:center;text-decoration:none;color:var(--t)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#222235;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
@@ -155,7 +161,39 @@ textarea{resize:vertical;min-height:46px}
     <!-- done -->
     <div class="card hide" id="doneCard">
       <div class="note ok" id="doneMsg" style="margin-top:0"></div>
-      <div style="margin-top:12px"><button class="btn pri big" id="nextBtn">📷 Snap another</button></div>
+      <div style="margin-top:12px"><button class="btn" id="toDemoBtn">🍽️ Make a demo with their menu</button></div>
+      <div style="margin-top:10px"><button class="btn pri big" id="nextBtn">📷 Snap another</button></div>
+    </div>
+
+    <!-- demo from their menu -->
+    <div class="card" id="demoCard">
+      <h2>🍽️ Their menu on your phone</h2>
+      <p class="hint" style="margin-top:0">Photograph their menu (window, board or takeaway flyer). We make a demo restaurant with their own dishes and prices: guests order and pay at the table, plus waiter and kitchen screens. Sample payments only, no money is taken.</p>
+      <div id="demoForm">
+        <label class="l" for="dName">Restaurant name</label><input type="text" id="dName" placeholder="e.g. Restaurant Santino">
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="dCamBtn">📷 Menu photo</button>
+          <button class="btn" id="dPickBtn">🖼️ From photos</button>
+        </div>
+        <input type="file" id="dfCam" accept="image/*" capture="environment" class="hide">
+        <input type="file" id="dfPick" accept="image/*" multiple class="hide">
+        <div class="thumbs" id="dThumbs"></div>
+        <p class="hint">Up to 6 photos, straight on and close enough to read the prices. Dishes without a price are left out.</p>
+        <div style="margin-top:12px"><button class="btn pri" id="dMakeBtn" disabled>✨ Make the demo</button></div>
+        <div class="status" id="dSt"></div>
+      </div>
+      <div id="demoOut" class="hide">
+        <div class="note ok" id="dMsg" style="margin-top:0"></div>
+        <p class="cen hint" style="margin:12px 0 0">Let them scan it: they're a guest at <b>Table 4</b></p>
+        <div class="qr" id="dQr"></div>
+        <div class="links">
+          <a class="btn pri" id="dGuest" target="_blank" rel="noopener">📱 Open as the guest (Table 4)</a>
+          <a class="btn" id="dStaff" target="_blank" rel="noopener">🧑‍🍳 Waiter tablet &amp; counter</a>
+          <a class="btn" id="dKds" target="_blank" rel="noopener">🔥 Kitchen screen</a>
+          <button class="btn" id="dCopy" type="button">🔗 Copy the guest link</button>
+          <button class="btn" id="dAgain" type="button">Make another demo</button>
+        </div>
+      </div>
     </div>
 
     <!-- recent -->
@@ -254,7 +292,7 @@ $('#fCam').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 $('#fPick').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 
 /* ---------- find ---------- */
-let found = null;
+let found = null, lastSnap = null;
 $('#findBtn').onclick = async () => {
   const st = $('#findSt'), btn = $('#findBtn');
   st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading the sign and searching the web… (about 20–60 seconds)';
@@ -321,6 +359,7 @@ $('#saveBtn').onclick = async () => {
       : j.already_in_crm ? 'ℹ️ <b>' + esc(v.business) + '</b> was already in your CRM, so nothing changed there. The snap is saved in your list.'
       : '📞 <b>' + esc(v.business) + '</b> is on your call list (no published email).';
     $('#resCard').classList.add('hide'); $('#doneCard').classList.remove('hide');
+    lastSnap = { id: j.snap_id, name: v.business };
     reset(false); loadRecent();
   } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
   btn.disabled = false;
@@ -344,12 +383,60 @@ async function loadRecent(){
       const d = new Date(r.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
       return '<div class="it"><div class="h"><b>' + esc(r.business) + '</b><span class="st ' + esc(r.status) + '">' + esc(STL[r.status] || r.status) + '</span></div>' +
         '<div class="meta">' + [r.venue_type, r.suburb, d].filter(Boolean).map(esc).join(' · ') + (r.email ? '<br>' + esc(r.email) : '') + '</div>' +
-        ((ph || w) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + '</div>' : '') +
+        ((ph || w || r.demo_slug) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + (r.demo_slug ? '<a href="' + SITE + 'demo-staff.html?v=' + encodeURIComponent(r.demo_slug) + '" target="_blank" rel="noopener">🍽️ Their demo</a>' : '') + '</div>' : '') +
         '</div>';
     }).join('') : '<p class="hint">Nothing yet. Your snaps will show here.</p>';
   } catch (e){ $('#recent').innerHTML = '<p class="status bad">' + esc(e.message) + '</p>'; }
 }
 $('#refBtn').onclick = loadRecent;
+
+/* ---------- demo from their menu ---------- */
+const SITE = 'https://webescapade.com/Resto-order-test/';
+let dFiles = [], dSnap = null, dLink = '';
+async function dAdd(list){
+  for (const f of Array.from(list || [])){
+    if (dFiles.length >= 6){ toast('Up to 6 menu photos'); break; }
+    try { dFiles.push(await shrink(f)); } catch (e){ toast(e.message); }
+  }
+  dDraw();
+}
+function dDraw(){
+  $('#dThumbs').innerHTML = dFiles.map((f, i) => `<div class="th"><img src="${f.url}" alt=""><button data-i="${i}" aria-label="Remove">×</button></div>`).join('');
+  $('#dMakeBtn').disabled = !dFiles.length;
+}
+$('#dThumbs').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b){ dFiles.splice(+b.dataset.i, 1); dDraw(); } };
+$('#dCamBtn').onclick = () => $('#dfCam').click();
+$('#dPickBtn').onclick = () => $('#dfPick').click();
+$('#dfCam').onchange = (e) => { dAdd(e.target.files); e.target.value = ''; };
+$('#dfPick').onchange = (e) => { dAdd(e.target.files); e.target.value = ''; };
+$('#toDemoBtn').onclick = () => {
+  dSnap = lastSnap; if (lastSnap) $('#dName').value = lastSnap.name || '';
+  $('#demoOut').classList.add('hide'); $('#demoForm').classList.remove('hide');
+  $('#demoCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+$('#dMakeBtn').onclick = async () => {
+  const st = $('#dSt'), btn = $('#dMakeBtn'), name = $('#dName').value.trim();
+  if (!name){ st.className = 'status bad'; st.textContent = 'Add the restaurant name.'; return; }
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading their menu and setting up the demo… (about 30–90 seconds)';
+  btn.disabled = true;
+  try {
+    const j = await call({ action: 'make_demo', name, files: dFiles.map((f) => ({ type: f.type, data: f.data })), snap_id: dSnap && dSnap.id });
+    const t4 = (j.tables || []).find((t) => t.label === '4') || (j.tables || [])[0];
+    dLink = SITE + 'table-order.html?v=' + encodeURIComponent(j.slug) + '&t=' + encodeURIComponent(t4.token);
+    $('#dMsg').innerHTML = '✅ <b>' + esc(j.name) + '</b> is ready with ' + j.items + ' dish' + (j.items === 1 ? '' : 'es') + (j.skipped ? ' (' + j.skipped + ' without a price left out)' : '') + '.';
+    $('#dGuest').href = dLink;
+    $('#dStaff').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.slug) + '&mode=tables';
+    $('#dKds').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.slug) + '&mode=kitchen';
+    const q = $('#dQr'); q.innerHTML = '';
+    if (window.QRCode) new QRCode(q, { text: dLink, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
+    else q.innerHTML = '<p style="color:#333;font-size:13px;margin:0">QR not available. Use the links below.</p>';
+    $('#demoForm').classList.add('hide'); $('#demoOut').classList.remove('hide'); st.textContent = '';
+    dFiles = []; dDraw(); dSnap = null; loadRecent();
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
+  btn.disabled = !dFiles.length;
+};
+$('#dCopy').onclick = async () => { try { await navigator.clipboard.writeText(dLink); toast('Guest link copied'); } catch (_){ prompt('Copy this link', dLink); } };
+$('#dAgain').onclick = () => { $('#dName').value = ''; $('#demoOut').classList.add('hide'); $('#demoForm').classList.remove('hide'); };
 
 boot();
 })();

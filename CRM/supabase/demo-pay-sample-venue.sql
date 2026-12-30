@@ -226,3 +226,13 @@ grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authent
 -- rd_staff_open_bills(p_venue_id)  staff only: tables with a bill still to pay (waiter tablet "Bill") — migration rd_staff_open_bills
 -- rd_demo_recent_orders(slug)  sample restaurant only: last 6 hours of orders for the sample "Kitchen & orders" tab — migration rd_demo_recent_orders
 -- rd_demo_clear(slug) + rd_venues.demo_cleared_at  sample restaurant only: "Clear the demo & start fresh" (sets bills aside, marks tickets served, nothing deleted) — migration rd_demo_clear
+
+-- ---------------------------------------------------------------------------
+-- Snap a venue (Dec 2026) — migrations crm_venue_snaps + rd_demo_create_from_menu
+--   crm_venue_snaps: venues Marc photographs (CRM/venue-snap.html); service role only.
+--     Leads with a published email also go to crm_prospects as New; others stay as a call list.
+--   rd_demo_create_from_menu(name, menu jsonb): makes "<name> (demo)" (is_demo, sample payments only)
+--     with the menu read from photos, settings/stations/owner copied from steak-house-sample,
+--     tables Counter + 1–8. Dishes without a price are skipped. Service role only.
+--   Edge function: CRM/supabase/venue-snap/index.ts (actions lookup, save, recent, make_demo).
+-- ---------------------------------------------------------------------------
