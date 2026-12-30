@@ -272,7 +272,9 @@ function buildDraft(tpl: any, p: {
   const menuSec = S("s7jyxleok3e");
   setEl(menuSec, "e9jski9ok3e", (e) => e.c = escH(str(copy.menu_heading, 40) || "Our menu"));
   setEl(menuSec, "evzm5zxok3e", (e) => e.c = "Live menu");
-  setEl(menuSec, "eloxz50ok3e", (e) => e.c = { ...(e.c || {}), venue: p.demo });
+  setEl(menuSec, "eloxz50ok3e", (e) => { e.c = { ...(e.c || {}), venue: p.demo }; e.h = 420; });
+  // the showcase section was sized for a 52-dish menu; start small, the live menu grows the section to fit
+  if (menuSec) menuSec.h = 700;
 
   const ord = S("ssrg9p6ok3f");
   if (ord) {
