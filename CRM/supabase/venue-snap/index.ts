@@ -86,6 +86,10 @@ const REPORT = {
       booking_now: { type: "string", description: "How they take orders/bookings today if seen (e.g. 'OpenTable', 'phone only', 'Uber Eats', 'QR ordering'). Empty if unknown." },
       confidence: { type: "string", enum: ["high", "medium", "low"], description: "How sure you are the details belong to THIS business at THIS location." },
       summary: { type: "string", description: "One or two plain sentences for Marc: what the place is and anything to watch (a chain, closed, several businesses share the name)." },
+      about: { type: "string", description: "For their website: 2 to 4 plain, factual sentences about the business, from what it says about itself (own website, Instagram/Facebook bio, official listings): what they serve or do, their style, anything they highlight (e.g. locally roasted coffee, family-run since 1998). Only facts you saw; no reviews, ratings or opinions. Empty if nothing found." },
+      highlights: { type: "array", items: { type: "string" }, description: "Up to 5 very short facts they publish, e.g. 'Dog friendly', 'Vegan options', 'Outdoor seating', 'Breakfast till 3pm'. Empty if none." },
+      hours_text: { type: "string", description: "Opening hours as published (own website, Google listing, door sign in the photo), one line, e.g. 'Mon–Fri 6:30am–3pm, Sat–Sun 7am–2pm'. Empty if not found." },
+      about_source: { type: "string", description: "URL of the main page the 'about' facts came from. Empty if none." },
     },
     required: ["business", "product", "confidence", "summary"],
   },
@@ -97,7 +101,8 @@ Steps:
 2. Use web_search (and web_fetch if available) to find THIS business at THIS location: its own website, phone, address, and an email address the business itself publishes. Prefer the contact page of its own website; official listings (Destination/Visit NSW, OpenTable, its Facebook page) are fine.
 3. Never guess or construct an email. Only report an email you actually saw on a page, and give that page's URL as email_source. If you can't find one, leave email empty: that is a fine answer.
 4. If several businesses share the name, use the location given to pick the right one, and say so in summary. If it looks like a big chain or franchise, say so.
-5. Finish by calling report_venue once. Keep it factual; no sales advice.`;
+5. Also note what the business says about itself (own website "About" page, Instagram/Facebook bio, official listings) and its published opening hours: these go into a sample website for them, so only facts you actually saw, never invented history, awards or reviews.
+6. Finish by calling report_venue once. Keep it factual; no sales advice.`;
 
 async function claude(body: Record<string, unknown>, beta: boolean) {
   const headers: Record<string, string> = { "x-api-key": AK, "anthropic-version": "2023-06-01", "Content-Type": "application/json" };
@@ -380,7 +385,8 @@ Deno.serve(async (req) => {
     if (action === "lookup") {
       if (!AK) return json({ error: "ANTHROPIC_API_KEY is not set." }, 500);
       const files = Array.isArray(body.files) ? body.files.slice(0, 3) : [];
-      if (!files.length) return json({ error: "Take or add a photo first." }, 400);
+      const named = str(body.business, 120);
+      if (!files.length && !named) return json({ error: "Take or add a photo first." }, 400);
       const place = hasLoc ? await reverse(lat, lng) : null;
       const where = str(body.where, 120);
       const note = str(body.note, 300);
@@ -389,12 +395,15 @@ Deno.serve(async (req) => {
         where ? `Marc says the area is: ${where}.` : "",
         !place && !where ? "Location unknown: somewhere in Australia, most likely NSW." : "",
         note ? `Marc's note: ${note}` : "",
+        named ? `The business is: ${named}${where ? " in " + where : ""}. Find its details and what it says about itself.` : "",
       ].filter(Boolean).join("\n");
       const v = await lookupVenue(files, ctx, where || place?.suburb || "");
       const venue: Record<string, string> = {};
-      for (const k of ["business", "venue_type", "product", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "booking_now", "confidence", "summary"]) {
-        venue[k] = str(v?.[k], k === "summary" ? 600 : 300);
+      for (const k of ["business", "venue_type", "product", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "booking_now", "confidence", "summary", "about", "hours_text", "about_source"]) {
+        venue[k] = str(v?.[k], k === "summary" ? 600 : k === "about" ? 900 : 300);
       }
+      venue.highlights = (Array.isArray(v?.highlights) ? v.highlights : []).map((x: unknown) => str(x, 40)).filter(Boolean).slice(0, 5).join(" · ");
+      if (!/^https?:\/\//i.test(venue.about_source)) venue.about_source = "";
       venue.email = venue.email.toLowerCase().replace(/^mailto:/, "");
       // an email without the page it was published on is dropped
       if (!EMAIL_RE.test(venue.email) || !/^https?:\/\//i.test(venue.email_source)) { venue.email = ""; venue.email_source = ""; }

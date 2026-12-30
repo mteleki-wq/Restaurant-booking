@@ -9,6 +9,8 @@
 //     look?: modern | fresh | classic | bold (default modern); nav?: morph | curtain | cards | island (default morph)
 //   -> { ok, site_slug, site_url, demo_slug, guest_url, items, skipped, hours_known, look }
 //   { action:"restyle", site_slug, look?, nav? } -> { ok, site_url, look, nav }   ("Try another look", no AI)
+//   { action:"update_about", site_slug, about?, hours_text?, highlights? } -> { ok, site_url, hours_added }   (rewrites the About wording)
+//   venue may also carry about, highlights, hours_text (from the lookup, edited by Marc) for make_site
 // Secrets: ANTHROPIC_API_KEY. Optional: VENUE_SNAP_MODEL.
 
 import QRCode from "npm:qrcode@1.5.4";
@@ -335,9 +337,9 @@ const COPY_TOOL = {
       hero_text: { type: "string", description: "One or two sentences inviting people in, based on the menu and photos." },
       ticker: { type: "array", items: { type: "string" }, description: "4 very short phrases (2–3 words) from the menu/style, e.g. 'Wood-fired pizza'." },
       statement: { type: "string", description: "One warm sentence about what the place is about, factual (from menu/photos), no invented history." },
-      kitchen_label: { type: "string", description: "1–3 words, e.g. 'The kitchen'." },
-      kitchen_heading: { type: "string", description: "2–5 words." },
-      kitchen_text: { type: "string", description: "One or two sentences about the food, from the menu." },
+      kitchen_label: { type: "string", description: "1–3 words, e.g. 'The kitchen', or 'About us' when facts about the business are given." },
+      kitchen_heading: { type: "string", description: "2–4 words, at most 22 characters (it must fit one line on a phone)." },
+      kitchen_text: { type: "string", description: "Two or three sentences (at most 260 characters): about the business from the facts given, or else about the food from the menu." },
       gallery_heading: { type: "string", description: "3–6 words." },
       menu_heading: { type: "string", description: "e.g. 'Our menu' or 'Today’s menu'." },
       bento_heading: { type: "string", description: "3–5 words." },
@@ -356,6 +358,32 @@ const COPY_TOOL = {
     required: ["cuisine", "hero_heading", "hero_text", "ticker", "statement", "kitchen_heading", "kitchen_text", "gallery_heading", "menu_heading", "bento_heading", "card1_title", "card1_text", "card2_title", "card2_text", "card3_title", "card3_text", "description", "hours_known"],
   },
 };
+const ABOUT_TOOL = {
+  name: "write_about",
+  description: "Write the about wording and read the opening hours.",
+  input_schema: {
+    type: "object",
+    properties: {
+      statement: { type: "string", description: "One warm sentence about what the place is about (at most 200 characters)." },
+      about_label: { type: "string", description: "1–3 words, e.g. 'About us'." },
+      about_heading: { type: "string", description: "2–4 words, at most 22 characters (it must fit one line on a phone)." },
+      about_text: { type: "string", description: "Two or three sentences, at most 260 characters, from the facts." },
+      hours_known: { type: "boolean", description: "True only if opening hours are given and every day is clear." },
+      hours: { type: "object", description: "Only if hours_known. Each day 'HH:MM-HH:MM' (24h) or 'closed'.", properties: Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, { type: "string" }])) },
+      hours_line: { type: "string", description: "Only if hours_known: one plain sentence summarising the hours." },
+    },
+    required: ["statement", "about_label", "about_heading", "about_text", "hours_known"],
+  },
+};
+// what the business says about itself (from the venue lookup, edited or added to by Marc) and its published hours
+function aboutFacts(v: Record<string, string>) {
+  const a = [
+    v.about ? `About the business (from its own website/listings or the owner's notes; use these facts for the statement, an "About us" kitchen section and the cards):\n${v.about}` : "",
+    v.highlights ? `Things they highlight: ${v.highlights}` : "",
+    v.hours_text ? `Published opening hours: ${v.hours_text} (use these for hours; hours_known true if every day is clear)` : "",
+  ].filter(Boolean).join("\n");
+  return a ? a + "\n" : "";
+}
 async function writeCopy(v: Record<string, string>, menu: any, photos: any[], menuPhotos: any[]) {
   const dishes = (menu?.categories || []).map((c: any) => `${c.title}: ${(c.items || []).slice(0, 12).map((i: any) => i.name).join(", ")}`).join("\n").slice(0, 3000);
   const input = await claude({
@@ -367,7 +395,7 @@ Rules: Australian English. Base everything on the photos, the menu and the facts
       role: "user",
       content: [
         ...imgBlocks(photos, "Venue photo"), ...imgBlocks(menuPhotos.slice(0, 3), "Menu photo"),
-        { type: "text", text: `Venue: ${v.business}\nType: ${v.venue_type || "?"}\nSuburb: ${v.suburb || "?"}\nWhat we found: ${v.summary || "-"}\nMenu:\n${dishes || "(no menu)"}\n\nWrite the wording by calling write_site. Read opening hours from the door/menu photos if shown.` },
+        { type: "text", text: `Venue: ${v.business}\nType: ${v.venue_type || "?"}\nSuburb: ${v.suburb || "?"}\nWhat we found: ${v.summary || "-"}\n${aboutFacts(v)}Menu:\n${dishes || "(no menu)"}\n\nWrite the wording by calling write_site. Read opening hours from the door/menu photos if shown.` },
       ],
     }],
   });
@@ -376,6 +404,8 @@ Rules: Australian English. Base everything on the photos, the menu and the facts
 }
 
 /* ---------- build the site ---------- */
+// the kitchen/About heading sits above a photo: one line on a phone, or a short fallback
+const shortHead = (v: unknown, fb: string) => { const t = str(v, 60); return t && t.length <= 24 ? t : fb; };
 function setEl(sec: any, id: string, fn: (e: any) => void) { const e = (sec?.els || []).find((x: any) => x.id === id); if (e) fn(e); }
 function dropEl(sec: any, id: string) { if (sec?.els) sec.els = sec.els.filter((x: any) => x.id !== id); }
 
@@ -399,7 +429,7 @@ function buildDraft(tpl: any, p: {
   d.settings.title = name;
   d.settings.description = str(copy.description, 200) || `${name}${place ? " in " + place : ""}: menu, ordering at the table and bookings.`;
   d.settings.noindex = true;
-  d.settings.preview = { for: name, by: "Webescapade", made: new Date().toISOString().slice(0, 10) };
+  d.settings.preview = { for: name, by: "Webescapade", made: new Date().toISOString().slice(0, 10), about: v.about || "", highlights: v.highlights || "", hours_text: v.hours_text || "" };
   d.settings.biz = { type: "Restaurant", phone: v.phone || "", street: v.address || "", suburb: v.suburb || "", state: "NSW", cuisine: str(copy.cuisine, 60) };
   if (d.settings.reviews) d.settings.reviews.ask = false;
   if (d.settings.auto) for (const k of Object.keys(d.settings.auto)) d.settings.auto[k].on = false;
@@ -449,9 +479,9 @@ function buildDraft(tpl: any, p: {
 
   const kit = S("sot2qa6ok3c");
   setEl(kit, "ecyez54ok3c", (e) => e.c = escH(str(copy.kitchen_label, 30) || "The kitchen"));
-  setEl(kit, "ey0ds6hok3c", (e) => e.c = escH(str(copy.kitchen_heading, 60)));
+  setEl(kit, "ey0ds6hok3c", (e) => e.c = escH(shortHead(copy.kitchen_heading, "From our kitchen")));
   setEl(kit, "ev3b5uaok3c", (e) => e.c = { alt: name, src: ph(1) });
-  setEl(kit, "e4eavfyok3c", (e) => e.c = escH(str(copy.kitchen_text, 220)));
+  setEl(kit, "e4eavfyok3c", (e) => e.c = escH(str(copy.kitchen_text, 280)));
 
   const gal = S("s8v44vjok3c");
   if (gal) {
@@ -552,12 +582,73 @@ Deno.serve(async (req) => {
       await rest(`builder_sites?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ draft: nd, ...(np ? { published: np, published_at: new Date().toISOString() } : {}) }) });
       return json({ ok: true, site_slug: sslug, look: nd.settings.preview.look || "modern", nav: nd.settings.preview.nav || "", site_url: `${SITE}/sites/?s=${sslug}` });
     }
+    if (body.action === "update_about") {
+      // rewrite the "about" wording (statement + About us section) and hours of an existing preview from facts Marc gives
+      const sslug = str(body.site_slug, 60).toLowerCase().replace(/[^a-z0-9-]/g, "");
+      const about = str(body.about, 1200), hoursText = str(body.hours_text, 200), hl = str(body.highlights, 300);
+      if (!sslug) return json({ error: "No website chosen." }, 400);
+      if (!about && !hoursText) return json({ error: "Add something about the business or its opening hours." }, 400);
+      const rows = await rest(`builder_sites?select=id,draft,published&slug=eq.${sslug}&limit=1`);
+      const row = rows?.[0];
+      if (!row?.draft?.settings?.preview) return json({ error: "That isn't a preview website." }, 400);
+      const dr = row.draft, biz = dr.settings?.biz || {};
+      const name = str(dr.settings?.preview?.for || dr.name, 70);
+      const lm = (dr.pages?.[0]?.sections || []).flatMap((x: any) => x.els || []).find((e: any) => e.t === "livemenu");
+      const cats = await menuCats(String(lm?.c?.venue || ""));
+      const vv: Record<string, string> = { business: name, suburb: biz.suburb || "", venue_type: biz.cuisine || "", about, hours_text: hoursText, highlights: hl };
+      const dishes = cats.map((c) => `${c.title}: ${c.dishes.slice(0, 10).join(", ")}`).join("\n").slice(0, 2000);
+      const out = await claude({
+        model: MODEL, max_tokens: 1500,
+        system: `You rewrite a few short pieces of a preview website for a real Australian restaurant or café, using ONLY the facts given (from its own website/listings or the owner's notes). Australian English. Never invent awards, reviews, ratings, years in business, names or history. Keep each piece short.`,
+        tools: [ABOUT_TOOL], tool_choice: { type: "tool", name: "write_about" },
+        messages: [{ role: "user", content: [{ type: "text", text: `Venue: ${name}\nSuburb: ${vv.suburb || "?"}\n${aboutFacts(vv)}Menu:\n${dishes || "(none)"}\n\nCall write_about.` }] }],
+      });
+      if (!out) throw new Error("The AI didn't write the wording. Try again.");
+      const tplRows = await rest(`builder_sites?select=draft&slug=eq.${TEMPLATE_SLUG}&limit=1`);
+      const tplD = tplRows?.[0]?.draft;
+      const hoursValid = !!out.hours_known && out.hours && DAYS.every((k) => /^(closed|\d{1,2}:\d{2}-\d{1,2}:\d{2})$/i.test(String(out.hours[k] || "").trim()));
+      const fix = (src: any) => {
+        const d = JSON.parse(JSON.stringify(src));
+        const secs = d.pages[0].sections;
+        const S = (id: string) => secs.find((x: any) => x.id === id);
+        if (about) {
+          setEl(S("smse2yhok3c"), "e86vzv1ok3c", (e) => e.c = escH(str(out.statement, 200)));
+          const kit = S("sot2qa6ok3c");
+          setEl(kit, "ecyez54ok3c", (e) => e.c = escH(str(out.about_label, 30) || "About us"));
+          setEl(kit, "ey0ds6hok3c", (e) => e.c = escH(shortHead(out.about_heading, "Our story")));
+          setEl(kit, "e4eavfyok3c", (e) => e.c = escH(str(out.about_text, 280)));
+        }
+        if (hoursText && hoursValid) {
+          const hours = Object.fromEntries(DAYS.map((k) => [k, String(out.hours[k]).trim().toLowerCase()]));
+          const tplSecs = tplD?.pages?.[0]?.sections || [];
+          // put back the hours section and the hero "open now" badge (left out when no hours were known)
+          if (!S("sqxeze3ok3e")) {
+            const t = tplSecs.find((x: any) => x.id === "sqxeze3ok3e");
+            if (t) { const at = secs.findIndex((x: any) => x.id === "sxmk9fiok3e"); secs.splice(at < 0 ? secs.length : at, 0, JSON.parse(JSON.stringify(t))); }
+          }
+          const hero = S("sc1688kok3c");
+          if (hero && !(hero.els || []).some((e: any) => e.id === "egpfrccok3b")) {
+            const t = (tplSecs.find((x: any) => x.id === "sc1688kok3c")?.els || []).find((e: any) => e.id === "egpfrccok3b");
+            if (t) hero.els.push(JSON.parse(JSON.stringify(t)));
+          }
+          setEl(S("sc1688kok3c"), "egpfrccok3b", (e) => { e.c.hours = hours; e.c.note = ""; });
+          setEl(S("sqxeze3ok3e"), "es2r35jok3e", (e) => e.c = escH(str(out.hours_line, 160)) + " The badge shows whether we’re open right now.");
+          setEl(S("sqxeze3ok3e"), "e2dbca4ok3e", (e) => { e.c.hours = hours; e.c.note = ""; });
+          for (const fe of d.footer?.els || []) if (fe.t === "text" && !/©|Preview website/.test(String(fe.c))) fe.c = escH([name, biz.suburb].filter(Boolean).join(" · ")) + "<br>" + escH(str(out.hours_line, 120));
+        }
+        d.settings.preview = { ...d.settings.preview, about, highlights: hl, hours_text: hoursText };
+        return applyLook(d, d.settings.preview.look || "modern"); // colours for any section put back
+      };
+      const nd = fix(row.draft), np = row.published ? fix(row.published) : null;
+      await rest(`builder_sites?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ draft: nd, ...(np ? { published: np, published_at: new Date().toISOString() } : {}) }) });
+      return json({ ok: true, site_slug: sslug, hours_added: !!(hoursText && hoursValid), site_url: `${SITE}/sites/?s=${sslug}` });
+    }
     if (body.action !== "make_site") return json({ error: "Unknown action" }, 400);
     const look = LOOKS[String(body.look || "")] ? String(body.look) : "modern";
     const navKey = NAVS[String(body.nav || "")] ? String(body.nav) : "morph";
     const vin = body.venue || {};
     const v: Record<string, string> = {};
-    for (const k of ["business", "venue_type", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "summary"]) v[k] = str(vin[k], k === "summary" ? 600 : 200);
+    for (const k of ["business", "venue_type", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "summary", "about", "highlights", "hours_text"]) v[k] = str(vin[k], k === "summary" ? 600 : k === "about" ? 1200 : k === "highlights" ? 300 : 200);
     const name = str(v.business, 70);
     if (!name) return json({ error: "Add the restaurant's name." }, 400);
     const photos = Array.isArray(body.photos) ? body.photos.slice(0, 5) : [];
