@@ -1,0 +1,409 @@
+// Webescapade — Website preview from photos (Marc's private tool, CRM/venue-snap.html).
+// Venue photos + menu photos -> a demo restaurant with their menu (sample payments only)
+// + a copy of the Steak House showcase website filled in for the venue, hidden from Google,
+// with a "Preview made for … by Webescapade" banner. Owned by the showcase's owner account.
+//
+// POST (signed-in Supabase session; user must be in platform_admins or rd_platform_admins):
+//   { action:"make_site", venue:{business, venue_type, address, suburb, phone, website, email, email_source, instagram, summary},
+//     photos:[{type,data}] (venue, 1-5), menu:[{type,data}] (0-6), demo_slug?, snap_id? }
+//   -> { ok, site_slug, site_url, demo_slug, guest_url, items, skipped, hours_known }
+// Secrets: ANTHROPIC_API_KEY. Optional: VENUE_SNAP_MODEL.
+
+import QRCode from "npm:qrcode@1.5.4";
+
+const SB = Deno.env.get("SUPABASE_URL")!;
+const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const AK = Deno.env.get("ANTHROPIC_API_KEY") || "";
+const MODEL = Deno.env.get("VENUE_SNAP_MODEL") || "claude-sonnet-5-5";
+const TEMPLATE_SLUG = "steak-house-showcase";
+const SITE = "https://webescapade.com";
+const DROP_SECTIONS = new Set(["s22hzltok3c", "sbju8jook3c", "sq73p96ok3c", "sboobmqok3c", "szcw1zcok3c", "sk1av78ok3f", "sxwzl4lok3f", "somgqjaok3f", "s9r2z6mok3f"]);
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+const str = (v: unknown, n = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const escH = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const EMAIL_RE = /^[^\s@,;()"<>]+@[^\s@,;()"<>]+\.[^\s@,;()"<>]{2,}$/;
+
+async function rest(path: string, init: RequestInit = {}) {
+  const r = await fetch(`${SB}/rest/v1/${path}`, {
+    ...init,
+    headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers || {}) },
+  });
+  const t = await r.text();
+  let d: unknown = null; try { d = t ? JSON.parse(t) : null; } catch (_) { d = t; }
+  if (!r.ok) throw new Error((d as { message?: string })?.message || `Database error ${r.status}`);
+  return d as any;
+}
+async function isAdmin(uid: string) {
+  const id = encodeURIComponent(uid);
+  const [a, b] = await Promise.all([
+    rest(`platform_admins?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
+    rest(`rd_platform_admins?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
+  ]);
+  return (a || []).length > 0 || (b || []).length > 0;
+}
+async function upload(path: string, bytes: Uint8Array, type: string) {
+  const r = await fetch(`${SB}/storage/v1/object/builder-media/${path}`, {
+    method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": type, "x-upsert": "true", "cache-control": "31536000" }, body: bytes,
+  });
+  if (!r.ok) throw new Error("Photo upload failed (" + r.status + ")");
+  return `${SB}/storage/v1/object/public/builder-media/${path}`;
+}
+const b64 = (s: string) => Uint8Array.from(atob(String(s || "").replace(/^data:[^,]+,/, "")), (c) => c.charCodeAt(0));
+
+async function claude(body: Record<string, unknown>) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("AI error: " + (out?.error?.message || r.status));
+  const tool = (out.content || []).find((c: any) => c.type === "tool_use");
+  return tool?.input;
+}
+const imgBlocks = (files: { type?: string; data?: string }[], label: string) => {
+  const c: unknown[] = [];
+  files.forEach((f, i) => {
+    const data = String(f.data || "").replace(/^data:[^,]+,/, "");
+    if (!data) return;
+    c.push({ type: "text", text: `${label} ${i + 1}:` });
+    c.push({ type: "image", source: { type: "base64", media_type: /png|webp/.test(String(f.type)) ? f.type : "image/jpeg", data } });
+  });
+  return c;
+};
+
+/* ---------- menu ---------- */
+const MENU_TOOL = {
+  name: "save_menu",
+  description: "Return the dishes and drinks readable on the menu, in printed order.",
+  input_schema: {
+    type: "object",
+    properties: {
+      categories: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "Section heading as printed. 'Menu' if none." },
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string", description: "Dish name as printed, normal Title/Sentence case." },
+                  desc: { type: "string", description: "Description as printed, sentence case. Empty if none." },
+                  price: { type: "string", description: "Main price as printed, e.g. \"$24\". First one if several. Empty if none." },
+                },
+                required: ["name", "price"],
+              },
+            },
+          },
+          required: ["title", "items"],
+        },
+      },
+    },
+    required: ["categories"],
+  },
+};
+async function readMenu(files: { type?: string; data?: string }[]) {
+  const input = await claude({
+    model: MODEL, max_tokens: 12000,
+    system: "You transcribe photos of restaurant and café menus (also through a window, chalk boards, flyers) into structured data. Copy names, descriptions and prices exactly as printed; never invent dishes or prices. Keep printed order. Prices keep the $ sign. Skip hours, addresses and decoration.",
+    tools: [MENU_TOOL], tool_choice: { type: "tool", name: "save_menu" },
+    messages: [{ role: "user", content: [...imgBlocks(files, "Page"), { type: "text", text: "Transcribe this menu by calling save_menu." }] }],
+  });
+  if (!input?.categories?.length) throw new Error("Couldn't read a menu in those photos. Try closer, straight-on photos.");
+  return input;
+}
+
+/* ---------- wording ---------- */
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const COPY_TOOL = {
+  name: "write_site",
+  description: "Write the short website wording for this venue.",
+  input_schema: {
+    type: "object",
+    properties: {
+      cuisine: { type: "string", description: "Short cuisine/type, e.g. 'Italian', 'Café & brunch', 'Thai'." },
+      hero_heading: { type: "string", description: "2–6 word headline about the food/place, may use one <br>. No claims like 'best'." },
+      hero_text: { type: "string", description: "One or two sentences inviting people in, based on the menu and photos." },
+      ticker: { type: "array", items: { type: "string" }, description: "4 very short phrases (2–3 words) from the menu/style, e.g. 'Wood-fired pizza'." },
+      statement: { type: "string", description: "One warm sentence about what the place is about, factual (from menu/photos), no invented history." },
+      kitchen_label: { type: "string", description: "1–3 words, e.g. 'The kitchen'." },
+      kitchen_heading: { type: "string", description: "2–5 words." },
+      kitchen_text: { type: "string", description: "One or two sentences about the food, from the menu." },
+      gallery_heading: { type: "string", description: "3–6 words." },
+      menu_heading: { type: "string", description: "e.g. 'Our menu' or 'Today’s menu'." },
+      bento_heading: { type: "string", description: "3–5 words." },
+      card1_title: { type: "string" }, card1_text: { type: "string", description: "Short line." },
+      card2_title: { type: "string", description: "e.g. from opening days ('6 days') or a menu highlight." }, card2_text: { type: "string" },
+      card3_title: { type: "string", description: "e.g. 'Groups and celebrations' (only if plausible) or 'Takeaway'." }, card3_text: { type: "string" },
+      description: { type: "string", description: "One-sentence site description (for search/social preview)." },
+      hours_known: { type: "boolean", description: "True only if opening hours are clearly readable in the photos or given." },
+      hours: {
+        type: "object",
+        description: "Only if hours_known. Each day 'HH:MM-HH:MM' (24h) or 'closed'. Use the main daily span.",
+        properties: Object.fromEntries(DAYS.map((d) => [d, { type: "string" }])),
+      },
+      hours_text: { type: "string", description: "Only if hours_known: one plain sentence summarising the hours." },
+    },
+    required: ["cuisine", "hero_heading", "hero_text", "ticker", "statement", "kitchen_heading", "kitchen_text", "gallery_heading", "menu_heading", "bento_heading", "card1_title", "card1_text", "card2_title", "card2_text", "card3_title", "card3_text", "description", "hours_known"],
+  },
+};
+async function writeCopy(v: Record<string, string>, menu: any, photos: any[], menuPhotos: any[]) {
+  const dishes = (menu?.categories || []).map((c: any) => `${c.title}: ${(c.items || []).slice(0, 12).map((i: any) => i.name).join(", ")}`).join("\n").slice(0, 3000);
+  const input = await claude({
+    model: MODEL, max_tokens: 3000,
+    system: `You write short, warm, factual wording for a preview website of a real Australian restaurant or café, made by a web designer to show the owner what their website could look like.
+Rules: Australian English. Base everything on the photos, the menu and the facts given. Never invent awards, reviews, ratings, years in business, chef names, history, sourcing claims or capacities. No "best in town". Keep each piece short; it must fit a website section. If unsure, keep it simple and inviting.`,
+    tools: [COPY_TOOL], tool_choice: { type: "tool", name: "write_site" },
+    messages: [{
+      role: "user",
+      content: [
+        ...imgBlocks(photos, "Venue photo"), ...imgBlocks(menuPhotos.slice(0, 3), "Menu photo"),
+        { type: "text", text: `Venue: ${v.business}\nType: ${v.venue_type || "?"}\nSuburb: ${v.suburb || "?"}\nWhat we found: ${v.summary || "-"}\nMenu:\n${dishes || "(no menu)"}\n\nWrite the wording by calling write_site. Read opening hours from the door/menu photos if shown.` },
+      ],
+    }],
+  });
+  if (!input) throw new Error("The AI didn't write the wording. Try again.");
+  return input;
+}
+
+/* ---------- build the site ---------- */
+function setEl(sec: any, id: string, fn: (e: any) => void) { const e = (sec?.els || []).find((x: any) => x.id === id); if (e) fn(e); }
+function dropEl(sec: any, id: string) { if (sec?.els) sec.els = sec.els.filter((x: any) => x.id !== id); }
+
+function buildDraft(tpl: any, p: {
+  name: string; v: Record<string, string>; copy: any; photos: string[]; demo: string; guest: string; staff: string; qr: string | null;
+}) {
+  const d = JSON.parse(JSON.stringify(tpl));
+  const { name, v, copy, photos } = p;
+  const ph = (i: number) => photos[i % photos.length];
+  const place = [v.suburb].filter(Boolean).join("");
+  const kicker = place ? `${name} · ${place}` : name;
+  const website = v.website ? (/^https?:/i.test(v.website) ? v.website : "https://" + v.website) : "";
+  const ig = v.instagram ? (/^https?:/i.test(v.instagram) ? v.instagram : "https://instagram.com/" + v.instagram.replace(/^@/, "")) : "";
+  const email = EMAIL_RE.test(v.email || "") && v.email_source ? v.email : "";
+  const hoursOk = !!copy.hours_known && copy.hours && DAYS.every((k) => /^(closed|\d{1,2}:\d{2}-\d{1,2}:\d{2})$/i.test(String(copy.hours[k] || "").trim()));
+  const hours = hoursOk ? Object.fromEntries(DAYS.map((k) => [k, String(copy.hours[k]).trim().toLowerCase()])) : null;
+
+  d.name = name;
+  d.sample = true;
+  d.settings = d.settings || {};
+  d.settings.title = name;
+  d.settings.description = str(copy.description, 200) || `${name}${place ? " in " + place : ""}: menu, ordering at the table and bookings.`;
+  d.settings.noindex = true;
+  d.settings.preview = { for: name, by: "Webescapade", made: new Date().toISOString().slice(0, 10) };
+  d.settings.biz = { type: "Restaurant", phone: v.phone || "", street: v.address || "", suburb: v.suburb || "", state: "NSW", cuisine: str(copy.cuisine, 60) };
+  if (d.settings.reviews) d.settings.reviews.ask = false;
+  if (d.settings.auto) for (const k of Object.keys(d.settings.auto)) d.settings.auto[k].on = false;
+
+  /* header: simple nav, preview banner */
+  const nav = (d.header?.els || []).find((e: any) => e.t === "nav");
+  if (nav) {
+    nav.c.logo = name;
+    nav.c.dock = { ...(nav.c.dock || {}), dir: v.address || place || "", call: v.phone || "" };
+    if (!v.phone) delete nav.c.dock.call;
+    nav.c.items = [
+      { href: "page:", icon: "home", label: "Home" },
+      { href: "#menu", icon: "menu", label: "Menu" },
+      { href: "#order", icon: "bag", label: "Order" },
+      { href: "#gallery", icon: "image", label: "Gallery" },
+      { href: "#book", icon: "cal", label: "Book" },
+      { href: "#contact", icon: "pin", label: "Contact" },
+    ];
+  }
+  if (d.header) d.header.strip = { on: true, bg: "@accent", color: "@onaccent", close: false, text: `Preview made for ${name} by Webescapade · not their official website`, link: "Webescapade", href: SITE };
+
+  /* footer */
+  for (const e of d.footer?.els || []) {
+    if (e.t === "heading") e.c = escH(name);
+    else if (e.t === "social") { if (ig) e.c = { instagram: ig }; else e.c = {}; }
+    else if (e.t === "text" && /©/.test(String(e.c))) e.c = `Preview website made for ${escH(name)} by Webescapade. Not the official website.`;
+    else if (e.t === "text") e.c = escH([name, place].filter(Boolean).join(" · ")) + (hoursOk && copy.hours_text ? "<br>" + escH(str(copy.hours_text, 120)) : "");
+  }
+  if (d.footer && !ig) d.footer.els = d.footer.els.filter((e: any) => e.t !== "social");
+
+  /* page sections */
+  const page = d.pages[0];
+  page.sections = page.sections.filter((s: any) => !DROP_SECTIONS.has(s.id));
+  const S = (id: string) => page.sections.find((s: any) => s.id === id);
+
+  const hero = S("sc1688kok3c");
+  if (hero) {
+    hero.bg.images = photos.slice(0, 5);
+    setEl(hero, "ep6w8zkok3c", (e) => e.c = escH(kicker));
+    setEl(hero, "e84ef6pok3c", (e) => e.c = str(copy.hero_heading, 80).split(/<br\s*\/?>/i).map(escH).join("<br>"));
+    setEl(hero, "ebk891tok3c", (e) => e.c = escH(str(copy.hero_text, 220)));
+    if (hours) setEl(hero, "egpfrccok3b", (e) => { e.c.hours = hours; e.c.note = ""; }); else dropEl(hero, "egpfrccok3b");
+  }
+  setEl(S("sin9kn4ok3c"), "en73m0wok3c", (e) => { const t = (copy.ticker || []).map((x: string) => str(x, 30)).filter(Boolean).slice(0, 5); if (t.length) e.c.text = t.join("\n"); });
+  setEl(S("smse2yhok3c"), "e86vzv1ok3c", (e) => e.c = escH(str(copy.statement, 200)));
+
+  const kit = S("sot2qa6ok3c");
+  setEl(kit, "ecyez54ok3c", (e) => e.c = escH(str(copy.kitchen_label, 30) || "The kitchen"));
+  setEl(kit, "ey0ds6hok3c", (e) => e.c = escH(str(copy.kitchen_heading, 60)));
+  setEl(kit, "ev3b5uaok3c", (e) => e.c = { alt: name, src: ph(1) });
+  setEl(kit, "e4eavfyok3c", (e) => e.c = escH(str(copy.kitchen_text, 220)));
+
+  const gal = S("s8v44vjok3c");
+  if (gal) {
+    setEl(gal, "e44wrz7ok3c", (e) => e.c = escH(name));
+    setEl(gal, "elhmwuook3c", (e) => e.c = escH(str(copy.gallery_heading, 60)));
+    setEl(gal, "e1dd667ok3c", (e) => e.c = "Tap any photo to open it full screen, then swipe through them all.");
+    const imgs = gal.els.filter((e: any) => e.t === "image");
+    imgs.forEach((e: any, i: number) => { e.c = { alt: name, src: ph(i) }; });
+  }
+
+  const menuSec = S("s7jyxleok3e");
+  setEl(menuSec, "e9jski9ok3e", (e) => e.c = escH(str(copy.menu_heading, 40) || "Our menu"));
+  setEl(menuSec, "evzm5zxok3e", (e) => e.c = "Live menu");
+  setEl(menuSec, "eloxz50ok3e", (e) => e.c = { ...(e.c || {}), venue: p.demo });
+
+  const ord = S("ssrg9p6ok3f");
+  if (ord) {
+    setEl(ord, "ejwo5usok3f", (e) => { e.s = { ...(e.s || {}), href: p.guest }; });
+    setEl(ord, "epaytbl2ok3f", (e) => { e.s = { ...(e.s || {}), href: p.staff }; });
+    setEl(ord, "ee212e7ok3f", (e) => e.c = "Preview: payments use a sample checkout, nothing is charged.");
+    if (p.qr) setEl(ord, "evrcvlkok3f", (e) => e.c = { alt: "QR code: order and pay at Table 4", src: p.qr });
+    else { dropEl(ord, "evrcvlkok3f"); dropEl(ord, "epab7kpok3f"); dropEl(ord, "eqlcam1ok3f"); dropEl(ord, "ec446gmok3f"); }
+  }
+
+  const ben = S("sxlq974ok3d");
+  if (ben) {
+    setEl(ben, "er25kg7ok3d", (e) => e.c = escH(str(copy.bento_heading, 60)));
+    setEl(ben, "e6bfxotok3d", (e) => e.c = { alt: name, src: ph(2) });
+    setEl(ben, "e1f7jm0ok3d", (e) => e.c = { alt: name, src: ph(3) });
+    setEl(ben, "evwntw9ok3d", (e) => e.c = escH(str(copy.card1_title, 40)));
+    setEl(ben, "eckapy2ok3d", (e) => e.c = escH(str(copy.card1_text, 90)));
+    setEl(ben, "een4gbnok3d", (e) => e.c = escH(str(copy.card2_title, 40)));
+    setEl(ben, "ehwfudfok3d", (e) => e.c = escH(str(copy.card2_text, 90)));
+    setEl(ben, "eeshvsmok3d", (e) => e.c = escH(str(copy.card3_title, 50)));
+    setEl(ben, "eznz33zok3d", (e) => e.c = escH(str(copy.card3_text, 110)));
+  }
+
+  const hrs = S("sqxeze3ok3e");
+  if (hrs) {
+    if (hours) {
+      setEl(hrs, "es2r35jok3e", (e) => e.c = escH(str(copy.hours_text, 160)) + " The badge shows whether we’re open right now.");
+      setEl(hrs, "e2dbca4ok3e", (e) => { e.c.hours = hours; e.c.note = ""; });
+    } else page.sections = page.sections.filter((s: any) => s.id !== "sqxeze3ok3e");
+  }
+
+  for (const sec of page.sections) for (const e of sec.els || []) {
+    if (e.t === "loyalty" && e.c && typeof e.c === "object") { e.c.title = `The ${name} card`; e.c.icon = "⭐"; e.c.reward = "Something special on your 8th visit"; }
+  }
+
+  const con = S("sxmk9fiok3e");
+  if (con) {
+    const lines = [
+      v.address ? `<b>Address</b><br>${escH(v.address)}` : (place ? `<b>Where</b><br>${escH(place)}` : ""),
+      v.phone ? `<b>Phone</b> ${escH(v.phone)}` : "",
+      email ? `<b>Email</b> ${escH(email)}` : "",
+      website ? `<b>Website</b> ${escH(website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}` : "",
+    ].filter(Boolean);
+    setEl(con, "e0yetugok3e", (e) => e.c = lines.join("<br><br>") || escH(name));
+    if (ig) setEl(con, "eumkkopok3e", (e) => e.c = { instagram: ig }); else dropEl(con, "eumkkopok3e");
+    setEl(con, "eky86njok3e", (e) => e.c = { address: [v.address, v.suburb, "NSW"].filter(Boolean).join(", ") || name });
+  }
+  return { draft: d, hoursOk };
+}
+
+/* ---------- main ---------- */
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  try {
+    const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: SR, Authorization: req.headers.get("Authorization") || "" } });
+    const user = u.ok ? await u.json() : null;
+    if (!user?.id) return json({ error: "Please sign in first." }, 401);
+    if (!(await isAdmin(user.id))) return json({ error: "This tool is private." }, 403);
+    if (!AK) return json({ error: "ANTHROPIC_API_KEY is not set." }, 500);
+
+    const body = await req.json().catch(() => ({}));
+    if (body.action !== "make_site") return json({ error: "Unknown action" }, 400);
+    const vin = body.venue || {};
+    const v: Record<string, string> = {};
+    for (const k of ["business", "venue_type", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "summary"]) v[k] = str(vin[k], k === "summary" ? 600 : 200);
+    const name = str(v.business, 70);
+    if (!name) return json({ error: "Add the restaurant's name." }, 400);
+    const photos = Array.isArray(body.photos) ? body.photos.slice(0, 5) : [];
+    if (!photos.length) return json({ error: "Add at least one photo of the venue." }, 400);
+    const menuPhotos = Array.isArray(body.menu) ? body.menu.slice(0, 6) : [];
+    let demo = str(body.demo_slug, 60);
+    if (!demo && !menuPhotos.length) return json({ error: "Add a photo of their menu (or make the menu demo first)." }, 400);
+
+    // template + owner
+    const tplRows = await rest(`builder_sites?select=owner,draft&slug=eq.${TEMPLATE_SLUG}&limit=1`);
+    const tpl = tplRows?.[0];
+    if (!tpl?.draft) return json({ error: "The showcase template is missing." }, 500);
+    const owner = tpl.owner;
+
+    // 1) menu -> demo restaurant (or reuse), and the wording (in parallel)
+    let menu: any = null, items = 0, skipped = 0, tables: any[] = [];
+    const menuJob = (async () => {
+      if (demo) {
+        const vr = await rest(`rd_venues?select=id,slug,is_demo&slug=eq.${encodeURIComponent(demo)}&limit=1`);
+        if (!vr?.[0]?.is_demo) throw new Error("That demo restaurant wasn't found.");
+        tables = await rest(`rd_tables?select=label,token&venue_id=eq.${vr[0].id}&is_counter=eq.false&order=sort`);
+        const cats = await rest(`rd_categories?select=name,rd_items(name)&venue_id=eq.${vr[0].id}&order=sort`).catch(() => []);
+        menu = { categories: (cats || []).map((c: any) => ({ title: c.name, items: (c.rd_items || []).map((i: any) => ({ name: i.name })) })) };
+      } else {
+        menu = await readMenu(menuPhotos);
+        const r = await rest("rpc/rd_demo_create_from_menu", { method: "POST", body: JSON.stringify({ p_name: name, p_menu: menu }) });
+        demo = r.slug; items = r.items; skipped = r.skipped; tables = r.tables || [];
+      }
+    })();
+    // 2) upload the venue photos
+    const stamp = Date.now().toString(36);
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "venue";
+    const photoJob = Promise.all(photos.map((f: any, i: number) => upload(`${owner}/preview-${base}-${stamp}-${i + 1}.jpg`, b64(f.data), "image/jpeg")));
+    // the wording runs alongside the menu reading (it sees the menu photos itself) to keep the wait short
+    const copyJob = demo
+      ? menuJob.then(() => writeCopy(v, menu, photos, []))
+      : writeCopy(v, null, photos, menuPhotos);
+    const [, photoUrls, copy] = await Promise.all([menuJob, photoJob, copyJob]);
+
+    const t4 = tables.find((t: any) => String(t.label) === "4") || tables[0];
+    if (!t4) throw new Error("The demo restaurant has no tables.");
+    const guest = `${SITE}/Resto-order-test/table-order.html?v=${encodeURIComponent(demo)}&t=${encodeURIComponent(t4.token)}`;
+    const staff = `${SITE}/Resto-order-test/demo-staff.html?v=${encodeURIComponent(demo)}&mode=waiter`;
+
+    // 3) Table 4 QR code
+    let qr: string | null = null;
+    try {
+      const dataUrl: string = await QRCode.toDataURL(guest, { width: 600, margin: 2, errorCorrectionLevel: "M" });
+      qr = await upload(`${owner}/preview-${base}-${stamp}-qr.png`, b64(dataUrl), "image/png");
+    } catch (_) { qr = null; }
+
+    // 4) the website
+    const { draft, hoursOk } = buildDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], demo, guest, staff, qr });
+    let slug = `${base.slice(0, 32)}-preview`.replace(/-+/g, "-");
+    for (let i = 0; i < 5; i++) {
+      const ex = await rest(`builder_sites?select=id&slug=eq.${slug}&limit=1`);
+      if (!ex?.length) break;
+      slug = `${base.slice(0, 28)}-preview-${Math.random().toString(36).slice(2, 6)}`.replace(/-+/g, "-");
+    }
+    const now = new Date().toISOString();
+    try {
+      await rest("builder_sites", { method: "POST", body: JSON.stringify({ owner, slug, name: `${name} (preview)`, draft, published: draft, published_at: now }) });
+    } catch (e) {
+      const m = String((e as Error).message || e);
+      if (/limit/i.test(m)) throw new Error("The builder account is full (site limit reached). The menu demo was still made. Delete an old preview, or raise the limit.");
+      throw e;
+    }
+    const site_url = `${SITE}/sites/?s=${slug}`;
+
+    const snapId = str(body.snap_id, 60);
+    if (/^[0-9a-f-]{36}$/i.test(snapId)) {
+      await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ demo_slug: demo, site_slug: slug }) }).catch(() => null);
+    }
+    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk });
+  } catch (e) {
+    return json({ error: String((e as Error).message || e) }, 500);
+  }
+});

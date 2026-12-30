@@ -226,7 +226,7 @@ Deno.serve(async (req) => {
     const hasLoc = body.lat != null && body.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 
     if (action === "recent") {
-      const snaps = await rest("crm_venue_snaps?select=id,created_at,business,venue_type,suburb,phone,website,email,product,status,prospect_id,demo_slug&order=created_at.desc&limit=30");
+      const snaps = await rest("crm_venue_snaps?select=id,created_at,business,venue_type,suburb,phone,website,email,product,status,prospect_id,demo_slug,site_slug&order=created_at.desc&limit=30");
       return json({ snaps });
     }
 

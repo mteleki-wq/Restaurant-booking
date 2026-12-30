@@ -236,3 +236,7 @@ grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authent
 --     tables Counter + 1–8. Dishes without a price are skipped. Service role only.
 --   Edge function: CRM/supabase/venue-snap/index.ts (actions lookup, save, recent, make_demo).
 -- ---------------------------------------------------------------------------
+--   crm_venue_snaps.site_slug (migration crm_venue_snaps_site_slug): website preview made from the snap.
+--   Edge function CRM/supabase/venue-preview/index.ts (make_site): menu demo + copy of steak-house-showcase
+--     filled in for the venue (their photos, AI wording, live menu -> demo, Table 4 QR), noindex, preview banner,
+--     owned by the showcase owner, published at webescapade.com/sites/?s=<name>-preview.

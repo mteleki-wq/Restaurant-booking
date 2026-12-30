@@ -167,10 +167,20 @@ textarea{resize:vertical;min-height:46px}
 
     <!-- demo from their menu -->
     <div class="card" id="demoCard">
-      <h2>🍽️ Their menu on your phone</h2>
-      <p class="hint" style="margin-top:0">Photograph their menu (window, board or takeaway flyer). We make a demo restaurant with their own dishes and prices: guests order and pay at the table, plus waiter and kitchen screens. Sample payments only, no money is taken.</p>
+      <h2>🍽️ Their menu &amp; website</h2>
+      <p class="hint" style="margin-top:0">Photograph their menu (window, board or flyer) and we make a demo restaurant with their own dishes: guests order and pay at the table, plus waiter and kitchen screens. Add a few photos of the venue and we also build a <b>preview of their website</b> in your Site Builder. Sample payments only, no money is taken.</p>
       <div id="demoForm">
         <label class="l" for="dName">Restaurant name</label><input type="text" id="dName" placeholder="e.g. Restaurant Santino">
+        <label class="l" for="dSub">Suburb</label><input type="text" id="dSub" placeholder="e.g. Wollongong">
+        <label class="l">Venue photos <span style="text-transform:none;letter-spacing:0">(for the website: front, inside, dishes · up to 5)</span></label>
+        <div class="row">
+          <button class="btn" id="vCamBtn" type="button">📷 Venue photo</button>
+          <button class="btn" id="vPickBtn" type="button">🖼️ From photos</button>
+        </div>
+        <input type="file" id="vfCam" accept="image/*" capture="environment" class="hide">
+        <input type="file" id="vfPick" accept="image/*" multiple class="hide">
+        <div class="thumbs" id="vThumbs"></div>
+        <label class="l">Menu photos</label>
         <div class="row" style="margin-top:12px">
           <button class="btn" id="dCamBtn">📷 Menu photo</button>
           <button class="btn" id="dPickBtn">🖼️ From photos</button>
@@ -179,12 +189,23 @@ textarea{resize:vertical;min-height:46px}
         <input type="file" id="dfPick" accept="image/*" multiple class="hide">
         <div class="thumbs" id="dThumbs"></div>
         <p class="hint">Up to 6 photos, straight on and close enough to read the prices. Dishes without a price are left out.</p>
-        <div style="margin-top:12px"><button class="btn pri" id="dMakeBtn" disabled>✨ Make the demo</button></div>
+        <div style="margin-top:12px"><button class="btn pri" id="dSiteBtn" disabled>🌐 Website + menu demo</button></div>
+        <div style="margin-top:8px"><button class="btn" id="dMakeBtn" disabled>✨ Menu demo only</button></div>
         <div class="status" id="dSt"></div>
       </div>
       <div id="demoOut" class="hide">
         <div class="note ok" id="dMsg" style="margin-top:0"></div>
-        <p class="cen hint" style="margin:12px 0 0">Let them scan it: they're a guest at <b>Table 4</b></p>
+        <div id="siteOut" class="hide">
+          <p class="cen hint" style="margin:12px 0 0">Their website preview: let them scan it</p>
+          <div class="qr" id="sQr"></div>
+          <div class="links">
+            <a class="btn pri" id="sOpen" target="_blank" rel="noopener">🌐 Open their website preview</a>
+            <button class="btn" id="sCopy" type="button">🔗 Copy the website link</button>
+            <a class="btn" href="https://webescapade.com/builder/" target="_blank" rel="noopener">✏️ Edit it in the Site Builder</a>
+          </div>
+          <p class="hint" id="sNote"></p>
+        </div>
+        <p class="cen hint" style="margin:14px 0 0">Order &amp; pay demo: they're a guest at <b>Table 4</b></p>
         <div class="qr" id="dQr"></div>
         <div class="links">
           <a class="btn pri" id="dGuest" target="_blank" rel="noopener">📱 Open as the guest (Table 4)</a>
@@ -359,7 +380,7 @@ $('#saveBtn').onclick = async () => {
       : j.already_in_crm ? 'ℹ️ <b>' + esc(v.business) + '</b> was already in your CRM, so nothing changed there. The snap is saved in your list.'
       : '📞 <b>' + esc(v.business) + '</b> is on your call list (no published email).';
     $('#resCard').classList.add('hide'); $('#doneCard').classList.remove('hide');
-    lastSnap = { id: j.snap_id, name: v.business };
+    lastSnap = { id: j.snap_id, name: v.business, venue: v, photos: files.slice() };
     reset(false); loadRecent();
   } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
   btn.disabled = false;
@@ -383,7 +404,7 @@ async function loadRecent(){
       const d = new Date(r.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
       return '<div class="it"><div class="h"><b>' + esc(r.business) + '</b><span class="st ' + esc(r.status) + '">' + esc(STL[r.status] || r.status) + '</span></div>' +
         '<div class="meta">' + [r.venue_type, r.suburb, d].filter(Boolean).map(esc).join(' · ') + (r.email ? '<br>' + esc(r.email) : '') + '</div>' +
-        ((ph || w || r.demo_slug) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + (r.demo_slug ? '<a href="' + SITE + 'demo-staff.html?v=' + encodeURIComponent(r.demo_slug) + '" target="_blank" rel="noopener">🍽️ Their demo</a>' : '') + '</div>' : '') +
+        ((ph || w || r.demo_slug || r.site_slug) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + (r.demo_slug ? '<a href="' + SITE + 'demo-staff.html?v=' + encodeURIComponent(r.demo_slug) + '" target="_blank" rel="noopener">🍽️ Their demo</a>' : '') + (r.site_slug ? '<a href="https://webescapade.com/sites/?s=' + encodeURIComponent(r.site_slug) + '" target="_blank" rel="noopener">🌐 Their website</a>' : '') + '</div>' : '') +
         '</div>';
     }).join('') : '<p class="hint">Nothing yet. Your snaps will show here.</p>';
   } catch (e){ $('#recent').innerHTML = '<p class="status bad">' + esc(e.message) + '</p>'; }
@@ -392,7 +413,7 @@ $('#refBtn').onclick = loadRecent;
 
 /* ---------- demo from their menu ---------- */
 const SITE = 'https://webescapade.com/Resto-order-test/';
-let dFiles = [], dSnap = null, dLink = '';
+let dFiles = [], vFiles = [], dSnap = null, dLink = '', sLink = '', lastDemo = null;
 async function dAdd(list){
   for (const f of Array.from(list || [])){
     if (dFiles.length >= 6){ toast('Up to 6 menu photos'); break; }
@@ -402,15 +423,33 @@ async function dAdd(list){
 }
 function dDraw(){
   $('#dThumbs').innerHTML = dFiles.map((f, i) => `<div class="th"><img src="${f.url}" alt=""><button data-i="${i}" aria-label="Remove">×</button></div>`).join('');
+  $('#vThumbs').innerHTML = vFiles.map((f, i) => `<div class="th"><img src="${f.url}" alt=""><button data-i="${i}" aria-label="Remove">×</button></div>`).join('');
+  const sameDemo = lastDemo && lastDemo.name === $('#dName').value.trim();
   $('#dMakeBtn').disabled = !dFiles.length;
+  $('#dSiteBtn').disabled = !vFiles.length || !(dFiles.length || sameDemo);
 }
+async function vAdd(list){
+  for (const f of Array.from(list || [])){
+    if (vFiles.length >= 5){ toast('Up to 5 venue photos'); break; }
+    try { vFiles.push(await shrink(f)); } catch (e){ toast(e.message); }
+  }
+  dDraw();
+}
+$('#vThumbs').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b){ vFiles.splice(+b.dataset.i, 1); dDraw(); } };
+$('#vCamBtn').onclick = () => $('#vfCam').click();
+$('#vPickBtn').onclick = () => $('#vfPick').click();
+$('#vfCam').onchange = (e) => { vAdd(e.target.files); e.target.value = ''; };
+$('#vfPick').onchange = (e) => { vAdd(e.target.files); e.target.value = ''; };
+$('#dName').oninput = dDraw;
 $('#dThumbs').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b){ dFiles.splice(+b.dataset.i, 1); dDraw(); } };
 $('#dCamBtn').onclick = () => $('#dfCam').click();
 $('#dPickBtn').onclick = () => $('#dfPick').click();
 $('#dfCam').onchange = (e) => { dAdd(e.target.files); e.target.value = ''; };
 $('#dfPick').onchange = (e) => { dAdd(e.target.files); e.target.value = ''; };
+$('#toDemoBtn').textContent = '🌐 Make their website & menu demo';
 $('#toDemoBtn').onclick = () => {
-  dSnap = lastSnap; if (lastSnap) $('#dName').value = lastSnap.name || '';
+  dSnap = lastSnap;
+  if (lastSnap){ $('#dName').value = lastSnap.name || ''; $('#dSub').value = (lastSnap.venue && lastSnap.venue.suburb) || ''; vFiles = (lastSnap.photos || []).slice(0, 5); dDraw(); }
   $('#demoOut').classList.add('hide'); $('#demoForm').classList.remove('hide');
   $('#demoCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
@@ -424,6 +463,8 @@ $('#dMakeBtn').onclick = async () => {
     const t4 = (j.tables || []).find((t) => t.label === '4') || (j.tables || [])[0];
     dLink = SITE + 'table-order.html?v=' + encodeURIComponent(j.slug) + '&t=' + encodeURIComponent(t4.token);
     $('#dMsg').innerHTML = '✅ <b>' + esc(j.name) + '</b> is ready with ' + j.items + ' dish' + (j.items === 1 ? '' : 'es') + (j.skipped ? ' (' + j.skipped + ' without a price left out)' : '') + '.';
+    lastDemo = { name, slug: j.slug };
+    $('#siteOut').classList.add('hide');
     $('#dGuest').href = dLink;
     $('#dStaff').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.slug) + '&mode=tables';
     $('#dKds').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.slug) + '&mode=kitchen';
@@ -431,12 +472,48 @@ $('#dMakeBtn').onclick = async () => {
     if (window.QRCode) new QRCode(q, { text: dLink, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
     else q.innerHTML = '<p style="color:#333;font-size:13px;margin:0">QR not available. Use the links below.</p>';
     $('#demoForm').classList.add('hide'); $('#demoOut').classList.remove('hide'); st.textContent = '';
-    dFiles = []; dDraw(); dSnap = null; loadRecent();
+    dFiles = []; dDraw(); loadRecent();
   } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
   btn.disabled = !dFiles.length;
 };
+
+/* website preview (menu demo + a copy of the showcase site filled in for them) */
+const PREVIEW_FN = SB_URL + '/functions/v1/venue-preview';
+$('#dSiteBtn').onclick = async () => {
+  const st = $('#dSt'), btn = $('#dSiteBtn'), name = $('#dName').value.trim();
+  if (!name){ st.className = 'status bad'; st.textContent = 'Add the restaurant name.'; return; }
+  const sv = (dSnap && dSnap.venue && dSnap.name === name) ? dSnap.venue : {};
+  const venue = Object.assign({}, sv, { business: name, suburb: $('#dSub').value.trim() || sv.suburb || '' });
+  const reuse = (!dFiles.length && lastDemo && lastDemo.name === name) ? lastDemo.slug : '';
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading the menu, writing their pages and building the website… (about 1–2 minutes)';
+  btn.disabled = true; $('#dMakeBtn').disabled = true;
+  try {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) throw new Error('Signed out. Please sign in again.');
+    const r = await fetch(PREVIEW_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token },
+      body: JSON.stringify({ action: 'make_site', venue, photos: vFiles.map((f) => ({ type: f.type, data: f.data })), menu: dFiles.map((f) => ({ type: f.type, data: f.data })), demo_slug: reuse, snap_id: dSnap && dSnap.id }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+    lastDemo = { name, slug: j.demo_slug };
+    dLink = j.guest_url; sLink = j.site_url;
+    $('#dMsg').innerHTML = '✅ <b>' + esc(name) + '</b>: website preview and menu demo are ready' + (j.items ? ' (' + j.items + ' dishes' + (j.skipped ? ', ' + j.skipped + ' without a price left out' : '') + ')' : '') + '.';
+    $('#sOpen').href = sLink;
+    $('#sNote').textContent = (j.hours_known ? '' : 'No opening hours were readable, so the hours section is left out. ') + 'It\u2019s hidden from Google and shows a “Preview made for ' + name + ' by Webescapade” banner.';
+    const sq = $('#sQr'); sq.innerHTML = '';
+    if (window.QRCode) new QRCode(sq, { text: sLink, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
+    $('#dGuest').href = dLink;
+    $('#dStaff').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.demo_slug) + '&mode=tables';
+    $('#dKds').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.demo_slug) + '&mode=kitchen';
+    const q = $('#dQr'); q.innerHTML = '';
+    if (window.QRCode) new QRCode(q, { text: dLink, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
+    $('#siteOut').classList.remove('hide');
+    $('#demoForm').classList.add('hide'); $('#demoOut').classList.remove('hide'); st.textContent = '';
+    dFiles = []; vFiles = []; dDraw(); loadRecent();
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; dDraw(); }
+};
+$('#sCopy').onclick = async () => { try { await navigator.clipboard.writeText(sLink); toast('Website link copied'); } catch (_){ prompt('Copy this link', sLink); } };
 $('#dCopy').onclick = async () => { try { await navigator.clipboard.writeText(dLink); toast('Guest link copied'); } catch (_){ prompt('Copy this link', dLink); } };
-$('#dAgain').onclick = () => { $('#dName').value = ''; $('#demoOut').classList.add('hide'); $('#demoForm').classList.remove('hide'); };
+$('#dAgain').onclick = () => { $('#dName').value = ''; $('#dSub').value = ''; dSnap = null; lastDemo = null; vFiles = []; dFiles = []; dDraw(); $('#demoOut').classList.add('hide'); $('#demoForm').classList.remove('hide'); };
 
 boot();
 })();
