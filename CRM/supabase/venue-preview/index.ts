@@ -41,11 +41,12 @@ async function rest(path: string, init: RequestInit = {}) {
 }
 async function isAdmin(uid: string) {
   const id = encodeURIComponent(uid);
-  const [a, b] = await Promise.all([
+  const [a, b, c] = await Promise.all([
     rest(`platform_admins?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
     rest(`rd_platform_admins?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
+    rest(`crm_tool_users?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
   ]);
-  return (a || []).length > 0 || (b || []).length > 0;
+  return (a || []).length > 0 || (b || []).length > 0 || (c || []).length > 0;
 }
 async function upload(path: string, bytes: Uint8Array, type: string) {
   const r = await fetch(`${SB}/storage/v1/object/builder-media/${path}`, {
@@ -318,13 +319,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
+    // read the whole upload first, so a refusal is answered cleanly (not a dropped connection)
+    const body = await req.json().catch(() => ({}));
     const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: SR, Authorization: req.headers.get("Authorization") || "" } });
     const user = u.ok ? await u.json() : null;
     if (!user?.id) return json({ error: "Please sign in first." }, 401);
-    if (!(await isAdmin(user.id))) return json({ error: "This tool is private." }, 403);
+    if (!(await isAdmin(user.id))) return json({ error: `This tool is private. You're signed in as ${user.email || "another account"}: sign out and use your Webescapade admin login.` }, 403);
     if (!AK) return json({ error: "ANTHROPIC_API_KEY is not set." }, 500);
 
-    const body = await req.json().catch(() => ({}));
     if (body.action !== "make_site") return json({ error: "Unknown action" }, 400);
     const vin = body.venue || {};
     const v: Record<string, string> = {};

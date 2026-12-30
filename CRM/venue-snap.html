@@ -243,6 +243,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const EMAIL_RE = /^[^\s@,;()"<>]+@[^\s@,;()"<>]+\.[^\s@,;()"<>]{2,}$/;
+const DROP = 'The connection dropped before the answer came back (weak signal, or it took too long). Check your signal and try again. Anything already made shows under Recent snaps.';
 let toastT; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 
 /* ---------- sign in ---------- */
@@ -265,7 +266,9 @@ $('#outBtn').onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(
 async function call(payload){
   const { data } = await sb.auth.getSession();
   if (!data.session) throw new Error('Signed out. Please sign in again.');
-  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify(payload) });
+  let r;
+  try { r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify(payload) }); }
+  catch (e){ throw new Error(DROP); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
   return j;
@@ -501,7 +504,7 @@ $('#dSiteBtn').onclick = async () => {
     const { data } = await sb.auth.getSession();
     if (!data.session) throw new Error('Signed out. Please sign in again.');
     const r = await fetch(PREVIEW_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token },
-      body: JSON.stringify({ action: 'make_site', venue, photos: vFiles.map((f) => ({ type: f.type, data: f.data })), menu: dFiles.map((f) => ({ type: f.type, data: f.data })), demo_slug: reuse, snap_id: dSnap && dSnap.id }) });
+      body: JSON.stringify({ action: 'make_site', venue, photos: vFiles.map((f) => ({ type: f.type, data: f.data })), menu: dFiles.map((f) => ({ type: f.type, data: f.data })), demo_slug: reuse, snap_id: dSnap && dSnap.id }) }).catch(() => { throw new Error(DROP); });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
     lastDemo = { name, slug: j.demo_slug };

@@ -44,11 +44,12 @@ async function rest(path: string, init: RequestInit = {}) {
 
 async function isAdmin(uid: string) {
   const id = encodeURIComponent(uid);
-  const [a, b] = await Promise.all([
+  const [a, b, c] = await Promise.all([
     rest(`platform_admins?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
     rest(`rd_platform_admins?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
+    rest(`crm_tool_users?select=user_id&user_id=eq.${id}&limit=1`).catch(() => []),
   ]);
-  return (a || []).length > 0 || (b || []).length > 0;
+  return (a || []).length > 0 || (b || []).length > 0 || (c || []).length > 0;
 }
 
 /* ---------- where was the photo taken (OpenStreetMap, free) ---------- */
@@ -319,7 +320,7 @@ Deno.serve(async (req) => {
       const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: SR, Authorization: req.headers.get("Authorization") || "" } });
       const user = u.ok ? await u.json() : null;
       if (!user?.id) return json({ error: action === "college_lookup" ? "Wrong key, or no key set." : "Please sign in first." }, 401);
-      if (!(await isAdmin(user.id))) return json({ error: "This tool is private." }, 403);
+      if (!(await isAdmin(user.id))) return json({ error: `This tool is private. You're signed in as ${user.email || "another account"}: sign out and use your Webescapade admin login.` }, 403);
       me = String(user.email || user.id).toLowerCase();
     }
     const lat = Number(body.lat), lng = Number(body.lng);
