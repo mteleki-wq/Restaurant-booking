@@ -139,8 +139,8 @@ const COPY_TOOL = {
       gallery_heading: { type: "string", description: "3–6 words." },
       menu_heading: { type: "string", description: "e.g. 'Our menu' or 'Today’s menu'." },
       bento_heading: { type: "string", description: "3–5 words." },
-      card1_title: { type: "string" }, card1_text: { type: "string", description: "Short line." },
-      card2_title: { type: "string", description: "e.g. from opening days ('6 days') or a menu highlight." }, card2_text: { type: "string" },
+      card1_title: { type: "string", description: "1–2 words, at most 14 characters, e.g. 'Coffee first'." }, card1_text: { type: "string", description: "Short line." },
+      card2_title: { type: "string", description: "Very short, at most 9 characters, e.g. '7 days', 'All day', 'Takeaway'. It sits in a small box in big type." }, card2_text: { type: "string" },
       card3_title: { type: "string", description: "e.g. 'Groups and celebrations' (only if plausible) or 'Takeaway'." }, card3_text: { type: "string" },
       description: { type: "string", description: "One-sentence site description (for search/social preview)." },
       hours_known: { type: "boolean", description: "True only if opening hours are clearly readable in the photos or given." },
@@ -280,7 +280,7 @@ function buildDraft(tpl: any, p: {
     setEl(ben, "e1f7jm0ok3d", (e) => e.c = { alt: name, src: ph(3) });
     setEl(ben, "evwntw9ok3d", (e) => e.c = escH(str(copy.card1_title, 40)));
     setEl(ben, "eckapy2ok3d", (e) => e.c = escH(str(copy.card1_text, 90)));
-    setEl(ben, "een4gbnok3d", (e) => e.c = escH(str(copy.card2_title, 40)));
+    setEl(ben, "een4gbnok3d", (e) => { const t = str(copy.card2_title, 40); e.c = escH(t.length > 10 ? "Every day" : t); });
     setEl(ben, "ehwfudfok3d", (e) => e.c = escH(str(copy.card2_text, 90)));
     setEl(ben, "eeshvsmok3d", (e) => e.c = escH(str(copy.card3_title, 50)));
     setEl(ben, "eznz33zok3d", (e) => e.c = escH(str(copy.card3_text, 110)));
