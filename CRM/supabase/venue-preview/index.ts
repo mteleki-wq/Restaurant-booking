@@ -6,9 +6,9 @@
 // POST (signed-in Supabase session; user must be in platform_admins or rd_platform_admins):
 //   { action:"make_site", venue:{business, venue_type, address, suburb, phone, website, email, email_source, instagram, summary},
 //     photos:[{type,data}] (venue, 1-5), menu:[{type,data}] (0-6), demo_slug?, snap_id? }
-//     look?: modern | fresh | classic | bold (default modern)
+//     look?: modern | fresh | classic | bold (default modern); nav?: morph | curtain | cards | island (default morph)
 //   -> { ok, site_slug, site_url, demo_slug, guest_url, items, skipped, hours_known, look }
-//   { action:"restyle", site_slug, look } -> { ok, site_url }   ("Try another look", no AI)
+//   { action:"restyle", site_slug, look?, nav? } -> { ok, site_url, look, nav }   ("Try another look", no AI)
 // Secrets: ANTHROPIC_API_KEY. Optional: VENUE_SNAP_MODEL.
 
 import QRCode from "npm:qrcode@1.5.4";
@@ -40,7 +40,6 @@ const LOOKS: Record<string, any> = {
     },
     "palette": "noir",
     "nav": {
-      "style": "tabs",
       "look": "glass",
       "mobile": "sheet",
       "icons": false
@@ -65,7 +64,6 @@ const LOOKS: Record<string, any> = {
     },
     "palette": "sage",
     "nav": {
-      "style": "pill",
       "look": "minimal",
       "mobile": "sheet",
       "icons": false
@@ -90,11 +88,9 @@ const LOOKS: Record<string, any> = {
     },
     "palette": "claret",
     "nav": {
-      "style": "split",
       "look": "boutique",
       "mobile": "drawer",
-      "icons": false,
-      "split": 3
+      "icons": false
     },
     "scrollBg": "rgba(58,22,28,.95)",
     "dropBg": "#3a161c"
@@ -116,7 +112,6 @@ const LOOKS: Record<string, any> = {
     },
     "palette": "sunset",
     "nav": {
-      "style": "pill",
       "look": "bold",
       "mobile": "dock",
       "icons": true
@@ -155,7 +150,7 @@ function applyLook(src: any, key: string) {
   }
   const nav = (d.header?.els || []).find((e: any) => e.t === "nav");
   if (nav) {
-    for (const k of ["style", "look", "mobile", "icons", "split"]) delete nav.c[k];
+    for (const k of ["look", "mobile", "icons"]) delete nav.c[k];
     Object.assign(nav.c, L.nav);
     nav.s = { ...(nav.s || {}), dropBg: L.dropBg };
   }
@@ -163,6 +158,57 @@ function applyLook(src: any, key: string) {
   d.settings = d.settings || {};
   d.settings.preview = { ...(d.settings.preview || {}), look: LOOKS[key] ? key : "modern" };
   return d;
+}
+
+// Four menu bars, chosen separately from the look. Their drop-downs show the venue's menu sections with photos.
+const NAVS: Record<string, string> = { morph: "Morphing dropdown", curtain: "Full-width curtain", cards: "Photo card row", island: "Floating island" };
+type Cat = { title: string; dishes: string[] };
+function navItems(d: any, cats: Cat[], v: Record<string, string>) {
+  const photos: string[] = (d.pages?.[0]?.sections || []).find((x: any) => x.id === "sc1688kok3c")?.bg?.images || [];
+  const ph = (i: number) => (photos.length ? photos[i % photos.length] : "");
+  const ids = new Set((d.pages?.[0]?.sections || []).map((x: any) => x.anchor || x.id));
+  const has = (a: string) => ids.has(a) || JSON.stringify(d.pages?.[0]?.sections || []).includes(`"anchor":"${a}"`);
+  const menuKids = cats.filter((c) => c.title).slice(0, 4).map((c, i) => ({
+    label: c.title.slice(0, 40), href: "#menu", img: ph(i + 1),
+    desc: c.dishes.slice(0, 3).join(", ").slice(0, 70),
+  }));
+  const phone = (v.phone || "").replace(/[^\d+]/g, "");
+  const items: any[] = [
+    { href: "page:", icon: "home", label: "Home" },
+    { href: "#menu", icon: "menu", label: "Menu", kids: menuKids.length ? menuKids : [{ label: "Our menu", href: "#menu", desc: "Dishes and prices", img: ph(1) }],
+      promo: "Order and pay at your table", promoTag: "From your phone", promoHref: "#order", promoImg: ph(0) },
+    { href: "#order", icon: "bag", label: "Order", kids: [
+      { label: "Order at the table", href: "#order", icon: "bag", desc: "Scan the QR code, order and pay from your phone", img: ph(2) },
+      { label: "See the menu", href: "#menu", icon: "menu", desc: "Everything we serve, with prices", img: ph(3) },
+    ] },
+    { href: "#gallery", icon: "image", label: "Gallery" },
+    { href: "#book", icon: "cal", label: "Book" },
+    { href: "#contact", icon: "pin", label: "Contact", kids: [
+      { label: "Find us", href: "#contact", icon: "pin", desc: [v.address, v.suburb].filter(Boolean).join(", ").slice(0, 70) || "Address and map", img: ph(4) },
+      ...(phone ? [{ label: "Call us", href: "tel:" + phone, icon: "phone", desc: v.phone, img: ph(5) }] : []),
+    ] },
+  ];
+  return items.filter((it) => it.href === "page:" || has(it.href.slice(1)) || it.href === "#menu");
+}
+function applyNav(src: any, key: string, cats: Cat[] | null, v: Record<string, string>) {
+  const d = JSON.parse(JSON.stringify(src));
+  const nav = (d.header?.els || []).find((e: any) => e.t === "nav");
+  if (!nav || !NAVS[key]) return d;
+  delete nav.c.split;
+  nav.c.style = key;
+  nav.c.hover = true;
+  if (cats) nav.c.items = navItems(d, cats, v);
+  d.settings = d.settings || {};
+  d.settings.preview = { ...(d.settings.preview || {}), nav: key };
+  return d;
+}
+// the venue's menu sections and a few dish names, from the demo restaurant
+async function menuCats(demo: string): Promise<Cat[]> {
+  if (!demo) return [];
+  const vr = await rest(`rd_venues?select=id&slug=eq.${encodeURIComponent(demo)}&limit=1`).catch(() => []);
+  if (!vr?.[0]) return [];
+  const cats = await rest(`rd_categories?select=name,sort,rd_items(name,sort)&venue_id=eq.${vr[0].id}&order=sort`).catch(() => []);
+  return (cats || []).map((c: any) => ({ title: String(c.name || ""), dishes: (c.rd_items || []).sort((a: any, b: any) => (a.sort ?? 0) - (b.sort ?? 0)).map((i: any) => String(i.name || "")) })).filter((c: Cat) => c.dishes.length);
 }
 
 const CORS = {
@@ -488,17 +534,27 @@ Deno.serve(async (req) => {
     if (body.action === "restyle") {
       // "Try another look": change colours, fonts and menu bar of an existing preview, in place (no AI)
       const sslug = str(body.site_slug, 60).toLowerCase().replace(/[^a-z0-9-]/g, "");
-      const lk = String(body.look || "");
-      if (!sslug || !LOOKS[lk]) return json({ error: "Choose a look." }, 400);
+      const lk = LOOKS[String(body.look || "")] ? String(body.look) : "";
+      const nk = NAVS[String(body.nav || "")] ? String(body.nav) : "";
+      if (!sslug || (!lk && !nk)) return json({ error: "Choose a look or a menu bar." }, 400);
       const rows = await rest(`builder_sites?select=id,draft,published&slug=eq.${sslug}&limit=1`);
       const row = rows?.[0];
       if (!row?.draft?.settings?.preview) return json({ error: "That isn't a preview website." }, 400);
-      const nd = applyLook(row.draft, lk), np = row.published ? applyLook(row.published, lk) : null;
+      let cats: Cat[] | null = null, vv: Record<string, string> = {};
+      if (nk) {
+        const lm = (row.draft.pages?.[0]?.sections || []).flatMap((x: any) => x.els || []).find((e: any) => e.t === "livemenu");
+        cats = await menuCats(String(lm?.c?.venue || ""));
+        const b = row.draft.settings?.biz || {};
+        vv = { phone: b.phone || "", address: b.street || "", suburb: b.suburb || "" };
+      }
+      const fix = (x: any) => { let y = x; if (lk) y = applyLook(y, lk); if (nk) y = applyNav(y, nk, cats, vv); return y; };
+      const nd = fix(row.draft), np = row.published ? fix(row.published) : null;
       await rest(`builder_sites?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ draft: nd, ...(np ? { published: np, published_at: new Date().toISOString() } : {}) }) });
-      return json({ ok: true, site_slug: sslug, look: lk, site_url: `${SITE}/sites/?s=${sslug}` });
+      return json({ ok: true, site_slug: sslug, look: nd.settings.preview.look || "modern", nav: nd.settings.preview.nav || "", site_url: `${SITE}/sites/?s=${sslug}` });
     }
     if (body.action !== "make_site") return json({ error: "Unknown action" }, 400);
     const look = LOOKS[String(body.look || "")] ? String(body.look) : "modern";
+    const navKey = NAVS[String(body.nav || "")] ? String(body.nav) : "morph";
     const vin = body.venue || {};
     const v: Record<string, string> = {};
     for (const k of ["business", "venue_type", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "summary"]) v[k] = str(vin[k], k === "summary" ? 600 : 200);
@@ -555,7 +611,8 @@ Deno.serve(async (req) => {
 
     // 4) the website
     const built = buildDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], demo, guest, staff, qr });
-    const draft = applyLook(built.draft, look);
+    const cats: Cat[] = (menu?.categories || []).map((c: any) => ({ title: str(c.title, 40), dishes: (c.items || []).map((i: any) => str(i.name, 40)).filter(Boolean) })).filter((c: Cat) => c.dishes.length);
+    const draft = applyNav(applyLook(built.draft, look), navKey, cats, v);
     const hoursOk = built.hoursOk;
     let slug = `${base.slice(0, 32)}-preview`.replace(/-+/g, "-");
     for (let i = 0; i < 5; i++) {
@@ -577,7 +634,7 @@ Deno.serve(async (req) => {
     if (/^[0-9a-f-]{36}$/i.test(snapId)) {
       await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ demo_slug: demo, site_slug: slug }) }).catch(() => null);
     }
-    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look });
+    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look, nav: navKey });
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);
   }
