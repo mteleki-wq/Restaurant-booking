@@ -12,6 +12,7 @@
 //   { action:"update_about", site_slug, about?, hours_text?, highlights? } -> { ok, site_url, hours_added }   (rewrites the About wording)
 //   venue may also carry about, highlights, hours_text (from the lookup, edited by Marc) for make_site
 //   look "own" + own:{accent, accent2} (picked from the venue photos on the phone) = "Their colours"
+//   gallery?: grid | even | feature | slides | story (how the photos are shown; restyle takes it too)
 //   { action:"stats", slugs:[] } -> { stats:{slug:{views,last_view,interested}}, interested:[...] }
 //   { action:"tidy_list", days? } -> { used, max, old:[{slug,name,created_at}] }   (previews older than N days, nobody said yes)
 //   { action:"delete_preview", site_slug } -> removes one preview website (Marc confirms in the tool)
@@ -235,6 +236,82 @@ function applyNav(src: any, key: string, cats: Cat[] | null, v: Record<string, s
   d.settings.preview = { ...(d.settings.preview || {}), nav: key };
   return d;
 }
+// Five ways to show the photos in the gallery section (s8v44vjok3c). The heading stays; only the photos change.
+const GALLERIES: Record<string, string> = { grid: "Photo grid", even: "Even grid", feature: "Big photo + strip", slides: "Gliding cards", story: "Scroll story" };
+const GAL_SEC = "s8v44vjok3c";
+const gid = (k: string, i: number) => `eg${k.slice(0, 3)}${i}pv`;
+function galPhotos(d: any): string[] {
+  const secs = d.pages?.[0]?.sections || [];
+  const hero: string[] = secs.find((x: any) => x.id === "sc1688kok3c")?.bg?.images || [];
+  const gal = secs.find((x: any) => x.id === GAL_SEC);
+  const fromGal: string[] = [];
+  for (const e of gal?.els || []) {
+    if (e.t === "image" && e.c?.src) fromGal.push(e.c.src);
+    if ((e.t === "slides" || e.t === "story") && Array.isArray(e.c?.items)) for (const it of e.c.items) if (it.img) fromGal.push(it.img);
+  }
+  return [...new Set([...hero, ...fromGal].filter((u) => typeof u === "string" && /^https:\/\//.test(u)))].slice(0, 6);
+}
+function applyGallery(src: any, key: string, tplDraft: any, cats: Cat[]) {
+  const d = JSON.parse(JSON.stringify(src));
+  const sec = (d.pages?.[0]?.sections || []).find((x: any) => x.id === GAL_SEC);
+  if (!sec || !GALLERIES[key]) return d;
+  const photos = galPhotos(d);
+  if (!photos.length) return d;
+  const name = str(d.settings?.preview?.for || d.name, 70);
+  const ph = (i: number) => photos[i % photos.length];
+  const keep = (sec.els || []).filter((e: any) => e.t !== "image" && e.t !== "slides" && e.t !== "story");
+  const img = (id: string, x: number, y: number, w: number, h: number, i: number, hover: string, anim: string, delay: number) =>
+    ({ id, t: "image", x, y, w, h, z: 2, m: null, a: { type: anim, dur: 1, delay }, s: { lb: true, hover, radius: 20 }, c: { alt: name, src: ph(i) } });
+  // captions for the cards and the story: their menu sections first, then plain lines that are true for every preview
+  const PLAIN = [
+    { title: "Come in", text: `${name}: pull up a seat.` },
+    { title: "Order from your table", text: "Scan the QR code, order and pay from your phone." },
+    { title: "Book ahead", text: "Pick a time online in a few taps." },
+    { title: "Take it with you", text: "Order ahead and pick it up on your way." },
+    { title: "See you soon", text: "Find us, call us or book on this page." },
+  ];
+  const cap = (i: number) => cats[i] ? { title: cats[i].title.slice(0, 40), text: cats[i].dishes.slice(0, 3).join(", ").slice(0, 90) } : PLAIN[(i - cats.length + PLAIN.length * 3) % PLAIN.length];
+  let els: any[] = [], h = 1060;
+  if (key === "grid") {
+    // the showcase's own mixed grid, with its reveal animations and hover effects
+    const tSec = (tplDraft?.pages?.[0]?.sections || []).find((x: any) => x.id === GAL_SEC);
+    els = (tSec?.els || []).filter((e: any) => e.t === "image").map((e: any, i: number) => ({ ...JSON.parse(JSON.stringify(e)), c: { alt: name, src: ph(i) } }));
+    h = tSec?.h || 1060;
+  } else if (key === "even") {
+    for (let i = 0; i < 6; i++) els.push(img(gid(key, i), 80 + (i % 3) * 353, 280 + Math.floor(i / 3) * 354, 334, 334, i, "zoom", "fadeUp", (i % 3) * 0.1));
+    h = 280 + 2 * 354 + 60;
+  } else if (key === "feature") {
+    els.push(img(gid(key, 0), 80, 280, 1040, 520, 0, "zoom", "revWipe", 0));
+    for (let i = 0; i < 4; i++) els.push(img(gid(key, i + 1), 80 + i * 265, 820, 245, 180, i + 1, "lift", "fadeUp", 0.1 + i * 0.08));
+    h = 1060;
+  } else if (key === "slides") {
+    const n = Math.max(3, Math.min(6, photos.length));
+    els.push({ id: gid(key, 0), t: "slides", x: 80, y: 270, w: 1040, h: 640, z: 2, m: null, a: { type: "fadeUp", dur: 0.9, delay: 0 },
+      s: { radius: 28, color: "#ffffff" }, c: { auto: true, items: Array.from({ length: n }, (_, i) => ({ img: ph(i), ...cap(i) })) } });
+    h = 980;
+  } else if (key === "story") {
+    const n = Math.max(3, Math.min(5, photos.length));
+    els.push({ id: gid(key, 0), t: "story", x: 60, y: 270, w: 1080, h: 560, z: 2, m: null, a: { type: "none", dur: 0.9, delay: 0 },
+      s: { color: "@text", muted: "@muted", accent: "@accent" }, c: { side: "right", items: Array.from({ length: n }, (_, i) => ({ img: ph(i), ...cap(i) })) } });
+    h = 900;
+  }
+  sec.els = [...keep, ...els];
+  sec.h = h;
+  sec.mcustom = false; // phones stack the photos on their own
+  // the line under the heading matches the style
+  const line: Record<string, string> = {
+    grid: "Tap any photo to open it full screen, then swipe through them all.",
+    even: "Tap any photo to open it full screen, then swipe through them all.",
+    feature: "Tap any photo to open it full screen, then swipe through them all.",
+    slides: "Swipe through, or let the cards glide by on their own.",
+    story: "Scroll down: the photo changes as you go.",
+  };
+  setEl(sec, "e1dd667ok3c", (e) => e.c = line[key]);
+  d.settings = d.settings || {};
+  d.settings.preview = { ...(d.settings.preview || {}), gallery: key };
+  return d;
+}
+
 // the venue's menu sections and a few dish names, from the demo restaurant
 async function menuCats(demo: string): Promise<Cat[]> {
   if (!demo) return [];
@@ -597,22 +674,25 @@ Deno.serve(async (req) => {
       const sslug = str(body.site_slug, 60).toLowerCase().replace(/[^a-z0-9-]/g, "");
       const lk = LOOKS[String(body.look || "")] || body.look === "own" ? String(body.look) : "";
       const nk = NAVS[String(body.nav || "")] ? String(body.nav) : "";
-      if (!sslug || (!lk && !nk)) return json({ error: "Choose a look or a menu bar." }, 400);
+      const gk = GALLERIES[String(body.gallery || "")] ? String(body.gallery) : "";
+      if (!sslug || (!lk && !nk && !gk)) return json({ error: "Choose a look, a menu bar or a photo style." }, 400);
       const rows = await rest(`builder_sites?select=id,draft,published&slug=eq.${sslug}&limit=1`);
       const row = rows?.[0];
       if (!row?.draft?.settings?.preview) return json({ error: "That isn't a preview website." }, 400);
       let cats: Cat[] | null = null, vv: Record<string, string> = {};
-      if (nk) {
+      let tplD: any = null;
+      if (gk === "grid") tplD = (await rest(`builder_sites?select=draft&slug=eq.${TEMPLATE_SLUG}&limit=1`))?.[0]?.draft;
+      if (nk || gk) {
         const lm = (row.draft.pages?.[0]?.sections || []).flatMap((x: any) => x.els || []).find((e: any) => e.t === "livemenu");
         cats = await menuCats(String(lm?.c?.venue || ""));
         const b = row.draft.settings?.biz || {};
         vv = { phone: b.phone || "", address: b.street || "", suburb: b.suburb || "" };
       }
       if (lk === "own" && !ownLook(body.own || row.draft.settings?.preview?.own)) return json({ error: "Add a venue photo with some colour in it first." }, 400);
-      const fix = (x: any) => { let y = x; if (lk) y = applyLook(y, lk, body.own); if (nk) y = applyNav(y, nk, cats, vv); return y; };
+      const fix = (x: any) => { let y = x; if (gk) y = applyGallery(y, gk, tplD, cats || []); if (lk) y = applyLook(y, lk, body.own); else if (gk) y = applyLook(y, y.settings?.preview?.look || "modern"); if (nk) y = applyNav(y, nk, cats, vv); return y; };
       const nd = fix(row.draft), np = row.published ? fix(row.published) : null;
       await rest(`builder_sites?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ draft: nd, ...(np ? { published: np, published_at: new Date().toISOString() } : {}) }) });
-      return json({ ok: true, site_slug: sslug, look: nd.settings.preview.look || "modern", nav: nd.settings.preview.nav || "", site_url: `${SITE}/sites/?s=${sslug}` });
+      return json({ ok: true, site_slug: sslug, look: nd.settings.preview.look || "modern", nav: nd.settings.preview.nav || "", gallery: nd.settings.preview.gallery || "grid", site_url: `${SITE}/sites/?s=${sslug}` });
     }
     if (body.action === "stats") {
       // opens and "I'd like this website" taps for the previews on screen, plus everyone who said yes lately
@@ -717,6 +797,7 @@ Deno.serve(async (req) => {
     if (body.action !== "make_site") return json({ error: "Unknown action" }, 400);
     const look = LOOKS[String(body.look || "")] || (body.look === "own" && ownLook(body.own)) ? String(body.look) : "modern";
     const navKey = NAVS[String(body.nav || "")] ? String(body.nav) : "morph";
+    const galKey = GALLERIES[String(body.gallery || "")] ? String(body.gallery) : "grid";
     const vin = body.venue || {};
     const v: Record<string, string> = {};
     for (const k of ["business", "venue_type", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "summary", "about", "highlights", "hours_text"]) v[k] = str(vin[k], k === "summary" ? 600 : k === "about" ? 1200 : k === "highlights" ? 300 : 200);
@@ -774,7 +855,7 @@ Deno.serve(async (req) => {
     // 4) the website
     const built = buildDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], demo, guest, staff, qr });
     const cats: Cat[] = (menu?.categories || []).map((c: any) => ({ title: str(c.title, 40), dishes: (c.items || []).map((i: any) => str(i.name, 40)).filter(Boolean) })).filter((c: Cat) => c.dishes.length);
-    const draft = applyNav(applyLook(built.draft, look, body.own), navKey, cats, v);
+    const draft = applyNav(applyLook(applyGallery(built.draft, galKey, tpl.draft, cats), look, body.own), navKey, cats, v);
     const hoursOk = built.hoursOk;
     let slug = `${base.slice(0, 32)}-preview`.replace(/-+/g, "-");
     for (let i = 0; i < 5; i++) {
@@ -796,7 +877,7 @@ Deno.serve(async (req) => {
     if (/^[0-9a-f-]{36}$/i.test(snapId)) {
       await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ demo_slug: demo, site_slug: slug }) }).catch(() => null);
     }
-    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look, nav: navKey });
+    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look, nav: navKey, gallery: galKey });
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);
   }
