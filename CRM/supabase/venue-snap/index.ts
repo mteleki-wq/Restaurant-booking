@@ -24,7 +24,7 @@ const PRODUCTS = ["restaurant", "function", "service", "trade", "painter", "remo
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-college-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -448,7 +448,6 @@ Deno.serve(async (req) => {
       return json({ ok: true, added_to_crm: added, already_in_crm: !!dupe, prospect_id, snap_id: snap?.[0]?.id });
     }
 
-
     if (action === "make_demo") {
       if (!AK) return json({ error: "ANTHROPIC_API_KEY is not set." }, 500);
       const name = str(body.name, 80);
@@ -469,3 +468,4 @@ Deno.serve(async (req) => {
     return json({ error: String((e as Error).message || e) }, 500);
   }
 });
+
