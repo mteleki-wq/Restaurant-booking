@@ -240,3 +240,6 @@ grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authent
 --   Edge function CRM/supabase/venue-preview/index.ts (make_site): menu demo + copy of steak-house-showcase
 --     filled in for the venue (their photos, AI wording, live menu -> demo, Table 4 QR), noindex, preview banner,
 --     owned by the showcase owner, published at webescapade.com/sites/?s=<name>-preview.
+--   30 Dec 2026 (migration rd_demo_create_from_menu_where_clause): "delete from _m" -> "delete from _m where true".
+--     Requests through the website run with the safe-update rule, which refuses a DELETE without WHERE.
+--   crm_tool_users (migration crm_tool_users): extra accounts allowed to use venue-snap / venue-preview.
