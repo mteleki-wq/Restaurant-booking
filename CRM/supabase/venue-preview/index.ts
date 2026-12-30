@@ -6,7 +6,9 @@
 // POST (signed-in Supabase session; user must be in platform_admins or rd_platform_admins):
 //   { action:"make_site", venue:{business, venue_type, address, suburb, phone, website, email, email_source, instagram, summary},
 //     photos:[{type,data}] (venue, 1-5), menu:[{type,data}] (0-6), demo_slug?, snap_id? }
-//   -> { ok, site_slug, site_url, demo_slug, guest_url, items, skipped, hours_known }
+//     look?: modern | fresh | classic | bold (default modern)
+//   -> { ok, site_slug, site_url, demo_slug, guest_url, items, skipped, hours_known, look }
+//   { action:"restyle", site_slug, look } -> { ok, site_url }   ("Try another look", no AI)
 // Secrets: ANTHROPIC_API_KEY. Optional: VENUE_SNAP_MODEL.
 
 import QRCode from "npm:qrcode@1.5.4";
@@ -18,6 +20,150 @@ const MODEL = Deno.env.get("VENUE_SNAP_MODEL") || "claude-sonnet-5-5";
 const TEMPLATE_SLUG = "steak-house-showcase";
 const SITE = "https://webescapade.com";
 const DROP_SECTIONS = new Set(["s22hzltok3c", "sbju8jook3c", "sq73p96ok3c", "sboobmqok3c", "szcw1zcok3c", "sk1av78ok3f", "sxwzl4lok3f", "somgqjaok3f", "s9r2z6mok3f"]);
+
+// Four looks for a preview. Same sections and features; only colours, fonts and the menu bar change.
+const LOOKS: Record<string, any> = {
+  "modern": {
+    "label": "Modern dark",
+    "colors": {
+      "bg": "#0e0d0c",
+      "surface": "#1a1917",
+      "text": "#f5efe6",
+      "muted": "#a39b8f",
+      "accent": "#d4af37",
+      "accent2": "#8c6d3f",
+      "onaccent": "#111111"
+    },
+    "fonts": {
+      "head": "Cormorant Garamond",
+      "body": "Raleway"
+    },
+    "palette": "noir",
+    "nav": {
+      "style": "tabs",
+      "look": "glass",
+      "mobile": "sheet",
+      "icons": false
+    },
+    "scrollBg": "rgba(14,13,12,.92)",
+    "dropBg": "#16151a"
+  },
+  "fresh": {
+    "label": "Light & fresh café",
+    "colors": {
+      "bg": "#fbf8f3",
+      "surface": "#ffffff",
+      "text": "#1f2a24",
+      "muted": "#5f6b63",
+      "accent": "#3f7d5b",
+      "accent2": "#c8785a",
+      "onaccent": "#ffffff"
+    },
+    "fonts": {
+      "head": "Outfit",
+      "body": "Outfit"
+    },
+    "palette": "sage",
+    "nav": {
+      "style": "pill",
+      "look": "minimal",
+      "mobile": "sheet",
+      "icons": false
+    },
+    "scrollBg": "rgba(31,58,44,.95)",
+    "dropBg": "#1f3a2c"
+  },
+  "classic": {
+    "label": "Traditional / classic",
+    "colors": {
+      "bg": "#f6efe3",
+      "surface": "#fffaf1",
+      "text": "#2b1d16",
+      "muted": "#6e5a4c",
+      "accent": "#7b1e2b",
+      "accent2": "#b08d57",
+      "onaccent": "#ffffff"
+    },
+    "fonts": {
+      "head": "Playfair Display",
+      "body": "Lora"
+    },
+    "palette": "claret",
+    "nav": {
+      "style": "split",
+      "look": "boutique",
+      "mobile": "drawer",
+      "icons": false,
+      "split": 3
+    },
+    "scrollBg": "rgba(58,22,28,.95)",
+    "dropBg": "#3a161c"
+  },
+  "bold": {
+    "label": "Bold & vibrant",
+    "colors": {
+      "bg": "#fff6e9",
+      "surface": "#ffffff",
+      "text": "#161616",
+      "muted": "#4f4f4f",
+      "accent": "#ff5a36",
+      "accent2": "#ffb703",
+      "onaccent": "#ffffff"
+    },
+    "fonts": {
+      "head": "Bebas Neue",
+      "body": "Montserrat"
+    },
+    "palette": "sunset",
+    "nav": {
+      "style": "pill",
+      "look": "bold",
+      "mobile": "dock",
+      "icons": true
+    },
+    "scrollBg": "rgba(22,22,22,.95)",
+    "dropBg": "#161616"
+  }
+};
+
+const LIGHT_TXT = new Set(["#f5efe6", "#f5f5f7", "#ffffff", "#e8e2dc", "#fff", "#f4efe6"]);
+const MUTED_TXT = new Set(["#b9b0a3", "#a1a1aa", "#a39b8f"]);
+const DARK_BG = new Set(["#0e0d0c", "#0b0806", "#111111", "#121110"]);
+const KEEP_SECS = new Set(["sc1688kok3c"]); // the hero sits on photos
+const KEEP_ELS = new Set(["epab7kpok3f", "eqlcam1ok3f", "ec446gmok3f", "evwntw9ok3d", "eckapy2ok3d", "ewvitnxok3d"]); // white QR card, text on photos
+
+function applyLook(src: any, key: string) {
+  const L = LOOKS[key] || LOOKS.modern;
+  const d = JSON.parse(JSON.stringify(src));
+  d.theme = { ...(d.theme || {}), colors: { ...L.colors }, fonts: { ...L.fonts }, palette: L.palette };
+  for (const sec of d.pages?.[0]?.sections || []) {
+    if (KEEP_SECS.has(sec.id)) {
+      // the venue name above the hero headline: the accent can be too dark on a photo in the light looks
+      for (const e of sec.els || []) if (e.id === "ep6w8zkok3c") { e.s = e.s || {}; e.s.color = key === "modern" ? "@accent" : "@accent2"; }
+      continue;
+    }
+    const bg = sec.bg || {};
+    if ((bg.type || "color") === "color" && DARK_BG.has(String(bg.color || "").toLowerCase())) bg.color = "@bg";
+    for (const e of sec.els || []) {
+      if (KEEP_ELS.has(e.id)) continue;
+      const st = e.s || {};
+      const c = String(st.color || "").toLowerCase();
+      if (LIGHT_TXT.has(c)) st.color = "@text"; else if (MUTED_TXT.has(c)) st.color = "@muted";
+      if (MUTED_TXT.has(String(st.muted || "").toLowerCase())) st.muted = "@muted";
+      if (e.t === "livemenu" && String(st.bg || "").startsWith("#")) st.bg = "@surface";
+    }
+  }
+  const nav = (d.header?.els || []).find((e: any) => e.t === "nav");
+  if (nav) {
+    for (const k of ["style", "look", "mobile", "icons", "split"]) delete nav.c[k];
+    Object.assign(nav.c, L.nav);
+    nav.s = { ...(nav.s || {}), dropBg: L.dropBg };
+  }
+  if (d.header) d.header.scrollBg = L.scrollBg;
+  d.settings = d.settings || {};
+  d.settings.preview = { ...(d.settings.preview || {}), look: LOOKS[key] ? key : "modern" };
+  return d;
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -339,7 +485,20 @@ Deno.serve(async (req) => {
     if (!(await isAdmin(user.id))) return json({ error: `This tool is private. You're signed in as ${user.email || "another account"}: sign out and use your Webescapade admin login.` }, 403);
     if (!AK) return json({ error: "ANTHROPIC_API_KEY is not set." }, 500);
 
+    if (body.action === "restyle") {
+      // "Try another look": change colours, fonts and menu bar of an existing preview, in place (no AI)
+      const sslug = str(body.site_slug, 60).toLowerCase().replace(/[^a-z0-9-]/g, "");
+      const lk = String(body.look || "");
+      if (!sslug || !LOOKS[lk]) return json({ error: "Choose a look." }, 400);
+      const rows = await rest(`builder_sites?select=id,draft,published&slug=eq.${sslug}&limit=1`);
+      const row = rows?.[0];
+      if (!row?.draft?.settings?.preview) return json({ error: "That isn't a preview website." }, 400);
+      const nd = applyLook(row.draft, lk), np = row.published ? applyLook(row.published, lk) : null;
+      await rest(`builder_sites?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ draft: nd, ...(np ? { published: np, published_at: new Date().toISOString() } : {}) }) });
+      return json({ ok: true, site_slug: sslug, look: lk, site_url: `${SITE}/sites/?s=${sslug}` });
+    }
     if (body.action !== "make_site") return json({ error: "Unknown action" }, 400);
+    const look = LOOKS[String(body.look || "")] ? String(body.look) : "modern";
     const vin = body.venue || {};
     const v: Record<string, string> = {};
     for (const k of ["business", "venue_type", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "summary"]) v[k] = str(vin[k], k === "summary" ? 600 : 200);
@@ -395,7 +554,9 @@ Deno.serve(async (req) => {
     } catch (_) { qr = null; }
 
     // 4) the website
-    const { draft, hoursOk } = buildDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], demo, guest, staff, qr });
+    const built = buildDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], demo, guest, staff, qr });
+    const draft = applyLook(built.draft, look);
+    const hoursOk = built.hoursOk;
     let slug = `${base.slice(0, 32)}-preview`.replace(/-+/g, "-");
     for (let i = 0; i < 5; i++) {
       const ex = await rest(`builder_sites?select=id&slug=eq.${slug}&limit=1`);
@@ -416,7 +577,7 @@ Deno.serve(async (req) => {
     if (/^[0-9a-f-]{36}$/i.test(snapId)) {
       await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ demo_slug: demo, site_slug: slug }) }).catch(() => null);
     }
-    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk });
+    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look });
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);
   }
