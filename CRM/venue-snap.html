@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.ico?v=we2" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=we2"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=we2">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snap a venue">
+<title>Snap a venue · Webescapade (private)</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d0d16">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#0d0d16;--p:#14141f;--p2:#1b1b29;--line:#2a2a3c;--t:#ececf6;--m:#9a99b4;--a:#8b5cf6;--a2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--grad:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--a2)}
+.wrap{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+h1{font-size:23px;margin:0;letter-spacing:-.01em}
+h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.who{font-size:12px;color:var(--m);text-align:right}
+.who a{color:var(--m)}
+.sub{color:var(--m);margin:2px 0 14px;font-size:14px}
+.card{background:var(--p);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.btn{border-radius:14px;padding:13px 16px;font-weight:600;background:var(--p2);border:1px solid var(--line);width:100%}
+.btn.pri{background:var(--grad);border:0;color:#fff}
+.btn.big{padding:22px 16px;font-size:19px;border-radius:18px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{width:auto;padding:8px 12px;font-size:14px;border-radius:10px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+label.l{display:block;font-size:12px;color:var(--m);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+input[type=text],input[type=email],input[type=password],input[type=tel],input[type=url],textarea,select{width:100%;background:var(--p2);border:1px solid var(--line);border-radius:11px;padding:11px 12px;outline:none;font-size:16px}
+input:focus,textarea:focus,select:focus{border-color:var(--a)}
+textarea{resize:vertical;min-height:46px}
+.loc{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--m);margin:0 0 12px}
+.loc b{color:var(--t);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--m);flex:none}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+.th{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--p2);border:1px solid var(--line)}
+.th img{width:100%;height:100%;object-fit:cover}
+.th button{position:absolute;right:5px;top:5px;width:26px;height:26px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:15px;line-height:1}
+.status{font-size:14px;color:var(--m);margin-top:10px;min-height:20px}
+.status.bad{color:var(--bad)} .status.ok{color:var(--ok)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff3;border-top-color:var(--a2);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hide{display:none!important}
+.sum{background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:14px;color:#d6d5ea}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#2d2b4a;color:#c9c2ff;text-transform:uppercase;letter-spacing:.04em;vertical-align:1px}
+.pill.high{background:#0f3b2e;color:var(--ok)} .pill.medium{background:#3d3210;color:var(--warn)} .pill.low{background:#45191a;color:var(--bad)}
+.note{border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+.note.warn{background:#3d321033;border:1px solid #fbbf2455;color:#fde68a}
+.note.bad{background:#45191a55;border:1px solid #f8717166;color:#fecaca}
+.note.ok{background:#0f3b2e55;border:1px solid #34d39966;color:#bbf7d0}
+.hint{font-size:12.5px;color:var(--m);margin-top:5px}
+.with{display:flex;gap:8px;align-items:center}
+.with input{flex:1}
+.with a{flex:none;font-size:13px;text-decoration:none;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:10px 11px;color:var(--t)}
+.seg{display:flex;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg label{flex:1;text-align:center;padding:9px 6px;border-radius:9px;cursor:pointer;font-size:14px;color:var(--m)}
+.seg input{display:none}
+.seg label:has(input:checked){background:#2d2b4a;color:#fff}
+.list{display:flex;flex-direction:column;gap:8px}
+.it{background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.it .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.it .h b{font-size:15px}
+.it .meta{color:var(--m);font-size:12.5px;margin-top:2px}
+.it .acts{display:flex;gap:12px;margin-top:6px;font-size:13.5px}
+.st{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.st.added_to_crm{background:#0f3b2e;color:var(--ok)} .st.call_list{background:#3d3210;color:var(--warn)} .st.already_in_crm{background:#2d2b4a;color:#c9c2ff}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#222235;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>📸 <span>Snap a venue</span></h1>
+    <div class="who hide" id="whoBox"><span id="who"></span><br><a href="#" id="outBtn">Sign out</a></div>
+  </div>
+  <p class="sub">Take a photo of a shopfront. We find the business's details and add it as a New lead. Nothing is emailed.</p>
+
+  <!-- sign in -->
+  <div class="card hide" id="login">
+    <h2>Sign in</h2>
+    <label class="l" for="em">Email</label><input type="email" id="em" autocomplete="username">
+    <label class="l" for="pw">Password</label><input type="password" id="pw" autocomplete="current-password">
+    <div style="margin-top:14px"><button class="btn pri" id="goLogin">Sign in</button></div>
+    <div class="status" id="loginSt"></div>
+  </div>
+
+  <div class="hide" id="app">
+    <!-- step 1: photo -->
+    <div class="card" id="snapCard">
+      <div class="loc"><span class="dot" id="locDot"></span><span id="locTxt">Finding your location…</span></div>
+      <button class="btn pri big" id="camBtn">📷 Take a photo</button>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="pickBtn">🖼️ From my photos</button>
+      </div>
+      <input type="file" id="fCam" accept="image/*" capture="environment" class="hide">
+      <input type="file" id="fPick" accept="image/*" multiple class="hide">
+      <div class="thumbs" id="thumbs"></div>
+      <p class="hint">Tip: the sign plus the door sticker or menu (they often show a website or Instagram). Up to 3 photos.</p>
+      <label class="l" for="where">Area <span style="text-transform:none;letter-spacing:0">(optional: helps if your location is off)</span></label>
+      <input type="text" id="where" placeholder="e.g. Thirroul">
+      <label class="l" for="note">Your note <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+      <textarea id="note" rows="2" placeholder="e.g. Busy at lunch, paper menus, no QR ordering"></textarea>
+      <div style="margin-top:14px"><button class="btn pri" id="findBtn" disabled>🔎 Find the details</button></div>
+      <div class="status" id="findSt"></div>
+    </div>
+
+    <!-- step 2: review -->
+    <div class="card hide" id="resCard">
+      <h2>Check the details <span class="pill" id="conf"></span></h2>
+      <div class="sum" id="sum"></div>
+      <div id="warns"></div>
+      <label class="l" for="vBiz">Business name</label><input type="text" id="vBiz">
+      <label class="l" for="vType">Type</label><input type="text" id="vType">
+      <label class="l" for="vAddr">Address</label><input type="text" id="vAddr">
+      <label class="l" for="vSub">Suburb</label><input type="text" id="vSub">
+      <label class="l" for="vPhone">Phone</label>
+      <div class="with"><input type="tel" id="vPhone"><a id="callA" href="#">📞 Call</a></div>
+      <label class="l" for="vWeb">Website</label>
+      <div class="with"><input type="url" id="vWeb"><a id="webA" href="#" target="_blank" rel="noopener">Open</a></div>
+      <label class="l" for="vEmail">Email they publish</label>
+      <input type="email" id="vEmail" placeholder="None found">
+      <div class="hint" id="emailHint"></div>
+      <label class="l" for="vIg">Instagram</label><input type="text" id="vIg">
+      <div class="hint" id="bookHint"></div>
+      <label class="l" for="vProd">Which product fits</label>
+      <select id="vProd">
+        <option value="restaurant">Restaurant Deluxe (restaurants, cafés, bars)</option>
+        <option value="function">Function Deluxe (function & wedding venues)</option>
+        <option value="service">Service Deluxe (salons, spas, clinics)</option>
+        <option value="trade">Trades</option>
+        <option value="painter">Painters</option>
+        <option value="removalist">Removalists</option>
+      </select>
+      <label class="l">Priority</label>
+      <div class="seg"><label><input type="radio" name="pri" value="A"><span>A · strong fit</span></label><label><input type="radio" name="pri" value="B" checked><span>B · worth a try</span></label></div>
+      <label class="l" for="vNotes">Why it fits / notes</label>
+      <textarea id="vNotes" rows="2"></textarea>
+      <div style="margin-top:14px"><button class="btn pri" id="saveBtn">Add to CRM as a New lead</button></div>
+      <div style="margin-top:8px"><button class="btn" id="againBtn">Start again</button></div>
+      <div class="status" id="saveSt"></div>
+    </div>
+
+    <!-- done -->
+    <div class="card hide" id="doneCard">
+      <div class="note ok" id="doneMsg" style="margin-top:0"></div>
+      <div style="margin-top:12px"><button class="btn pri big" id="nextBtn">📷 Snap another</button></div>
+    </div>
+
+    <!-- recent -->
+    <div class="card">
+      <h2 style="display:flex;justify-content:space-between;align-items:center">Recent snaps <button class="btn sm" id="refBtn">Refresh</button></h2>
+      <div class="list" id="recent"><p class="hint">Loading…</p></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+const SB_URL = 'https://tehxobdokbvqtwtgqzrh.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+const FN = SB_URL + '/functions/v1/venue-snap';
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const EMAIL_RE = /^[^\s@,;()"<>]+@[^\s@,;()"<>]+\.[^\s@,;()"<>]{2,}$/;
+let toastT; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- sign in ---------- */
+async function boot(){
+  const { data } = await sb.auth.getSession();
+  if (data.session){
+    $('#who').textContent = data.session.user.email || '';
+    $('#whoBox').classList.remove('hide'); $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+    locate(); loadRecent();
+  } else { $('#app').classList.add('hide'); $('#whoBox').classList.add('hide'); $('#login').classList.remove('hide'); }
+}
+$('#goLogin').onclick = async () => {
+  const st = $('#loginSt'); st.className = 'status'; st.textContent = 'Signing in…';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+  if (error){ st.className = 'status bad'; st.textContent = error.message; return; }
+  $('#pw').value = ''; st.textContent = ''; boot();
+};
+$('#outBtn').onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); boot(); };
+
+async function call(payload){
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error('Signed out. Please sign in again.');
+  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify(payload) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+
+/* ---------- location ---------- */
+let pos = null;
+function locate(){
+  if (!navigator.geolocation){ setLoc('warn', 'Location not available. Type the area below.'); return; }
+  navigator.geolocation.getCurrentPosition(
+    (p) => { pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; setLoc('ok', '<b>Location on</b> · within about ' + Math.max(5, Math.round(pos.acc)) + ' m'); },
+    () => { pos = null; setLoc('warn', 'Location is off. Type the area below, or allow location for this page.'); },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+  );
+}
+function setLoc(kind, html){ $('#locDot').className = 'dot ' + kind; $('#locTxt').innerHTML = html; }
+
+/* ---------- photos ---------- */
+let files = [];
+function shrink(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => {
+      const MAX = 1600, s = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const d = c.toDataURL('image/jpeg', 0.82);
+      res({ type: 'image/jpeg', data: d.split(',')[1], url: d });
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not open that photo')); };
+    im.src = url;
+  });
+}
+async function addFiles(list){
+  for (const f of Array.from(list || [])){
+    if (files.length >= 3){ toast('Up to 3 photos'); break; }
+    try { files.push(await shrink(f)); } catch (e){ toast(e.message); }
+  }
+  drawThumbs();
+  if (files.length) locate(); // refresh the location at the moment of the snap
+}
+function drawThumbs(){
+  $('#thumbs').innerHTML = files.map((f, i) => `<div class="th"><img src="${f.url}" alt=""><button data-i="${i}" aria-label="Remove">×</button></div>`).join('');
+  $('#findBtn').disabled = !files.length;
+  $('#camBtn').textContent = files.length ? '📷 Add another photo' : '📷 Take a photo';
+}
+$('#thumbs').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b){ files.splice(+b.dataset.i, 1); drawThumbs(); } };
+$('#camBtn').onclick = () => $('#fCam').click();
+$('#pickBtn').onclick = () => $('#fPick').click();
+$('#fCam').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+$('#fPick').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+
+/* ---------- find ---------- */
+let found = null;
+$('#findBtn').onclick = async () => {
+  const st = $('#findSt'), btn = $('#findBtn');
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading the sign and searching the web… (about 20–60 seconds)';
+  btn.disabled = true;
+  try {
+    const j = await call({ action: 'lookup', files: files.map((f) => ({ type: f.type, data: f.data })), lat: pos && pos.lat, lng: pos && pos.lng, where: $('#where').value.trim(), note: $('#note').value.trim() });
+    found = j; st.textContent = ''; showResult(j);
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
+  btn.disabled = !files.length;
+};
+
+function showResult(j){
+  const v = j.venue || {};
+  $('#conf').textContent = (v.confidence || 'low') + ' confidence'; $('#conf').className = 'pill ' + (v.confidence || 'low');
+  $('#sum').textContent = v.summary || '';
+  $('#vBiz').value = v.business || ''; $('#vType').value = v.venue_type || '';
+  $('#vAddr').value = v.address || ''; $('#vSub').value = v.suburb || '';
+  $('#vPhone').value = v.phone || ''; $('#vWeb').value = v.website || '';
+  $('#vEmail').value = v.email || ''; $('#vIg').value = v.instagram || '';
+  $('#vProd').value = v.product || 'restaurant';
+  $('#vNotes').value = $('#note').value.trim();
+  document.querySelector('input[name=pri][value=B]').checked = true;
+  $('#bookHint').textContent = v.booking_now ? 'How they take orders/bookings now: ' + v.booking_now : '';
+  let w = '';
+  if (j.opted_out) w += '<div class="note bad">This email has unsubscribed before. It can\u2019t be added.</div>';
+  const ex = j.existing || [];
+  if (ex.length) w += '<div class="note warn"><b>Already in your CRM?</b><br>' + ex.map((r) => esc(r.restaurant) + ' · ' + esc(r.email) + (r.suburb ? ' · ' + esc(r.suburb) : '') + ' (' + esc(r.crm_status || '') + ')').join('<br>') + '</div>';
+  $('#warns').innerHTML = w;
+  emailHint(); links();
+  $('#snapCard').classList.add('hide'); $('#doneCard').classList.add('hide'); $('#resCard').classList.remove('hide');
+  $('#saveSt').textContent = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function emailHint(){
+  const v = (found && found.venue) || {}, e = $('#vEmail').value.trim().toLowerCase(), h = $('#emailHint');
+  const ok = EMAIL_RE.test(e);
+  if (ok && v.email && e === v.email && v.email_source) h.innerHTML = '✅ Published on <a href="' + esc(v.email_source) + '" target="_blank" rel="noopener">' + esc(v.email_source.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)) + '</a>';
+  else if (ok) h.textContent = 'Typed in by you. Only add an email the business shows publicly (door, menu, website).';
+  else h.textContent = 'No published email found. It will go to your call list instead (call or drop in later).';
+  $('#saveBtn').textContent = ok ? 'Add to CRM as a New lead' : 'Save to my call list';
+}
+function links(){
+  const ph = $('#vPhone').value.replace(/[^\d+]/g, ''); const ca = $('#callA');
+  ca.href = ph ? 'tel:' + ph : '#'; ca.style.opacity = ph ? 1 : .4;
+  let w = $('#vWeb').value.trim(); if (w && !/^https?:/i.test(w)) w = 'https://' + w;
+  const wa = $('#webA'); wa.href = w || '#'; wa.style.opacity = w ? 1 : .4;
+}
+$('#vEmail').oninput = emailHint; $('#vPhone').oninput = links; $('#vWeb').oninput = links;
+
+/* ---------- save ---------- */
+$('#saveBtn').onclick = async () => {
+  const st = $('#saveSt'), btn = $('#saveBtn');
+  const v = Object.assign({}, (found && found.venue) || {}, {
+    business: $('#vBiz').value.trim(), venue_type: $('#vType').value.trim(), address: $('#vAddr').value.trim(), suburb: $('#vSub').value.trim(),
+    phone: $('#vPhone').value.trim(), website: $('#vWeb').value.trim(), email: $('#vEmail').value.trim().toLowerCase(), instagram: $('#vIg').value.trim(),
+  });
+  const orig = (found && found.venue) || {};
+  if (v.email !== orig.email) v.email_source = '';
+  if (!v.business){ st.className = 'status bad'; st.textContent = 'Add the business name.'; return; }
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>Saving…'; btn.disabled = true;
+  try {
+    const j = await call({ action: 'save', venue: v, product: $('#vProd').value, priority: document.querySelector('input[name=pri]:checked').value, notes: $('#vNotes').value.trim(), lat: pos && pos.lat, lng: pos && pos.lng });
+    $('#doneMsg').innerHTML = j.added_to_crm ? '✅ <b>' + esc(v.business) + '</b> is in your Venue CRM as a New lead.'
+      : j.already_in_crm ? 'ℹ️ <b>' + esc(v.business) + '</b> was already in your CRM, so nothing changed there. The snap is saved in your list.'
+      : '📞 <b>' + esc(v.business) + '</b> is on your call list (no published email).';
+    $('#resCard').classList.add('hide'); $('#doneCard').classList.remove('hide');
+    reset(false); loadRecent();
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
+  btn.disabled = false;
+};
+function reset(show){
+  files = []; drawThumbs(); found = null; $('#note').value = ''; $('#findSt').textContent = '';
+  if (show){ $('#resCard').classList.add('hide'); $('#doneCard').classList.add('hide'); $('#snapCard').classList.remove('hide'); }
+}
+$('#againBtn').onclick = () => reset(true);
+$('#nextBtn').onclick = () => { reset(true); $('#fCam').click(); };
+
+/* ---------- recent ---------- */
+const STL = { added_to_crm: 'In CRM', call_list: 'Call list', already_in_crm: 'Already in CRM' };
+async function loadRecent(){
+  try {
+    const j = await call({ action: 'recent' });
+    const s = j.snaps || [];
+    $('#recent').innerHTML = s.length ? s.map((r) => {
+      const ph = String(r.phone || '').replace(/[^\d+]/g, '');
+      let w = r.website || ''; if (w && !/^https?:/i.test(w)) w = 'https://' + w;
+      const d = new Date(r.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+      return '<div class="it"><div class="h"><b>' + esc(r.business) + '</b><span class="st ' + esc(r.status) + '">' + esc(STL[r.status] || r.status) + '</span></div>' +
+        '<div class="meta">' + [r.venue_type, r.suburb, d].filter(Boolean).map(esc).join(' · ') + (r.email ? '<br>' + esc(r.email) : '') + '</div>' +
+        ((ph || w) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + '</div>' : '') +
+        '</div>';
+    }).join('') : '<p class="hint">Nothing yet. Your snaps will show here.</p>';
+  } catch (e){ $('#recent').innerHTML = '<p class="status bad">' + esc(e.message) + '</p>'; }
+}
+$('#refBtn').onclick = loadRecent;
+
+boot();
+})();
+</script>
+</body>
+</html>
