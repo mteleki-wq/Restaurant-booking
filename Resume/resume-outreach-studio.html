@@ -137,6 +137,22 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#14304F;color:#FFFFFF;padding:11px 18px;border-radius:8px;font-weight:600;font-size:14px;z-index:90;display:none;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.on{display:block}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.cap-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.cap-hide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.cap-shot{margin-top:12px;display:flex;gap:12px;align-items:flex-start}
+.cap-shot img{width:150px;height:112px;object-fit:cover;border-radius:6px;border:1px solid #D5DCE4;background:#F3F5F7}
+.cap-prog{margin-top:12px;font-size:13px;color:#3A4552}
+.cap-bar{height:6px;border-radius:999px;background:#E6EAEF;overflow:hidden;margin-top:6px}
+.cap-bar i{display:block;height:100%;width:0;background:#B8862B;transition:width .25s ease}
+.cap-f > div{min-width:0}
+.cap-scope{margin-top:12px;border:1px solid #D5DCE4;border-radius:6px;padding:12px 14px;background:#FAFBFC;font-size:13.5px;line-height:1.5}
+.cap-scope h4{margin:0 0 6px;font-size:14px;color:#14304F}
+.cap-scope .ok{color:#1d7a43;font-weight:700}
+.cap-scope .no{color:#A3261C;font-weight:700}
+.cap-scope ul{margin:7px 0 0;padding-left:18px}
+.cap-scope li{margin-bottom:2px}
+.cap-go{margin-top:16px;border-top:1px solid #E6EAEF;padding-top:14px}
+@media(max-width:760px){ .cap-f{grid-template-columns:1fr} .cap-shot img{width:110px;height:82px} }
 </style>
 </head>
 <body>
@@ -151,6 +167,7 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
 </header>
 <nav class="tabs"><div class="in">
   <button data-tab="colleges" class="on">Colleges</button>
+<button data-tab="capture">Capture</button>
   <button data-tab="templates">Email templates</button>
   <button data-tab="send">Send</button>
   <button data-tab="followups">Follow-ups</button>
@@ -344,6 +361,62 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
 </section>
 
 <!-- ============ SETTINGS ============ -->
+<!-- ============ CAPTURE ============ -->
+<section class="panel" id="p-capture">
+  <div class="head"><div><h2>Capture a college</h2><p>Photograph a banner, sign or card — or paste a website footer — and send your résumé before you leave the building.</p></div></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>1 · Grab the details</h3>
+      <div class="sub">On a phone the first button opens the camera. Nothing leaves this device unless you ask the AI to read it.</div>
+      <div class="cap-row">
+        <label class="b gold" for="capCam">📷 Take a photo</label>
+        <input type="file" accept="image/*" capture="environment" id="capCam" class="cap-hide">
+        <label class="b ghost" for="capFile">Choose an image</label>
+        <input type="file" accept="image/*" id="capFile" class="cap-hide">
+      </div>
+      <div id="capShot" class="cap-shot hide"><img id="capImg" alt="The photo you captured"><button type="button" class="b ghost sm" id="capClear">Remove</button></div>
+      <div id="capProg" class="cap-prog hide"><span id="capProgT">Reading…</span><div class="cap-bar"><i id="capBar"></i></div></div>
+      <div class="cap-row" id="capAIRow">
+        <button type="button" class="b ghost sm" id="capAI">✨ Read it properly with AI</button>
+        <span class="hint" id="capAINote"></span>
+      </div>
+
+      <label class="f" for="capText">Text found — correct anything that came out wrong</label>
+      <textarea id="capText" rows="7" placeholder="Or paste anything here: a website footer, an email signature, a contact page."></textarea>
+      <div class="cap-row"><button type="button" class="b" id="capParse">Pull the details out ↓</button></div>
+    </div>
+
+    <div class="card">
+      <h3>2 · Check what it found</h3>
+      <div class="sub">Everything here is editable. Only the college name and an email address are needed to send.</div>
+      <div class="grid2 cap-f">
+        <div><label class="f" for="capName">College name</label><input type="text" id="capName"></div>
+        <div><label class="f" for="capRto">RTO code</label><input type="text" id="capRto" placeholder="e.g. 91251"></div>
+        <div><label class="f" for="capContact">Contact person</label><input type="text" id="capContact"></div>
+        <div><label class="f" for="capRole">Their role</label><input type="text" id="capRole"></div>
+        <div><label class="f" for="capEmail">Email</label><input type="email" id="capEmail"></div>
+        <div><label class="f" for="capPhone">Phone</label><input type="tel" id="capPhone"></div>
+        <div><label class="f" for="capSuburb">Suburb</label><input type="text" id="capSuburb"></div>
+        <div><label class="f" for="capState">State</label><input type="text" id="capState"></div>
+      </div>
+      <label class="f" for="capWeb">Website</label><input type="url" id="capWeb">
+      <label class="f" for="capNotes">Notes</label><textarea id="capNotes" rows="2" placeholder="Where you met them, what they deliver, anything said."></textarea>
+
+      <div class="cap-row" style="margin-top:14px">
+        <button type="button" class="b ghost" id="capLookup">🔎 Look it up on training.gov.au</button>
+      </div>
+      <div id="capScope" class="cap-scope hide"></div>
+
+      <div class="cap-row cap-go">
+        <button type="button" class="b ghost" id="capSave">Save to my list</button>
+        <button type="button" class="b gold hide" id="capSend">Save and send now</button>
+      </div>
+      <div class="hint" id="capSendNote"></div>
+    </div>
+  </div>
+</section>
+
 <section class="panel" id="p-settings">
   <div class="head"><div><h2>Settings</h2><p>Your details and links, and where your data lives.</p></div></div>
 
@@ -388,6 +461,7 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
     <p class="hint">Switch it off any time — the address below is remembered, and the copy-and-paste buttons never go away.</p>
     <label class="f" for="sHook">Workflow address</label>
     <input type="url" id="sHook" placeholder="https://trainerapex.app.n8n.cloud/webhook/resume-outreach">
+<label class="f" for="sVisionHook">Photo-reading workflow (AI)</label><input type="url" id="sVisionHook" placeholder="https://trainerapex.app.n8n.cloud/webhook/resume-vision"><div class="hint">Lets the Capture screen send a photo to be read properly. Leave empty to use on-device reading only.</div><label class="f" for="sRtoHook">training.gov.au lookup workflow</label><input type="url" id="sRtoHook" placeholder="https://trainerapex.app.n8n.cloud/webhook/resume-rto"><div class="hint">Looks up a college’s legal name, registration and what it is allowed to deliver.</div>
     <p class="hint">Use the <b>Production URL</b> shown on the webhook node in n8n — the short one ending in <code>/webhook/resume-outreach</code>. The test address only works while n8n is listening.</p>
     <div class="row" style="margin-top:14px">
       <button class="b ghost" id="sTest">Send a test to myself</button>
@@ -556,10 +630,104 @@ function defaults(){
       resume:"https://webescapade.com/Resume/Marc_Teleki_Resume_2026_v5.pdf",
       linkedin:"", signoff:"Kind regards", button:"View my work and résumé"
     },
-    settings:{ method:"gmail", followDays:12, cap:25, hook:"", live:false },
+    settings:{ method:"gmail", followDays:12, cap:25, hook:"", live:false, visionHook:"", rtoHook:"" },
     colleges:[], templates:defaultTemplates(),
     log:{}
   };
+}
+
+/* -------- capture: reading details out of text -------- */
+function parseDetails(raw){
+  var t = String(raw||"").replace(/\r/g,"");
+  var lines = t.split("\n").map(function(l){return l.replace(/\s+/g," ").trim()}).filter(Boolean);
+  var flat = lines.join(" ");
+  var out = {};
+
+  var em = t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  if (em) out.email = em[0].toLowerCase().replace(/[.,;)]+$/,"");
+
+  // a domain, with every sub-label, and not one sitting inside an email address
+  var DOM = /(?:^|[\s(<"'])(?:(https?:\/\/)?(www\.)?)((?:[a-z0-9][a-z0-9-]*\.)+(?:edu\.au|com\.au|org\.au|net\.au|edu|com|org|net))(?=[\s\/,)>"']|$)/gi;
+  var m2, best2 = null;
+  while ((m2 = DOM.exec(t)) !== null) {
+    var full = m2[3].toLowerCase(), strong = !!(m2[1] || m2[2]);
+    if (/^(gmail|outlook|hotmail|yahoo|bigpond|icloud)\./.test(full)) continue;
+    if (!best2 || (strong && !best2.strong)) best2 = { d: full, strong: strong };
+    if (strong) break;
+  }
+  if (best2) out.website = "https://www." + best2.d.replace(/^www\./, "");
+  else if (out.email) {
+    var ed = out.email.split("@")[1];
+    if (ed && !/^(gmail|outlook|hotmail|yahoo|bigpond|icloud)\./.test(ed)) { out.website = "https://www." + ed; out.webGuess = true; }
+  }
+
+  var ph = flat.match(/(?:^|[^\d+])(1[38]00[\s-]?\d{3}[\s-]?\d{3}|\(0[2-8]\)[\s-]?\d{4}[\s-]?\d{4}|0[2-8][\s-]?\d{4}[\s-]?\d{4}|04\d{2}[\s-]?\d{3}[\s-]?\d{3}|\+61[\s-]?[2-478](?:[\s-]?\d){8})(?!\d)/);
+  if (ph) out.phone = ph[1].replace(/\s+/g," ").trim();
+
+  var rto = flat.match(/\bRTO\b\D{0,14}(\d{4,6})\b/i)
+         || flat.match(/\bprovider\s*(?:code|no\.?|number|id)\D{0,8}(\d{4,6})\b/i)
+         || flat.match(/\bnational\s*provider\s*(?:no\.?|number|code)\D{0,8}(\d{4,6})\b/i);
+  if (rto) out.rto = rto[1];
+
+  var cri = flat.match(/\bCRICOS\b\D{0,18}(\d{5}[A-Z]?)\b/i);
+  if (cri) out.cricos = cri[1].toUpperCase();
+
+  var ad = flat.match(/\b(?:([A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+){0,2})\s*,?\s+)?\b(NSW|VIC|QLD|WA|SA|TAS|ACT|NT)\b\s*,?\s*(\d{4})\b/);
+  if (ad) { out.state = ad[2]; if (ad[1] && !/^(Suite|Level|Unit|Street|Road|PO|Box)$/i.test(ad[1])) out.suburb = ad[1]; }
+
+  var KIND = /\b(college|institute|academy|university|polytechnic|school of)\b/i;
+  var WEAK = /\b(training (?:group|college|centre|center|organisation)|education|academy of)\b/i;
+  var QUALIFIER = /\b(campus|centre|center|branch)\b/i;
+  var SKIP = /[@]|https?:|www\.|^\d|^(ABN|ACN|RTO|CRICOS|PH|TEL|FAX|EMAIL|PHONE|LEVEL|SUITE|UNIT|PO BOX)\b/i;
+
+  // a brand set in capitals across the first few lines ("LE CORDON BLEU" / "AUSTRALIA")
+  var capRun = [];
+  for (var q = 0; q < Math.min(lines.length, 4); q++) {
+    var CL = lines[q];
+    if (!CL || SKIP.test(CL) || CL.length < 3 || CL.length > 40) break;
+    if (CL !== CL.toUpperCase() || !/[A-Z]{2}/.test(CL)) break;
+    capRun.push(CL);
+  }
+  var capName = capRun.length ? capRun.join(" ") : null;
+  if (capName && capName.length > 48) capName = capRun[0];
+
+  var best = null, bestScore = -1;
+  for (var i = 0; i < Math.min(lines.length, 25); i++) {
+    var L = lines[i];
+    if (!L || L.length < 4 || L.length > 70 || SKIP.test(L)) continue;
+    var sc = 0;
+    if (KIND.test(L)) sc += 12; else if (WEAK.test(L)) sc += 5; else if (QUALIFIER.test(L)) sc += 1;
+    var words = L.split(" ");
+    var caps = words.filter(function(w){ return /^[A-Z]/.test(w) }).length;
+    if (words.length >= 2 && caps / words.length > 0.6) sc += 3;
+    if (L === L.toUpperCase() && L.length > 6) sc += 3;
+    sc += Math.max(0, 8 - i * 2);
+    if (/\b(welcome|apply|enrol|courses?|study|home|menu|contact|about|open|reception|sign in)\b/i.test(L)) sc -= 8;
+    if (sc > bestScore) { bestScore = sc; best = L; }
+  }
+  // the capitalised brand wins unless a line actually names the kind of place
+  if (capName && (!best || bestScore < 12)) { out.name = capName; }
+  else if (best && bestScore >= 10) { out.name = best.replace(/\s*[|\u00b7\u2014-]\s*$/, "").trim(); }
+
+  // the person: match within a single line, never across a line break
+  var WHO = /(?:^|[>\u2022|])\s*([A-Z][a-z]+(?:\s+[A-Z][a-z'\u2019-]+){1,2})\s*(?:[,|\u2013\u2014-]|\s{2,})\s*((?:Training|Academic|Campus|Operations|Program(?:me)?|Course|Student|Compliance|Faculty)\s+(?:Manager|Co-?ordinator|Coordinator|Director|Lead|Head)|Head of [A-Z][A-Za-z]+|Director of [A-Z][A-Za-z]+|(?:General|Campus|Academic|Training|Centre)\s+Manager|Principal|Dean|CEO)\b/;
+  var ROLE = /\b((?:Training|Academic|Campus|Operations|Student|Compliance|Faculty)\s+(?:Manager|Co-?ordinator|Coordinator|Director)|Head of (?:Hospitality|Business|Studies|Faculty)|Principal|Dean)\b/i;
+  for (var w = 0; w < lines.length; w++) {
+    var WL = " " + lines[w];
+    if (/[@]|https?:/.test(WL)) continue;
+    var hit = WL.match(WHO);
+    if (hit) { out.contact = hit[1].trim(); out.role = hit[2].trim(); break; }
+  }
+  if (!out.role) {
+    for (var w2 = 0; w2 < lines.length; w2++) {
+      var r2 = lines[w2].match(ROLE);
+      if (r2) { out.role = r2[1];
+        var nm = lines[w2].replace(ROLE, "").replace(/[,|\u2013\u2014-]/g, " ").replace(/\s+/g, " ").trim();
+        if (!out.contact && /^[A-Z][a-z]+(\s+[A-Z][a-z'\u2019-]+){1,2}$/.test(nm)) out.contact = nm;
+        break; }
+    }
+  }
+  return out;
 }
 
 /* ---------------- state ---------------- */
@@ -606,6 +774,194 @@ function save(){
 }
 
 /* ---------------- tabs ---------------- */
+/* ================= CAPTURE A COLLEGE ================= */
+var TESS_SRC = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+var capBlob = null;
+
+function capProg(show, label, pct){
+  var w=$("capProg");
+  w.classList.toggle("hide", !show);
+  if(label) $("capProgT").textContent = label;
+  $("capBar").style.width = Math.round((pct||0)*100) + "%";
+}
+function capSet(id, v){ if(v && !$(id).value) $(id).value = v; }
+
+/* shrink before anything leaves the phone */
+function capShrink(file, cb){
+  var img=new Image(), url=URL.createObjectURL(file);
+  img.onload=function(){
+    var max=1600, w=img.width, h=img.height, r=Math.min(1, max/Math.max(w,h));
+    var cv=document.createElement("canvas"); cv.width=Math.round(w*r); cv.height=Math.round(h*r);
+    cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(url);
+    cb(cv.toDataURL("image/jpeg",0.78));
+  };
+  img.onerror=function(){ URL.revokeObjectURL(url); cb(null); };
+  img.src=url;
+}
+
+function capTakePhoto(file){
+  if(!file) return;
+  capBlob=file;
+  var fr=new FileReader();
+  fr.onload=function(){ $("capImg").src=fr.result; $("capShot").classList.remove("hide"); };
+  fr.readAsDataURL(file);
+  capReadOnDevice(file);
+}
+
+/* --- on-device OCR, loaded only when first used --- */
+function capReadOnDevice(file){
+  capProg(true, "Loading the reader (first time only)…", 0.05);
+  loadTesseract(function(ok){
+    if(!ok){ capProg(false); toast("Couldn't load the reader. Type or paste the details, or use the AI button.", 5000); return; }
+    capProg(true, "Reading the photo…", 0.15);
+    window.Tesseract.recognize(file, "eng", { logger:function(m){
+      if(m.status==="recognizing text") capProg(true, "Reading the photo…", 0.15 + m.progress*0.85);
+    }}).then(function(res){
+      capProg(false);
+      var txt=(res && res.data && res.data.text || "").trim();
+      if(!txt){ toast("Nothing readable in that photo. Try the AI button, or type it in.", 5000); return; }
+      $("capText").value = txt;
+      capApply(parseDetails(txt), "photo");
+    }).catch(function(){
+      capProg(false); toast("That photo wouldn't read. Try the AI button, or type it in.", 5000);
+    });
+  });
+}
+function loadTesseract(cb){
+  if(window.Tesseract) return cb(true);
+  var sc=document.createElement("script");
+  sc.src=TESS_SRC; sc.async=true;
+  sc.onload=function(){ cb(!!window.Tesseract); };
+  sc.onerror=function(){ cb(false); };
+  document.head.appendChild(sc);
+}
+
+/* --- AI vision, through the n8n workflow --- */
+function capReadWithAI(){
+  var hook=(DB.settings.visionHook||"").trim();
+  if(!hook){ toast("Add the photo-reading workflow address in Settings first.", 5000); return; }
+  if(!capBlob){ toast("Take or choose a photo first."); return; }
+  capProg(true, "Sending the photo to be read…", 0.3);
+  capShrink(capBlob, function(dataUrl){
+    if(!dataUrl){ capProg(false); toast("Couldn't prepare that photo."); return; }
+    fetch(hook, { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ image:dataUrl }) })
+    .then(function(r){ return r.text().then(function(t){ return {ok:r.ok, t:t}; }); })
+    .then(function(r){
+      capProg(false);
+      var d=null; try{ d=JSON.parse(r.t); }catch(e){}
+      if(!r.ok){ toast((d && (d.message||d.error)) || "The reader refused that photo.", 6000); return; }
+      if(!d){ toast("The reader sent something unexpected back.", 5000); return; }
+      if(d.text) $("capText").value=d.text;
+      capApply(d, "AI", true);
+      toast("Read it. Check the fields before you send.", 4000);
+    })
+    .catch(function(){ capProg(false); toast("Couldn't reach the reader. Check the address in Settings, or your signal.", 6000); });
+  });
+}
+
+/* fill the form; AI results may overwrite, on-device guesses never do */
+function capApply(d, source, overwrite){
+  if(!d) return;
+  var map={ capName:"name", capRto:"rto", capContact:"contact", capRole:"role",
+            capEmail:"email", capPhone:"phone", capSuburb:"suburb", capState:"state", capWeb:"website" };
+  var n=0;
+  for(var id in map){
+    var v=d[map[id]];
+    if(!v) continue;
+    if(overwrite) { $(id).value=v; n++; }
+    else if(!$(id).value){ $(id).value=v; n++; }
+  }
+  if(d.cricos){
+    var cur=$("capNotes").value;
+    if(cur.indexOf("CRICOS")<0) $("capNotes").value=(cur? cur+" · ":"")+"CRICOS "+d.cricos;
+  }
+  capGate();
+  if(source==="photo") toast(n? "Found "+n+" detail"+(n===1?"":"s")+". Check them." : "Couldn't make out the details — try the AI button.", 4500);
+}
+
+/* --- training.gov.au lookup, through n8n --- */
+function capLookup(){
+  var hook=(DB.settings.rtoHook||"").trim();
+  if(!hook){ toast("Add the training.gov.au workflow address in Settings first.", 5000); return; }
+  var q=($("capRto").value.trim() || $("capName").value.trim());
+  if(!q){ toast("Type the college name or its RTO code first."); return; }
+  var box=$("capScope");
+  box.classList.remove("hide");
+  box.innerHTML="<p>Looking up <b>"+esc(q)+"</b> on the national register…</p>";
+  fetch(hook, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ query:q }) })
+  .then(function(r){ return r.text().then(function(t){ return {ok:r.ok,t:t}; }); })
+  .then(function(r){
+    var d=null; try{ d=JSON.parse(r.t); }catch(e){}
+    if(!r.ok || !d){ box.innerHTML="<p class='no'>The register didn't answer. Check the workflow address in Settings.</p>"; return; }
+    if(d.found===false || (!d.name && !d.rto)){ box.innerHTML="<p>No match on the register for <b>"+esc(q)+"</b>. It may trade under a different legal name — try the RTO code from their website footer.</p>"; return; }
+    capSet("capName", d.name); capSet("capRto", d.rto); capSet("capWeb", d.website);
+    capSet("capPhone", d.phone); capSet("capEmail", d.email);
+    capSet("capSuburb", d.suburb); capSet("capState", d.state);
+    var sc = d.scope || [], sit=[], bsb=[];
+    for(var i=0;i<sc.length;i++){
+      var code=String(sc[i].code||sc[i]||"");
+      if(/^SIT/i.test(code)) sit.push(sc[i]); else if(/^BSB/i.test(code)) bsb.push(sc[i]);
+    }
+    var h="<h4>"+esc(d.name||q)+(d.rto? " · RTO "+esc(d.rto):"")+"</h4>";
+    if(d.status) h+="<p>Registration: <b>"+esc(d.status)+"</b></p>";
+    if(sc.length){
+      var fit = sit.length||bsb.length;
+      h += "<p class='"+(fit?"ok":"no")+"'>"+(fit
+        ? "Delivers "+(sit.length?sit.length+" hospitality (SIT)":"")+(sit.length&&bsb.length?" and ":"")+(bsb.length?bsb.length+" business (BSB)":"")+" qualification"+((sit.length+bsb.length)===1?"":"s")+" — worth approaching."
+        : "Nothing in hospitality or business on their scope — probably not worth a visit.")+"</p>";
+      var pick=sit.concat(bsb).slice(0,10);
+      if(pick.length){ h+="<ul>"; for(var j=0;j<pick.length;j++){ h+="<li>"+esc(String(pick[j].code||pick[j]))+(pick[j].title? " — "+esc(pick[j].title):"")+"</li>"; } h+="</ul>"; }
+    } else { h+="<p>Scope of registration wasn't returned.</p>"; }
+    box.innerHTML=h;
+    capGate();
+  })
+  .catch(function(){ box.innerHTML="<p class='no'>Couldn't reach the register. Check the workflow address in Settings, or your signal.</p>"; });
+}
+
+/* --- save / send --- */
+function capRecord(){
+  var name=$("capName").value.trim(), email=$("capEmail").value.trim();
+  if(!name){ toast("Give it a college name first."); $("capName").focus(); return null; }
+  var notes=$("capNotes").value.trim();
+  var rto=$("capRto").value.trim();
+  if(rto && notes.indexOf("RTO")<0) notes=(notes? notes+" · ":"")+"RTO "+rto;
+  var existing=null;
+  if(email) for(var i=0;i<DB.colleges.length;i++)
+    if((DB.colleges[i].email||"").toLowerCase()===email.toLowerCase()){ existing=DB.colleges[i]; break; }
+  if(existing){
+    if(name) existing.name=name;
+    if($("capContact").value.trim()) existing.contact=$("capContact").value.trim();
+    if($("capRole").value.trim()) existing.role=$("capRole").value.trim();
+    if($("capPhone").value.trim()) existing.phone=$("capPhone").value.trim();
+    if($("capWeb").value.trim()) existing.website=$("capWeb").value.trim();
+    if(notes) existing.notes=notes;
+    return existing;
+  }
+  return { id:uid(), name:name, contact:$("capContact").value.trim(), role:$("capRole").value.trim(),
+           email:email, phone:$("capPhone").value.trim(), suburb:$("capSuburb").value.trim(),
+           state:$("capState").value.trim(), website:$("capWeb").value.trim(),
+           notes:notes, status:"new", history:[] };
+}
+function capClearForm(){
+  var ids=["capName","capRto","capContact","capRole","capEmail","capPhone","capSuburb","capState","capWeb","capNotes","capText"];
+  for(var i=0;i<ids.length;i++) $(ids[i]).value="";
+  $("capShot").classList.add("hide"); $("capImg").removeAttribute("src");
+  $("capScope").classList.add("hide"); $("capScope").innerHTML="";
+  $("capCam").value=""; $("capFile").value=""; capBlob=null; capProg(false); capGate();
+}
+function capGate(){
+  var ok = !!$("capEmail").value.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("capEmail").value.trim());
+  $("capSend").classList.toggle("hide", !ok);
+  $("capSendNote").textContent = ok ? "" : "Add an email address and the send button appears.";
+}
+function renderCapture(){
+  capGate();
+  $("capAINote").textContent = (DB.settings.visionHook||"").trim()
+    ? "Better on angled photos and logos." : "Needs the photo workflow in Settings.";
+}
+
 var tabBtns=document.querySelectorAll(".tabs button");
 for(var ti=0;ti<tabBtns.length;ti++){
   tabBtns[ti].addEventListener("click", function(){
@@ -614,7 +970,8 @@ for(var ti=0;ti<tabBtns.length;ti++){
     var name=this.getAttribute("data-tab"), ps=document.querySelectorAll(".panel");
     for(var j=0;j<ps.length;j++) ps[j].classList.remove("on");
     $("p-"+name).classList.add("on");
-    if(name==="send") renderSend();
+    if(name==="capture") renderCapture();
+      if(name==="send") renderSend();
     if(name==="followups") renderFollow();
     if(name==="templates") renderTplPreview();
     window.scrollTo(0,0);
@@ -1674,6 +2031,40 @@ load();
 boot();
 
 window.addEventListener("beforeunload", function(){ try{ storeTpl(); }catch(e){} });
+
+/* ---- capture wiring ---- */
+$("capCam").addEventListener("change", function(){ capTakePhoto(this.files && this.files[0]); });
+$("capFile").addEventListener("change", function(){ capTakePhoto(this.files && this.files[0]); });
+$("capClear").addEventListener("click", function(){
+  $("capShot").classList.add("hide"); $("capImg").removeAttribute("src");
+  $("capCam").value=""; $("capFile").value=""; capBlob=null; capProg(false);
+});
+$("capAI").addEventListener("click", capReadWithAI);
+$("capParse").addEventListener("click", function(){
+  var t=$("capText").value.trim();
+  if(!t){ toast("Paste or photograph something first."); return; }
+  capApply(parseDetails(t), "photo");
+});
+$("capLookup").addEventListener("click", capLookup);
+$("capEmail").addEventListener("input", capGate);
+$("capSave").addEventListener("click", function(){
+  var c=capRecord(); if(!c) return;
+  if(!byId(c.id)) DB.colleges.unshift(c);
+  save(); renderTable();
+  toast("Saved to your list.", 3000);
+  capClearForm();
+});
+$("capSend").addEventListener("click", function(){
+  var c=capRecord(); if(!c) return;
+  if(!byId(c.id)) c.__keep=true;
+  quickSend(c, this, { after:function(){ capClearForm(); } });
+});
+$("sVisionHook").value = DB.settings.visionHook || "";
+$("sVisionHook").addEventListener("input", function(){ DB.settings.visionHook=this.value.trim(); save(); renderCapture(); });
+$("sRtoHook").value = DB.settings.rtoHook || "";
+$("sRtoHook").addEventListener("input", function(){ DB.settings.rtoHook=this.value.trim(); save(); });
+renderCapture();
+
 })();
 </script>
 </body>
