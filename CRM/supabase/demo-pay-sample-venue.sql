@@ -243,3 +243,7 @@ grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authent
 --   30 Dec 2026 (migration rd_demo_create_from_menu_where_clause): "delete from _m" -> "delete from _m where true".
 --     Requests through the website run with the safe-update rule, which refuses a DELETE without WHERE.
 --   crm_tool_users (migration crm_tool_users): extra accounts allowed to use venue-snap / venue-preview.
+
+-- 2026-12-30: preview_events (opens of, and "I'd like this website" taps on, Snap a venue previews).
+-- Written only by the preview-public edge function (service role); RLS on, no policies.
+-- create table public.preview_events (id uuid pk, created_at, site_slug, kind 'view'|'interest', source, name, phone, email, message);

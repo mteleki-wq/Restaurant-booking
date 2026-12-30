@@ -6331,6 +6331,56 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
     }
   }
 
+  /* ---------- Snap a venue previews: count opens, and an "I'd like this website" button for the owner ---------- */
+  function previewKit(site, slug) {
+    const pv = site.settings && site.settings.preview;
+    if (!pv || !slug) return;
+    const fn = CFG.supabaseUrl ? CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/preview-public' : '';
+    const send = (b) => fn ? fetch(fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey || '' }, body: JSON.stringify(Object.assign({ slug }, b)) }).then((r) => r.json()).catch(() => ({ error: 'The connection dropped. Please try again.' })) : Promise.resolve({ ok: true });
+    let staff = false; try { staff = localStorage.getItem('we.staff') === '1'; } catch (e) {}
+    let seen = false; try { seen = sessionStorage.getItem('wbpv.' + slug) === '1'; sessionStorage.setItem('wbpv.' + slug, '1'); } catch (e) {}
+    if (!staff && !seen && !localId) send({ action: 'view' });
+    const e2 = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const css = document.createElement('style');
+    css.textContent = '.wb-pv-btn{position:fixed;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9990;border:0;border-radius:999px;padding:13px 18px;font:600 15px/1.1 system-ui,-apple-system,sans-serif;background:#111;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.35);cursor:pointer}' +
+      '.wb-dockon .wb-pv-btn{bottom:calc(96px + env(safe-area-inset-bottom))}' +
+      '.wb-pv-on .wb-badge{display:none!important}' +
+      '.wb-pv-bg{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}' +
+      '@media(min-width:640px){.wb-pv-bg{align-items:center}}' +
+      '.wb-pv-box{background:#fff;color:#161616;border-radius:18px;max-width:420px;width:100%;padding:22px;font:15px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.35)}' +
+      '.wb-pv-box h3{margin:0 0 6px;font-size:20px}.wb-pv-box p{margin:0 0 12px;color:#4b4b4b}' +
+      '.wb-pv-box input,.wb-pv-box textarea{width:100%;box-sizing:border-box;border:1px solid #d6d6d6;border-radius:10px;padding:11px 12px;font:16px system-ui,sans-serif;margin:0 0 9px;color:#161616;background:#fff}' +
+      '.wb-pv-box .go{width:100%;border:0;border-radius:12px;padding:13px;font:600 16px system-ui,sans-serif;background:#111;color:#fff;cursor:pointer}' +
+      '.wb-pv-box .x{float:right;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:#555}.wb-pv-st{min-height:18px;font-size:14px;margin-top:8px}.wb-pv-hp{position:absolute;left:-9999px}';
+    document.head.appendChild(css);
+    const btn = document.createElement('button');
+    document.body.classList.add('wb-pv-on'); // the top banner already names Webescapade: no corner badge under the button
+    btn.type = 'button'; btn.className = 'wb-pv-btn'; btn.textContent = '❤️ I’d like this website';
+    document.body.appendChild(btn);
+    btn.onclick = () => {
+      const bg = document.createElement('div');
+      bg.className = 'wb-pv-bg';
+      bg.innerHTML = '<div class="wb-pv-box" role="dialog" aria-modal="true" aria-label="I’d like this website"><button class="x" type="button" aria-label="Close">×</button>' +
+        '<h3>Like this website' + (pv.for ? ' for ' + e2(pv.for) : '') + '?</h3><p>Leave your details and Webescapade will be in touch. No cost to talk it over, and no obligation.</p>' +
+        '<input name="name" placeholder="Your name" autocomplete="name"><input name="phone" type="tel" placeholder="Phone" autocomplete="tel"><input name="email" type="email" placeholder="Email (or phone above)" autocomplete="email">' +
+        '<textarea name="message" rows="2" placeholder="Anything you’d like to change? (optional)"></textarea><input class="wb-pv-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<button class="go" type="button">Send</button><div class="wb-pv-st" aria-live="polite"></div></div>';
+      document.body.appendChild(bg);
+      const box = bg.querySelector('.wb-pv-box'), st = box.querySelector('.wb-pv-st'), val = (n) => box.querySelector('[name=' + n + ']').value.trim();
+      const close = () => bg.remove();
+      box.querySelector('.x').onclick = close; bg.onclick = (ev) => { if (ev.target === bg) close(); };
+      box.querySelector('[name=name]').focus();
+      box.querySelector('.go').onclick = async (ev) => {
+        if (!val('name')) { st.textContent = 'Please add your name.'; return; }
+        if (!val('phone') && !val('email')) { st.textContent = 'Please add a phone number or an email.'; return; }
+        ev.target.disabled = true; st.textContent = 'Sending…';
+        const r = await send({ action: 'interest', name: val('name'), phone: val('phone'), email: val('email'), message: val('message'), website: val('website'), source: 'online' });
+        if (r && r.ok) { box.innerHTML = '<button class="x" type="button" aria-label="Close">×</button><h3>Thank you!</h3><p>We’ve got your details and we’ll be in touch soon.</p>'; box.querySelector('.x').onclick = close; btn.textContent = '✅ We’ll be in touch'; }
+        else { st.textContent = (r && r.error) || 'That didn’t send. Please try again.'; ev.target.disabled = false; }
+      };
+    };
+  }
+
   let state = null, stop = null, device = null;
 
   /* ---------- shop ---------- */
@@ -6496,6 +6546,7 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
       WB.mountExtras(mount, site, { plan: state.plan, slug: data.slug, chatUrl: localId || !CFG.supabaseUrl ? '' : CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-chat', apiKey: CFG.supabaseKey });
       if (state.plan === 'platinum' && ((site.chat && site.chat.on) || WB.bookingUrl(site.booking))) document.body.classList.add('wb-has-x');
     } catch (e) { console.warn(e); }
+    try { previewKit(site, data.slug); } catch (e) { console.warn(e); }
     if (state.shop.products.length || q.get('order')) {
       try {
         WB.mountShop(mount, site, { shop: state.shop, slug: data.slug, api: shopApi, openCart: q.get('cart') === '1', order: q.get('order') ? { id: q.get('order'), token: q.get('t') || '' } : null });

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.ico?v=we2" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=we2">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Your website preview · Webescapade</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d0d16">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0d0d16;color:#ececf6;font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0d0d16}
+header b{font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{color:#9a99b4;font-size:12px}
+.stage{flex:1;position:relative;background:#000}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.pane{position:absolute;inset:0;overflow:auto;padding:24px 20px;display:none}
+.pane.on{display:block}
+.qr{background:#fff;border-radius:18px;padding:16px;width:min(300px,80vw);margin:8px auto 14px}
+.qr img,.qr canvas{width:100%!important;height:auto!important;display:block}
+.cen{text-align:center}
+h2{margin:0 0 6px;font-size:24px;line-height:1.2}
+p{margin:0 0 12px;color:#b9b8d0}
+input,textarea{width:100%;background:#1b1b29;border:1px solid #2a2a3c;border-radius:12px;padding:13px 14px;color:#ececf6;font:16px Inter,system-ui,sans-serif;margin:0 0 10px;outline:none}
+input:focus,textarea:focus{border-color:#8b5cf6}
+.yes{width:100%;border:0;border-radius:16px;padding:18px;font:700 19px Inter,system-ui,sans-serif;color:#fff;background:linear-gradient(120deg,#ef4444,#f97316);box-shadow:0 10px 30px rgba(239,68,68,.35);cursor:pointer}
+.yes:disabled{opacity:.6}
+.st{min-height:22px;font-size:14px;margin-top:10px;color:#9a99b4}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#0d0d16;border-top:1px solid #2a2a3c}
+nav button{border:0;background:none;color:#9a99b4;font:600 12px/1.2 Inter,system-ui,sans-serif;padding:8px 2px;border-radius:12px;cursor:pointer}
+nav button span{display:block;font-size:22px;margin-bottom:3px}
+nav button.on{color:#fff;background:#1b1b29}
+nav button.hot{color:#fff;background:linear-gradient(120deg,#ef4444,#f97316)}
+.wrap{max-width:440px;margin:0 auto}
+</style>
+</head>
+<body>
+<header><b id="title">Your website preview</b><small>by Webescapade</small></header>
+<div class="stage">
+  <iframe id="fSite" title="Website preview"></iframe>
+  <iframe id="fOrder" title="Order and pay at the table" style="display:none"></iframe>
+  <div class="pane" id="pScan"><div class="wrap cen">
+    <h2>Keep it on your phone</h2>
+    <p>Scan to open your website preview on your own phone, and show it to your team.</p>
+    <div class="qr" id="qr"></div>
+    <p id="link" style="word-break:break-all;font-size:13px"></p>
+  </div></div>
+  <div class="pane" id="pYes"><div class="wrap">
+    <h2 class="cen" id="yesH">Would you like this website?</h2>
+    <p class="cen">Leave your name and we’ll be in touch to make it yours: your photos, your wording, your colours. No cost to talk it over.</p>
+    <input id="n" placeholder="Your name" autocomplete="name">
+    <input id="ph" type="tel" placeholder="Best phone number" autocomplete="tel">
+    <input id="em" type="email" placeholder="Email (optional)" autocomplete="email">
+    <textarea id="msg" rows="2" placeholder="Anything you’d like changed? (optional)"></textarea>
+    <button class="yes" id="go" type="button">❤️ Yes, I’d like this website</button>
+    <div class="st cen" id="st" aria-live="polite"></div>
+  </div></div>
+</div>
+<nav>
+  <button type="button" data-t="site" class="on"><span>🌐</span>Website</button>
+  <button type="button" data-t="order"><span>📱</span>Order demo</button>
+  <button type="button" data-t="scan"><span>🔳</span>Scan</button>
+  <button type="button" data-t="yes" class="hot"><span>❤️</span>I want it</button>
+</nav>
+<script>
+(() => {
+const SB_URL = 'https://tehxobdokbvqtwtgqzrh.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlaHhvYmRva2J2cXR3dGdxenJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwOTA0MzEsImV4cCI6MjA5NzY2NjQzMX0.ofwrtvy7T4_uDP4hcWdO9roO2viWEmrplp8CCpFNupE';
+const $ = (s) => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const slug = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+let name = q.get('n') || '', guest = q.get('g') || '';
+try { localStorage.setItem('we.staff', '1'); } catch (_){} // showing it in person isn't counted as the owner opening it
+const site = 'https://webescapade.com/sites/?s=' + encodeURIComponent(slug);
+if (name) { $('#title').textContent = name; $('#yesH').textContent = 'Would you like this website for ' + name + '?'; }
+$('#fSite').src = site;
+$('#link').textContent = site;
+if (window.QRCode) new QRCode($('#qr'), { text: site, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
+
+// the order-at-the-table demo: from the link, or read from the website's own "Order" button
+async function findGuest(){
+  if (guest) return guest;
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/get_published_site', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: slug }) });
+    const j = await r.json();
+    const s = j && j.site;
+    if (!name && s) { name = (s.settings && s.settings.preview && s.settings.preview.for) || s.name || ''; if (name) { $('#title').textContent = name; $('#yesH').textContent = 'Would you like this website for ' + name + '?'; } }
+    const els = ((s && s.pages && s.pages[0] && s.pages[0].sections) || []).flatMap((x) => x.els || []);
+    const b = els.find((e) => e.id === 'ejwo5usok3f') || els.find((e) => e.s && /table-order\.html/.test(String(e.s.href || '')));
+    guest = (b && b.s && b.s.href) || '';
+  } catch (_){}
+  return guest;
+}
+
+document.querySelectorAll('nav button').forEach((b) => b.onclick = async () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b && b.dataset.t !== 'yes'));
+  const t = b.dataset.t;
+  $('#fSite').style.display = t === 'site' ? '' : 'none';
+  $('#fOrder').style.display = t === 'order' ? '' : 'none';
+  $('#pScan').classList.toggle('on', t === 'scan');
+  $('#pYes').classList.toggle('on', t === 'yes');
+  if (t === 'order' && !$('#fOrder').src) { const g = await findGuest(); if (g) $('#fOrder').src = g; else { $('#fOrder').style.display = 'none'; $('#pScan').classList.add('on'); } }
+  if (t === 'yes') setTimeout(() => $('#n').focus(), 50);
+});
+
+$('#go').onclick = async () => {
+  const st = $('#st'), btn = $('#go');
+  const name2 = $('#n').value.trim();
+  if (!name2) { st.textContent = 'Please add your name.'; $('#n').focus(); return; }
+  btn.disabled = true; st.textContent = 'Saving…';
+  try {
+    const r = await fetch(SB_URL + '/functions/v1/preview-public', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY },
+      body: JSON.stringify({ action: 'interest', slug, source: 'in person', name: name2, phone: $('#ph').value.trim(), email: $('#em').value.trim(), message: $('#msg').value.trim() }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || 'That didn’t save. Please try again.');
+    $('#pYes').querySelector('.wrap').innerHTML = '<div class="cen"><h2>Thank you, ' + name2.replace(/[<>&"]/g, '') + '!</h2><p>We’ll be in touch very soon to make it yours.</p><div style="font-size:64px">🎉</div></div>';
+  } catch (e) { st.textContent = e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'The connection dropped. Please try again.' : e.message; btn.disabled = false; }
+};
+})();
+</script>
+</body>
+</html>

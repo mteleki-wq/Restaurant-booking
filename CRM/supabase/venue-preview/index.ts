@@ -11,6 +11,10 @@
 //   { action:"restyle", site_slug, look?, nav? } -> { ok, site_url, look, nav }   ("Try another look", no AI)
 //   { action:"update_about", site_slug, about?, hours_text?, highlights? } -> { ok, site_url, hours_added }   (rewrites the About wording)
 //   venue may also carry about, highlights, hours_text (from the lookup, edited by Marc) for make_site
+//   look "own" + own:{accent, accent2} (picked from the venue photos on the phone) = "Their colours"
+//   { action:"stats", slugs:[] } -> { stats:{slug:{views,last_view,interested}}, interested:[...] }
+//   { action:"tidy_list", days? } -> { used, max, old:[{slug,name,created_at}] }   (previews older than N days, nobody said yes)
+//   { action:"delete_preview", site_slug } -> removes one preview website (Marc confirms in the tool)
 // Secrets: ANTHROPIC_API_KEY. Optional: VENUE_SNAP_MODEL.
 
 import QRCode from "npm:qrcode@1.5.4";
@@ -123,20 +127,45 @@ const LOOKS: Record<string, any> = {
   }
 };
 
+// "Their colours": a light look built from two colours picked from the venue's own photos (sign, awning, menu)
+const HEX = /^#[0-9a-f]{6}$/i;
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const hex = (c: number[]) => "#" + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const mix = (a: string, b: string, t: number) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); };
+const lum = (h: string) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const darkenTo = (c: string, against: string, ratio: number) => { let x = c; for (let i = 0; i < 20 && contrast(x, against) < ratio; i++) x = mix(x, "#000000", 0.12); return x; };
+function ownLook(o: any) {
+  const a0 = HEX.test(String(o?.accent || "")) ? String(o.accent).toLowerCase() : "", b0 = HEX.test(String(o?.accent2 || "")) ? String(o.accent2).toLowerCase() : "";
+  if (!a0) return null;
+  const accent = darkenTo(a0, "#ffffff", 4.5); // buttons with white text stay readable
+  const bg = mix(accent, "#ffffff", 0.95);
+  const accent2 = darkenTo(b0 || mix(a0, "#ffffff", 0.3), bg, 3);
+  const deep = mix(accent, "#000000", 0.55), r = rgb(deep);
+  return {
+    label: "Their colours", colors: { bg, surface: "#ffffff", text: "#1d1d1f", muted: "#55555c", accent, accent2, onaccent: "#ffffff" },
+    fonts: { head: "Fraunces", body: "DM Sans" }, palette: "own",
+    nav: { look: "minimal", mobile: "sheet", icons: false },
+    scrollBg: `rgba(${r[0]},${r[1]},${r[2]},.95)`, dropBg: mix(accent, "#000000", 0.7), own: { accent: a0, accent2: b0 },
+  };
+}
+
 const LIGHT_TXT = new Set(["#f5efe6", "#f5f5f7", "#ffffff", "#e8e2dc", "#fff", "#f4efe6"]);
 const MUTED_TXT = new Set(["#b9b0a3", "#a1a1aa", "#a39b8f"]);
 const DARK_BG = new Set(["#0e0d0c", "#0b0806", "#111111", "#121110"]);
 const KEEP_SECS = new Set(["sc1688kok3c"]); // the hero sits on photos
 const KEEP_ELS = new Set(["epab7kpok3f", "eqlcam1ok3f", "ec446gmok3f", "evwntw9ok3d", "eckapy2ok3d", "ewvitnxok3d"]); // white QR card, text on photos
 
-function applyLook(src: any, key: string) {
-  const L = LOOKS[key] || LOOKS.modern;
+function applyLook(src: any, key: string, own?: any) {
+  const O = key === "own" ? ownLook(own || src?.settings?.preview?.own) : null;
+  if (key === "own" && !O) key = "modern";
+  const L = O || LOOKS[key] || LOOKS.modern;
   const d = JSON.parse(JSON.stringify(src));
   d.theme = { ...(d.theme || {}), colors: { ...L.colors }, fonts: { ...L.fonts }, palette: L.palette };
   for (const sec of d.pages?.[0]?.sections || []) {
     if (KEEP_SECS.has(sec.id)) {
       // the venue name above the hero headline: the accent can be too dark on a photo in the light looks
-      for (const e of sec.els || []) if (e.id === "ep6w8zkok3c") { e.s = e.s || {}; e.s.color = key === "modern" ? "@accent" : "@accent2"; }
+      for (const e of sec.els || []) if (e.id === "ep6w8zkok3c") { e.s = e.s || {}; e.s.color = key === "modern" ? "@accent" : key === "own" ? "#ffffff" : "@accent2"; }
       continue;
     }
     const bg = sec.bg || {};
@@ -158,7 +187,7 @@ function applyLook(src: any, key: string) {
   }
   if (d.header) d.header.scrollBg = L.scrollBg;
   d.settings = d.settings || {};
-  d.settings.preview = { ...(d.settings.preview || {}), look: LOOKS[key] ? key : "modern" };
+  d.settings.preview = { ...(d.settings.preview || {}), look: O ? "own" : LOOKS[key] ? key : "modern", ...(O ? { own: O.own } : {}) };
   return d;
 }
 
@@ -564,7 +593,7 @@ Deno.serve(async (req) => {
     if (body.action === "restyle") {
       // "Try another look": change colours, fonts and menu bar of an existing preview, in place (no AI)
       const sslug = str(body.site_slug, 60).toLowerCase().replace(/[^a-z0-9-]/g, "");
-      const lk = LOOKS[String(body.look || "")] ? String(body.look) : "";
+      const lk = LOOKS[String(body.look || "")] || body.look === "own" ? String(body.look) : "";
       const nk = NAVS[String(body.nav || "")] ? String(body.nav) : "";
       if (!sslug || (!lk && !nk)) return json({ error: "Choose a look or a menu bar." }, 400);
       const rows = await rest(`builder_sites?select=id,draft,published&slug=eq.${sslug}&limit=1`);
@@ -577,10 +606,50 @@ Deno.serve(async (req) => {
         const b = row.draft.settings?.biz || {};
         vv = { phone: b.phone || "", address: b.street || "", suburb: b.suburb || "" };
       }
-      const fix = (x: any) => { let y = x; if (lk) y = applyLook(y, lk); if (nk) y = applyNav(y, nk, cats, vv); return y; };
+      if (lk === "own" && !ownLook(body.own || row.draft.settings?.preview?.own)) return json({ error: "Add a venue photo with some colour in it first." }, 400);
+      const fix = (x: any) => { let y = x; if (lk) y = applyLook(y, lk, body.own); if (nk) y = applyNav(y, nk, cats, vv); return y; };
       const nd = fix(row.draft), np = row.published ? fix(row.published) : null;
       await rest(`builder_sites?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ draft: nd, ...(np ? { published: np, published_at: new Date().toISOString() } : {}) }) });
       return json({ ok: true, site_slug: sslug, look: nd.settings.preview.look || "modern", nav: nd.settings.preview.nav || "", site_url: `${SITE}/sites/?s=${sslug}` });
+    }
+    if (body.action === "stats") {
+      // opens and "I'd like this website" taps for the previews on screen, plus everyone who said yes lately
+      const slugs = (Array.isArray(body.slugs) ? body.slugs : []).map((x: unknown) => str(x, 80).toLowerCase().replace(/[^a-z0-9-]/g, "")).filter(Boolean).slice(0, 60);
+      const out: Record<string, any> = {};
+      if (slugs.length) {
+        const ev = await rest(`preview_events?select=site_slug,kind,created_at&site_slug=in.(${slugs.join(",")})&order=created_at.desc&limit=5000`);
+        for (const e of ev || []) {
+          const o = out[e.site_slug] = out[e.site_slug] || { views: 0, last_view: null, interested: 0 };
+          if (e.kind === "view") { o.views++; if (!o.last_view) o.last_view = e.created_at; } else o.interested++;
+        }
+      }
+      const since = new Date(Date.now() - 120 * 864e5).toISOString();
+      const yes = await rest(`preview_events?select=site_slug,created_at,source,name,phone,email,message&kind=eq.interest&created_at=gt.${since}&order=created_at.desc&limit=50`);
+      const names: Record<string, string> = {};
+      const ys = [...new Set((yes || []).map((y: any) => y.site_slug))];
+      if (ys.length) for (const r of await rest(`builder_sites?select=slug,name&slug=in.(${ys.join(",")})`)) names[r.slug] = String(r.name || "").replace(/ \(preview\)$/, "");
+      return json({ ok: true, stats: out, interested: (yes || []).map((y: any) => ({ ...y, venue: names[y.site_slug] || y.site_slug })) });
+    }
+    if (body.action === "tidy_list" || body.action === "delete_preview") {
+      const tpl = (await rest(`builder_sites?select=owner&slug=eq.${TEMPLATE_SLUG}&limit=1`))?.[0];
+      if (!tpl?.owner) return json({ error: "The showcase template is missing." }, 500);
+      if (body.action === "delete_preview") {
+        // Marc confirms each removal in the tool. Only previews in the showcase account, never anything else.
+        const sslug = str(body.site_slug, 80).toLowerCase().replace(/[^a-z0-9-]/g, "");
+        const row = (await rest(`builder_sites?select=id,owner,draft&slug=eq.${sslug}&limit=1`))?.[0];
+        if (!row || row.owner !== tpl.owner || !row.draft?.settings?.preview) return json({ error: "That isn't one of your previews." }, 400);
+        await rest(`builder_sites?id=eq.${row.id}&owner=eq.${tpl.owner}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        return json({ ok: true, removed: sslug });
+      }
+      const days = Math.max(14, Math.min(365, Number(body.days) || 60));
+      const cut = new Date(Date.now() - days * 864e5).toISOString();
+      const all = await rest(`builder_sites?select=slug,name,created_at,draft->settings->preview&owner=eq.${tpl.owner}&order=created_at.asc&limit=500`);
+      const acct = (await rest(`builder_accounts?select=max_sites&user_id=eq.${tpl.owner}&limit=1`).catch(() => []))?.[0];
+      const old = (all || []).filter((r: any) => r.preview && r.created_at < cut);
+      const yes = old.length ? await rest(`preview_events?select=site_slug&kind=eq.interest&site_slug=in.(${old.map((r: any) => r.slug).join(",")})`) : [];
+      const keep = new Set((yes || []).map((y: any) => y.site_slug));
+      return json({ ok: true, used: (all || []).length, max: acct?.max_sites ?? null, days,
+        old: old.filter((r: any) => !keep.has(r.slug)).map((r: any) => ({ slug: r.slug, name: String(r.name || "").replace(/ \(preview\)$/, ""), created_at: r.created_at })) });
     }
     if (body.action === "update_about") {
       // rewrite the "about" wording (statement + About us section) and hours of an existing preview from facts Marc gives
@@ -644,7 +713,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, site_slug: sslug, hours_added: !!(hoursText && hoursValid), site_url: `${SITE}/sites/?s=${sslug}` });
     }
     if (body.action !== "make_site") return json({ error: "Unknown action" }, 400);
-    const look = LOOKS[String(body.look || "")] ? String(body.look) : "modern";
+    const look = LOOKS[String(body.look || "")] || (body.look === "own" && ownLook(body.own)) ? String(body.look) : "modern";
     const navKey = NAVS[String(body.nav || "")] ? String(body.nav) : "morph";
     const vin = body.venue || {};
     const v: Record<string, string> = {};
@@ -703,7 +772,7 @@ Deno.serve(async (req) => {
     // 4) the website
     const built = buildDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], demo, guest, staff, qr });
     const cats: Cat[] = (menu?.categories || []).map((c: any) => ({ title: str(c.title, 40), dishes: (c.items || []).map((i: any) => str(i.name, 40)).filter(Boolean) })).filter((c: Cat) => c.dishes.length);
-    const draft = applyNav(applyLook(built.draft, look), navKey, cats, v);
+    const draft = applyNav(applyLook(built.draft, look, body.own), navKey, cats, v);
     const hoursOk = built.hoursOk;
     let slug = `${base.slice(0, 32)}-preview`.replace(/-+/g, "-");
     for (let i = 0; i < 5; i++) {
