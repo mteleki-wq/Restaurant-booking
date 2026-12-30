@@ -40,6 +40,52 @@ h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text
 .look .sw{display:flex;gap:4px;margin-bottom:7px}.look .sw i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(127,127,127,.35)}
 .look.on{border-color:#d4af37;box-shadow:0 0 0 2px rgba(212,175,55,.25)}
 .look:disabled{opacity:.5}
+/* menu bar choices: one per row, with a moving mini-preview of how the menu opens */
+.looks.navs{grid-template-columns:1fr}
+.look.nav{padding:10px;font-size:15px}
+.nvp{display:block;--acc:#d4af37;--bg:#0e0d0c;--fg:#f5efe6;--pn:#16151a;--pt:#f2f0ea;position:relative;height:150px;border-radius:10px;overflow:hidden;margin-bottom:8px;
+  background:linear-gradient(160deg,rgba(0,0,0,.15),rgba(0,0,0,.55)),linear-gradient(120deg,#6b4a2e,#2c2a3a 60%,#1b2a2a)}
+.nvp>*{position:absolute;display:block}
+.nvp .bar{left:0;right:0;top:0;height:30px;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:3}
+.nvp .bar b,.nvp .bar em,.nvp .bar u{position:absolute;top:12px;height:6px;border-radius:3px;background:var(--fg)}
+.nvp .bar b{left:12px;width:42px;top:11px;height:8px}
+.nvp .bar em{width:26px;opacity:.75}
+.nvp .bar em:nth-of-type(1){left:34%}.nvp .bar em:nth-of-type(2){left:46%}.nvp .bar em:nth-of-type(3){left:58%}.nvp .bar em:nth-of-type(4){left:70%}
+.nvp .bar u{right:10px;width:34px;height:14px;top:8px;border-radius:9px;background:var(--acc)}
+.nvp .hero{left:14px;bottom:18px;width:45%;height:10px;border-radius:4px;background:var(--fg);opacity:.85;box-shadow:0 16px 0 -2px rgba(255,255,255,.45)}
+.nvp .pn{z-index:4;background:var(--pn);box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.nvp .pn i{position:absolute;display:block;border-radius:4px}
+/* morphing dropdown: one panel glides and resizes between items */
+.nvp-morph .pn{top:36px;left:30%;width:44%;height:62px;border-radius:10px;animation:nvpMorph 4s ease-in-out infinite}
+.nvp-morph .pn i{left:10px;right:10px;height:7px;background:var(--pt);opacity:.7}
+.nvp-morph .pn i:nth-child(1){top:12px;width:55%}.nvp-morph .pn i:nth-child(2){top:27px;opacity:.4}.nvp-morph .pn i:nth-child(3){top:42px;width:40%;background:var(--acc);opacity:1}
+@keyframes nvpMorph{0%,12%{left:28%;width:40%;height:62px;opacity:0;transform:translateY(-6px)}20%,42%{left:28%;width:40%;height:62px;opacity:1;transform:none}55%,78%{left:44%;width:34%;height:80px;opacity:1}90%,100%{left:44%;width:34%;height:80px;opacity:0;transform:translateY(-6px)}}
+/* full-width curtain: a wide panel drops down, the page dims */
+.nvp-curtain::after{content:"";position:absolute;inset:30px 0 0;background:rgba(0,0,0,.45);z-index:3;animation:nvpDim 4s ease-in-out infinite}
+.nvp-curtain .pn{left:0;right:0;top:30px;height:0;overflow:hidden;border-radius:0 0 8px 8px;animation:nvpCurtain 4s ease-in-out infinite}
+.nvp-curtain .pn i{top:14px;height:6px;width:22%;background:var(--pt);opacity:.7;box-shadow:0 12px 0 rgba(255,255,255,.35),0 24px 0 rgba(255,255,255,.35)}
+.nvp-curtain .pn i:nth-child(1){left:4%}.nvp-curtain .pn i:nth-child(2){left:30%}
+.nvp-curtain .pn i:nth-child(3){left:58%;width:38%;height:52px;opacity:1;box-shadow:none;background:linear-gradient(135deg,#c98a4b,#7a4a8e)}
+@keyframes nvpCurtain{0%,12%{height:0}28%,72%{height:76px}88%,100%{height:0}}
+@keyframes nvpDim{0%,12%{opacity:0}28%,72%{opacity:1}88%,100%{opacity:0}}
+/* photo card row: menu sections pop up as photo cards */
+.nvp-cards .pn{left:6%;right:6%;top:36px;height:84px;border-radius:10px;animation:nvpFade 4s ease-in-out infinite}
+.nvp-cards .pn i{top:9px;width:29%;height:50px;border-radius:6px;animation:nvpPop 4s ease-in-out infinite}
+.nvp-cards .pn i::after{content:"";position:absolute;left:0;top:57px;width:70%;height:5px;border-radius:3px;background:var(--pt);opacity:.7}
+.nvp-cards .pn i:nth-child(1){left:3.5%;background:linear-gradient(135deg,#d9a066,#8a5a2b)}
+.nvp-cards .pn i:nth-child(2){left:35.5%;background:linear-gradient(135deg,#8fb87a,#3f6b4a);animation-delay:.12s}
+.nvp-cards .pn i:nth-child(3){left:67.5%;background:linear-gradient(135deg,#c97a8e,#6b3f5a);animation-delay:.24s}
+@keyframes nvpFade{0%,12%{opacity:0;transform:translateY(-6px)}22%,78%{opacity:1;transform:none}90%,100%{opacity:0;transform:translateY(-6px)}}
+@keyframes nvpPop{0%,16%{transform:scale(.6);opacity:0}30%,78%{transform:none;opacity:1}90%,100%{opacity:0}}
+/* floating island: a small rounded bar that grows into a panel */
+.nvp-island .bar{display:none}
+.nvp-island .pn{left:50%;top:8px;width:120px;height:26px;margin-left:-60px;border-radius:99px;background:var(--bg);box-shadow:0 6px 18px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.12);animation:nvpIsland 4s cubic-bezier(.3,.7,.2,1) infinite}
+.nvp-island .pn i:nth-child(1){left:14px;top:10px;width:28px;height:6px;background:var(--fg)}
+.nvp-island .pn i:nth-child(2){right:12px;top:7px;width:24px;height:12px;border-radius:8px;background:var(--acc)}
+.nvp-island .pn i:nth-child(3){left:14px;right:14px;top:38px;height:6px;background:var(--fg);opacity:0;box-shadow:0 14px 0 rgba(255,255,255,.4),0 28px 0 rgba(255,255,255,.4);animation:nvpIslandTxt 4s ease-in-out infinite}
+@keyframes nvpIsland{0%,15%{width:120px;height:26px;margin-left:-60px;border-radius:99px}32%,70%{width:220px;height:98px;margin-left:-110px;border-radius:18px}86%,100%{width:120px;height:26px;margin-left:-60px;border-radius:99px}}
+@keyframes nvpIslandTxt{0%,28%{opacity:0}36%,66%{opacity:.75}74%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.nvp *,.nvp::after{animation:none!important}.nvp .pn{opacity:1!important}.nvp-curtain .pn{height:76px}}
 .row{display:flex;gap:10px}
 .row>*{flex:1}
 label.l{display:block;font-size:12px;color:var(--m);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
@@ -224,8 +270,8 @@ textarea{resize:vertical;min-height:46px}
         <p class="hint">Up to 6 photos, straight on and close enough to read the prices. Dishes without a price are left out.</p>
         <label class="l">Website colours &amp; fonts</label>
         <div class="looks" id="lookPick"></div>
-        <label class="l">Menu bar</label>
-        <div class="looks" id="navPick"></div>
+        <label class="l">Menu bar <span style="text-transform:none;letter-spacing:0">(the little screens show how each one opens)</span></label>
+        <div class="looks navs" id="navPick"></div>
         <div style="margin-top:12px"><button class="btn pri" id="dSiteBtn" disabled>🌐 Website + menu demo</button></div>
         <div style="margin-top:8px"><button class="btn" id="dMakeBtn" disabled>✨ Menu demo only</button></div>
         <div class="status" id="dSt"></div>
@@ -245,7 +291,7 @@ textarea{resize:vertical;min-height:46px}
           <label class="l">Colours &amp; fonts</label>
           <div class="looks" id="lookSwap"></div>
           <label class="l">Menu bar</label>
-          <div class="looks" id="navSwap"></div>
+          <div class="looks navs" id="navSwap"></div>
           <div class="status" id="lSt"></div>
           <label class="l">For the owner</label>
           <div class="links">
@@ -682,10 +728,10 @@ const LOOKS = [
   { k: 'bold', n: 'Bold & vibrant', d: 'Bright, big type', c: ['#fff6e9', '#ff5a36', '#ffb703'] },
 ];
 const NAVS = [
-  { k: 'morph', n: 'Morphing dropdown', d: 'One panel glides between items', i: '✨' },
-  { k: 'curtain', n: 'Full-width curtain', d: 'Wide panel drops down', i: '🎭' },
-  { k: 'cards', n: 'Photo card row', d: 'Menu sections as photo cards', i: '🖼️' },
-  { k: 'island', n: 'Floating island', d: 'Rounded bar that opens up', i: '🏝️' },
+  { k: 'morph', n: 'Morphing dropdown', d: 'One panel glides and resizes as you move between menu items. Smart and modern.', i: '✨' },
+  { k: 'curtain', n: 'Full-width curtain', d: 'A wide panel drops down across the page, with a photo. Bold and roomy.', i: '🎭' },
+  { k: 'cards', n: 'Photo card row', d: 'Menu sections open as a row of photo cards. Best when they have good food photos.', i: '🖼️' },
+  { k: 'island', n: 'Floating island', d: 'A small rounded bar floats at the top and grows into a panel. Playful, app-like.', i: '🏝️' },
 ];
 LOOKS.push({ k: 'own', n: 'Their colours', d: 'From their photos', c: ['#ddd', '#bbb', '#999'] });
 let own = null; // { accent, accent2 } picked from the venue photos
@@ -724,17 +770,28 @@ async function refreshOwn(){
   drawPick();
 }
 let pickLook = 'modern', curLook = 'modern', pickNav = 'morph', curNav = 'morph', sSlug = '';
-function lookCards(box, list, cur, onPick){
-  box.innerHTML = list.map((L) => '<button type="button" class="look' + (L.k === cur ? ' on' : '') + '" data-k="' + L.k + '"><span class="sw">' + (L.c ? L.c.map((c) => '<i style="background:' + c + '"></i>').join('') : '<span style="font-size:18px">' + L.i + '</span>') + '</span>' + L.n + '<small>' + L.d + '</small></button>').join('');
+// colours of the chosen look, used to tint the menu bar previews
+const TINT = { modern: ['#0e0d0c', '#f5efe6', '#d4af37', '#16151a'], fresh: ['#fbf8f3', '#1f2a24', '#3f7d5b', '#1f3a2c'], classic: ['#f6efe3', '#2b1d16', '#7b1e2b', '#3a161c'], bold: ['#fff6e9', '#161616', '#ff5a36', '#161616'] };
+function tint(k){
+  if (k === 'own' && own) return ['#faf8f5', '#1d1d1f', own.accent, '#1d1d1f'];
+  return TINT[k] || TINT.modern;
+}
+function lookCards(box, list, cur, onPick, lookKey){
+  const t = tint(lookKey || 'modern');
+  // light looks: dark text on the light bar, white text in the dark drop-down panel
+  const vars = '--bg:' + t[0] + ';--fg:' + t[1] + ';--acc:' + t[2] + ';--pn:' + t[3];
+  box.innerHTML = list.map((L) => L.c
+    ? '<button type="button" class="look' + (L.k === cur ? ' on' : '') + '" data-k="' + L.k + '"><span class="sw">' + L.c.map((c) => '<i style="background:' + c + '"></i>').join('') + '</span>' + L.n + '<small>' + L.d + '</small></button>'
+    : '<button type="button" class="look nav' + (L.k === cur ? ' on' : '') + '" data-k="' + L.k + '" aria-label="' + L.n + ': ' + L.d + '"><span class="nvp nvp-' + L.k + '" style="' + vars + '" aria-hidden="true"><i class="bar"><b></b><em></em><em></em><em></em><em></em><u></u></i><i class="hero"></i><s class="pn"><i></i><i></i><i></i></s></span>' + L.i + ' ' + L.n + '<small>' + L.d + '</small></button>').join('');
   box.querySelectorAll('.look').forEach((b) => { b.onclick = () => onPick(b.dataset.k, b); });
 }
 function drawPick(){
   lookCards($('#lookPick'), LOOKS, pickLook, (k) => { if (k === 'own' && !own){ toast('Add a venue photo with some colour in it first'); return; } pickLook = k; drawPick(); });
-  lookCards($('#navPick'), NAVS, pickNav, (k) => { pickNav = k; drawPick(); });
+  lookCards($('#navPick'), NAVS, pickNav, (k) => { pickNav = k; drawPick(); }, pickLook);
 }
 function drawSwap(){
   lookCards($('#lookSwap'), LOOKS, curLook, (k) => restyle({ look: k }));
-  lookCards($('#navSwap'), NAVS, curNav, (k) => restyle({ nav: k }));
+  lookCards($('#navSwap'), NAVS, curNav, (k) => restyle({ nav: k }), curLook);
 }
 drawPick();
 async function restyle(ch){
