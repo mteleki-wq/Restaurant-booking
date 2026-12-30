@@ -216,6 +216,7 @@ function buildDraft(tpl: any, p: {
   const nav = (d.header?.els || []).find((e: any) => e.t === "nav");
   if (nav) {
     nav.c.logo = name;
+    delete nav.c.hfx; nav.c.progress = false; // just the highlight on the current item: no sliding underline, no gold progress line
     nav.c.dock = { ...(nav.c.dock || {}), dir: v.address || place || "", call: v.phone || "" };
     if (!v.phone) delete nav.c.dock.call;
     nav.c.items = [
