@@ -176,6 +176,8 @@ function applyLook(src: any, key: string, own?: any) {
       const c = String(st.color || "").toLowerCase();
       if (LIGHT_TXT.has(c)) st.color = "@text"; else if (MUTED_TXT.has(c)) st.color = "@muted";
       if (MUTED_TXT.has(String(st.muted || "").toLowerCase())) st.muted = "@muted";
+      // outline buttons drawn in cream for the dark template: follow the theme's text colour so they show on light looks too
+      if (e.t === "button" && LIGHT_TXT.has(String(st.bg || "").toLowerCase())) st.bg = "@text";
       if (e.t === "livemenu" && String(st.bg || "").startsWith("#")) st.bg = "@surface";
     }
   }
