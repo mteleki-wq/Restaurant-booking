@@ -17,6 +17,9 @@ const SB = Deno.env.get("SUPABASE_URL")!;
 const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const AK = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = Deno.env.get("VENUE_SNAP_MODEL") || "claude-sonnet-5-5";
+// Lets the Résumé Outreach Studio call college_lookup without a Supabase sign-in.
+// Read-only: it spends AI tokens and writes nothing. Every other action still needs the admin session.
+const COLLEGE_KEY = Deno.env.get("COLLEGE_SNAP_KEY") || "";
 const PRODUCTS = ["restaurant", "function", "service", "trade", "painter", "removalist"];
 
 const CORS = {
@@ -138,6 +141,95 @@ async function lookupVenue(files: { type?: string; data?: string }[], context: s
 }
 
 
+/* ---------- colleges: Marc looking for trainer / assessor work ---------- */
+const COLLEGE_REPORT = {
+  name: "report_college",
+  description: "Report what you found about the college. Always call this exactly once at the end.",
+  input_schema: {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "The college's trading name as it presents itself." },
+      legal_name: { type: "string", description: "Legal name on training.gov.au if it differs from the trading name. Empty otherwise." },
+      rto: { type: "string", description: "RTO / national provider code, digits only. Empty if not found." },
+      cricos: { type: "string", description: "CRICOS provider code if they take international students. Empty if none." },
+      registration: { type: "string", description: "Registration status from training.gov.au, e.g. 'Current', 'Expired'. Empty if not checked." },
+      address: { type: "string", description: "Street address of the campus Marc is asking about." },
+      suburb: { type: "string" },
+      state: { type: "string", description: "NSW, VIC, QLD, WA, SA, TAS, ACT or NT." },
+      phone: { type: "string", description: "Public reception phone, Australian format." },
+      email: { type: "string", description: "An email address the college itself publishes (its own contact or careers page). Seen on a page, never guessed or constructed. Empty if not found." },
+      email_source: { type: "string", description: "URL of the page where that exact email is published. Required if email is given." },
+      website: { type: "string", description: "The college's own website." },
+      careers_url: { type: "string", description: "Their jobs / careers / work-with-us page if one exists. Empty otherwise." },
+      contact_name: { type: "string", description: "A named person who would handle trainers: Training Manager, Academic Manager, Head of Hospitality or Business, RTO Manager, HR. Only if actually named on a page. Empty otherwise." },
+      contact_role: { type: "string", description: "That person's title as published." },
+      contact_source: { type: "string", description: "URL of the page naming that person. Required if contact_name is given." },
+      delivers_hospitality: { type: "boolean", description: "True only if they are registered for, or advertise, SIT (hospitality or commercial cookery) qualifications." },
+      delivers_business: { type: "boolean", description: "True only if they are registered for, or advertise, BSB (business) qualifications." },
+      quals: {
+        type: "array",
+        description: "Hospitality and business qualifications on their scope or advertised, most relevant first, at most 12.",
+        items: {
+          type: "object",
+          properties: {
+            code: { type: "string", description: "Qualification code, e.g. SIT40521, BSB50120." },
+            title: { type: "string", description: "Qualification title." },
+          },
+          required: ["code"],
+        },
+      },
+      confidence: { type: "string", enum: ["high", "medium", "low"], description: "How sure you are these details belong to THIS college at THIS location." },
+      summary: { type: "string", description: "Two or three plain sentences for Marc: what they deliver, whether they look worth approaching for trainer work, and anything to watch (a chain, several campuses, registration lapsing, no hospitality or business at all)." },
+    },
+    required: ["name", "confidence", "summary"],
+  },
+};
+
+const COLLEGE_SYSTEM = `You help Marc Teleki, a Sydney VET trainer and assessor, work out whether a college is worth approaching for teaching work, and who to write to.
+Marc delivers and assesses hospitality (SIT: commercial cookery, hospitality, Certificate IV to Advanced Diploma) and business (BSB: Certificate IV, Diploma, Advanced Diploma).
+Steps:
+1. Read the photo(s) if any: the college name, campus, any phone, web address, RTO or CRICOS code on the signage.
+2. Use web_search (and web_fetch if available) to find THIS college: its own website, the campus address, reception phone, and a published email.
+3. Look it up on training.gov.au (the national register) for the legal name, the RTO code, the registration status, and above all its scope of registration. Report whether SIT (hospitality) and BSB (business) qualifications are on that scope, and list the relevant ones in quals.
+4. Look for a named person who would handle trainers: Training Manager, Academic Manager, Head of Hospitality or Business, RTO Manager, or HR, usually on an About, Our Team, Staff or Careers page. Only report a person actually named on a page, with that page's URL in contact_source.
+5. Never guess or construct an email. Only report an email you actually saw on a page, and give that page's URL as email_source. If you can't find one, leave it empty: that is a fine answer.
+6. If several colleges share a name, or it has several campuses, use the location given to pick the right one and say so in summary.
+7. Finish by calling report_college once. Be factual and blunt: if they deliver nothing in hospitality or business, say so plainly so Marc does not waste a trip.`;
+
+async function lookupCollege(files: { type?: string; data?: string }[], context: string, city: string) {
+  const content: unknown[] = [];
+  files.forEach((f) => {
+    const data = String(f.data || "").replace(/^data:[^,]+,/, "");
+    if (data) content.push({ type: "image", source: { type: "base64", media_type: /png|webp/.test(String(f.type)) ? f.type : "image/jpeg", data } });
+  });
+  content.push({ type: "text", text: (context ? context + "\n" : "") + "Find this college's details and its scope of registration, then call report_college." });
+
+  const search: Record<string, unknown> = {
+    type: "web_search_20250305", name: "web_search", max_uses: 8,
+    user_location: { type: "approximate", country: "AU", timezone: "Australia/Sydney", region: "New South Wales", ...(city ? { city } : {}) },
+  };
+  let useFetch = true;
+  const messages: any[] = [{ role: "user", content }];
+
+  for (let turn = 0; turn < 5; turn++) {
+    const tools = useFetch ? [search, { type: "web_fetch_20250910", name: "web_fetch", max_uses: 5 }, COLLEGE_REPORT] : [search, COLLEGE_REPORT];
+    let res = await claude({ model: MODEL, max_tokens: 4000, system: COLLEGE_SYSTEM, tools, messages }, useFetch);
+    if (!res.ok && useFetch) {
+      useFetch = false;
+      res = await claude({ model: MODEL, max_tokens: 4000, system: COLLEGE_SYSTEM, tools: [search, COLLEGE_REPORT], messages }, false);
+    }
+    if (!res.ok) throw new Error("AI error: " + (res.out?.error?.message || res.status));
+    const blocks = res.out.content || [];
+    const rep = blocks.find((b: any) => b.type === "tool_use" && b.name === "report_college");
+    if (rep) return rep.input;
+    messages.push({ role: "assistant", content: blocks });
+    if (res.out.stop_reason !== "pause_turn") {
+      messages.push({ role: "user", content: [{ type: "text", text: "Now call report_college with what you found (leave unknown fields empty)." }] });
+    }
+  }
+  throw new Error("The AI couldn't finish. Try again, or add a clearer photo of the sign.");
+}
+
 /* ---------- menu -> demo restaurant ---------- */
 const MENU_TOOL = {
   name: "save_menu",
@@ -214,16 +306,61 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
-    const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: SR, Authorization: req.headers.get("Authorization") || "" } });
-    const user = u.ok ? await u.json() : null;
-    if (!user?.id) return json({ error: "Please sign in first." }, 401);
-    if (!(await isAdmin(user.id))) return json({ error: "This tool is private." }, 403);
-    const me = String(user.email || user.id).toLowerCase();
-
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+
+    // college_lookup may come from the Résumé Outreach Studio, which has no Supabase session.
+    // It reads only: it spends AI tokens and never touches the database.
+    const keyed = action === "college_lookup" && COLLEGE_KEY &&
+      (req.headers.get("x-college-key") || String(body.key || "")) === COLLEGE_KEY;
+
+    let me = "";
+    if (!keyed) {
+      const u = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: SR, Authorization: req.headers.get("Authorization") || "" } });
+      const user = u.ok ? await u.json() : null;
+      if (!user?.id) return json({ error: action === "college_lookup" ? "Wrong key, or no key set." : "Please sign in first." }, 401);
+      if (!(await isAdmin(user.id))) return json({ error: "This tool is private." }, 403);
+      me = String(user.email || user.id).toLowerCase();
+    }
     const lat = Number(body.lat), lng = Number(body.lng);
     const hasLoc = body.lat != null && body.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+
+    if (action === "college_lookup") {
+      if (!AK) return json({ error: "ANTHROPIC_API_KEY is not set." }, 500);
+      const files = Array.isArray(body.files) ? body.files.slice(0, 3) : [];
+      const query = str(body.query, 160);
+      if (!files.length && !query) return json({ error: "Add a photo, or type the college name or RTO code." }, 400);
+      const place = hasLoc ? await reverse(lat, lng) : null;
+      const where = str(body.where, 120);
+      const ctx = [
+        query ? `Marc is asking about: ${query}` : "",
+        place ? `Photo taken at about: ${place.address} (GPS ${lat.toFixed(5)}, ${lng.toFixed(5)}).` : (hasLoc ? `Photo GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}.` : ""),
+        where ? `Marc says the area is: ${where}.` : "",
+        !place && !where && !query ? "Location unknown: somewhere in Australia, most likely Sydney NSW." : "",
+      ].filter(Boolean).join("\n");
+      const c = await lookupCollege(files, ctx, where || place?.suburb || "");
+      const out: Record<string, unknown> = {};
+      for (const k of ["name", "legal_name", "rto", "cricos", "registration", "address", "suburb", "state",
+                       "phone", "email", "email_source", "website", "careers_url",
+                       "contact_name", "contact_role", "contact_source", "confidence", "summary"]) {
+        out[k] = str((c as any)?.[k], k === "summary" ? 700 : 300);
+      }
+      out.rto = String(out.rto || "").replace(/\D/g, "");
+      out.cricos = String(out.cricos || "").toUpperCase();
+      out.state = ["NSW","VIC","QLD","WA","SA","TAS","ACT","NT"].includes(String(out.state).toUpperCase()) ? String(out.state).toUpperCase() : "";
+      out.email = String(out.email || "").toLowerCase().replace(/^mailto:/, "");
+      // an email without the page it was published on is dropped, same rule as venues
+      if (!EMAIL_RE.test(String(out.email)) || !/^https?:\/\//i.test(String(out.email_source))) { out.email = ""; out.email_source = ""; }
+      if (!/^https?:\/\//i.test(String(out.contact_source))) { out.contact_name = ""; out.contact_role = ""; out.contact_source = ""; }
+      out.delivers_hospitality = !!(c as any)?.delivers_hospitality;
+      out.delivers_business = !!(c as any)?.delivers_business;
+      const quals = Array.isArray((c as any)?.quals) ? (c as any).quals : [];
+      out.quals = quals.slice(0, 12).map((q: any) => ({ code: str(q?.code, 20).toUpperCase(), title: str(q?.title, 140) })).filter((q: any) => q.code);
+      if (!out.suburb && place?.suburb) out.suburb = place.suburb;
+      if (!out.address && place?.address) out.address = place.address;
+      out.ok = true;
+      return json(out);
+    }
 
     if (action === "recent") {
       const snaps = await rest("crm_venue_snaps?select=id,created_at,business,venue_type,suburb,phone,website,email,product,status,prospect_id,demo_slug,site_slug&order=created_at.desc&limit=30");

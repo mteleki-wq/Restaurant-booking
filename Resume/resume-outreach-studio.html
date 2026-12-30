@@ -461,7 +461,7 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
     <p class="hint">Switch it off any time — the address below is remembered, and the copy-and-paste buttons never go away.</p>
     <label class="f" for="sHook">Workflow address</label>
     <input type="url" id="sHook" placeholder="https://trainerapex.app.n8n.cloud/webhook/resume-outreach">
-<label class="f" for="sVisionHook">Photo-reading workflow (AI)</label><input type="url" id="sVisionHook" placeholder="https://trainerapex.app.n8n.cloud/webhook/resume-vision"><div class="hint">Lets the Capture screen send a photo to be read properly. Leave empty to use on-device reading only.</div><label class="f" for="sRtoHook">training.gov.au lookup workflow</label><input type="url" id="sRtoHook" placeholder="https://trainerapex.app.n8n.cloud/webhook/resume-rto"><div class="hint">Looks up a college’s legal name, registration and what it is allowed to deliver.</div>
+<label class="f" for="sSnapUrl">Snap a college — address</label><input type="url" id="sSnapUrl" placeholder="https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/venue-snap"><div class="hint">The same Snap a venue function you already run, in college mode. It reads the photo, finds their published details and checks training.gov.au in one go. Leave empty to use on-device reading only.</div><label class="f" for="sSnapKey">Snap a college — key</label><input type="password" id="sSnapKey" placeholder="the COLLEGE_SNAP_KEY you set in Supabase" autocomplete="off"><div class="hint">Kept on this device only. It allows the college lookup and nothing else — it cannot read or change anything in your database.</div>
     <p class="hint">Use the <b>Production URL</b> shown on the webhook node in n8n — the short one ending in <code>/webhook/resume-outreach</code>. The test address only works while n8n is listening.</p>
     <div class="row" style="margin-top:14px">
       <button class="b ghost" id="sTest">Send a test to myself</button>
@@ -630,7 +630,7 @@ function defaults(){
       resume:"https://webescapade.com/Resume/Marc_Teleki_Resume_2026_v5.pdf",
       linkedin:"", signoff:"Kind regards", button:"View my work and résumé"
     },
-    settings:{ method:"gmail", followDays:12, cap:25, hook:"", live:false, visionHook:"", rtoHook:"" },
+    settings:{ method:"gmail", followDays:12, cap:25, hook:"", live:false, snapUrl:"", snapKey:"" },
     colleges:[], templates:defaultTemplates(),
     log:{}
   };
@@ -837,31 +837,7 @@ function loadTesseract(cb){
   document.head.appendChild(sc);
 }
 
-/* --- AI vision, through the n8n workflow --- */
-function capReadWithAI(){
-  var hook=(DB.settings.visionHook||"").trim();
-  if(!hook){ toast("Add the photo-reading workflow address in Settings first.", 5000); return; }
-  if(!capBlob){ toast("Take or choose a photo first."); return; }
-  capProg(true, "Sending the photo to be read…", 0.3);
-  capShrink(capBlob, function(dataUrl){
-    if(!dataUrl){ capProg(false); toast("Couldn't prepare that photo."); return; }
-    fetch(hook, { method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ image:dataUrl }) })
-    .then(function(r){ return r.text().then(function(t){ return {ok:r.ok, t:t}; }); })
-    .then(function(r){
-      capProg(false);
-      var d=null; try{ d=JSON.parse(r.t); }catch(e){}
-      if(!r.ok){ toast((d && (d.message||d.error)) || "The reader refused that photo.", 6000); return; }
-      if(!d){ toast("The reader sent something unexpected back.", 5000); return; }
-      if(d.text) $("capText").value=d.text;
-      capApply(d, "AI", true);
-      toast("Read it. Check the fields before you send.", 4000);
-    })
-    .catch(function(){ capProg(false); toast("Couldn't reach the reader. Check the address in Settings, or your signal.", 6000); });
-  });
-}
-
-/* fill the form; AI results may overwrite, on-device guesses never do */
+/* fill the form; a lookup may overwrite, on-device guesses never do */
 function capApply(d, source, overwrite){
   if(!d) return;
   var map={ capName:"name", capRto:"rto", capContact:"contact", capRole:"role",
@@ -870,54 +846,113 @@ function capApply(d, source, overwrite){
   for(var id in map){
     var v=d[map[id]];
     if(!v) continue;
-    if(overwrite) { $(id).value=v; n++; }
+    if(overwrite){ $(id).value=v; n++; }
     else if(!$(id).value){ $(id).value=v; n++; }
   }
   if(d.cricos){
     var cur=$("capNotes").value;
-    if(cur.indexOf("CRICOS")<0) $("capNotes").value=(cur? cur+" · ":"")+"CRICOS "+d.cricos;
+    if(cur.indexOf("CRICOS")<0) $("capNotes").value=(cur? cur+" \u00b7 ":"")+"CRICOS "+d.cricos;
   }
   capGate();
-  if(source==="photo") toast(n? "Found "+n+" detail"+(n===1?"":"s")+". Check them." : "Couldn't make out the details — try the AI button.", 4500);
+  if(source==="photo") toast(n? "Found "+n+" detail"+(n===1?"":"s")+". Check them." : "Couldn't make out the details \u2014 try the lookup button.", 4500);
 }
 
-/* --- training.gov.au lookup, through n8n --- */
+/* --- Snap a college: the same function that reads restaurant shopfronts --- */
+function snapReady(){ return !!(DB.settings.snapUrl||"").trim() && !!(DB.settings.snapKey||"").trim(); }
+
+function snapCall(payload, onDone, onFail){
+  var url=(DB.settings.snapUrl||"").trim();
+  fetch(url, { method:"POST", headers:{ "Content-Type":"application/json", "x-college-key":(DB.settings.snapKey||"").trim() },
+    body: JSON.stringify(Object.assign({ action:"college_lookup" }, payload)) })
+  .then(function(r){ return r.text().then(function(t){ return { ok:r.ok, status:r.status, t:t }; }); })
+  .then(
+    function(r){ return r; },
+    function(){ return { net:true }; }
+  )
+  .then(function(r){
+    // a failure in onDone must not be reported as "couldn't reach it", so nothing
+    // below this point is inside a catch
+    if(r.net){ onFail("Couldn't reach the lookup. Check the address in Settings, or your signal."); return; }
+    var d=null; try{ d=JSON.parse(r.t); }catch(e){}
+    if(!r.ok || !d || d.error){ onFail((d && d.error) || ("The lookup failed (" + r.status + ").")); return; }
+    onDone(d);
+  });
+}
+
+/* where am I standing — best effort, never blocks */
+function snapWhere(cb){
+  if(!navigator.geolocation) return cb({});
+  var done=false;
+  var t=setTimeout(function(){ if(!done){ done=true; cb({}); } }, 4000);
+  navigator.geolocation.getCurrentPosition(
+    function(pos){ if(done) return; done=true; clearTimeout(t);
+      cb({ lat:pos.coords.latitude, lng:pos.coords.longitude }); },
+    function(){ if(done) return; done=true; clearTimeout(t); cb({}); },
+    { enableHighAccuracy:false, timeout:3500, maximumAge:300000 });
+}
+
+function capReadWithAI(){
+  if(!snapReady()){ toast("Add the Snap a college address and key in Settings first.", 5000); return; }
+  if(!capBlob){ toast("Take or choose a photo first."); return; }
+  capProg(true, "Reading the sign and looking them up…", 0.25);
+  capShrink(capBlob, function(dataUrl){
+    if(!dataUrl){ capProg(false); toast("Couldn't prepare that photo."); return; }
+    snapWhere(function(loc){
+      capProg(true, "Reading the sign and looking them up…", 0.5);
+      var body = Object.assign({ files:[{ type:"image/jpeg", data:dataUrl }] }, loc);
+      if($("capSuburb").value.trim()) body.where=$("capSuburb").value.trim();
+      snapCall(body, function(d){ capProg(false); capUseSnap(d, true); },
+                     function(m){ capProg(false); toast(m, 6000); });
+    });
+  });
+}
+
 function capLookup(){
-  var hook=(DB.settings.rtoHook||"").trim();
-  if(!hook){ toast("Add the training.gov.au workflow address in Settings first.", 5000); return; }
-  var q=($("capRto").value.trim() || $("capName").value.trim());
+  if(!snapReady()){ toast("Add the Snap a college address and key in Settings first.", 5000); return; }
+  var q=($("capName").value.trim() || $("capRto").value.trim());
   if(!q){ toast("Type the college name or its RTO code first."); return; }
   var box=$("capScope");
   box.classList.remove("hide");
-  box.innerHTML="<p>Looking up <b>"+esc(q)+"</b> on the national register…</p>";
-  fetch(hook, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ query:q }) })
-  .then(function(r){ return r.text().then(function(t){ return {ok:r.ok,t:t}; }); })
-  .then(function(r){
-    var d=null; try{ d=JSON.parse(r.t); }catch(e){}
-    if(!r.ok || !d){ box.innerHTML="<p class='no'>The register didn't answer. Check the workflow address in Settings.</p>"; return; }
-    if(d.found===false || (!d.name && !d.rto)){ box.innerHTML="<p>No match on the register for <b>"+esc(q)+"</b>. It may trade under a different legal name — try the RTO code from their website footer.</p>"; return; }
-    capSet("capName", d.name); capSet("capRto", d.rto); capSet("capWeb", d.website);
-    capSet("capPhone", d.phone); capSet("capEmail", d.email);
-    capSet("capSuburb", d.suburb); capSet("capState", d.state);
-    var sc = d.scope || [], sit=[], bsb=[];
-    for(var i=0;i<sc.length;i++){
-      var code=String(sc[i].code||sc[i]||"");
-      if(/^SIT/i.test(code)) sit.push(sc[i]); else if(/^BSB/i.test(code)) bsb.push(sc[i]);
-    }
-    var h="<h4>"+esc(d.name||q)+(d.rto? " · RTO "+esc(d.rto):"")+"</h4>";
-    if(d.status) h+="<p>Registration: <b>"+esc(d.status)+"</b></p>";
-    if(sc.length){
-      var fit = sit.length||bsb.length;
-      h += "<p class='"+(fit?"ok":"no")+"'>"+(fit
-        ? "Delivers "+(sit.length?sit.length+" hospitality (SIT)":"")+(sit.length&&bsb.length?" and ":"")+(bsb.length?bsb.length+" business (BSB)":"")+" qualification"+((sit.length+bsb.length)===1?"":"s")+" — worth approaching."
-        : "Nothing in hospitality or business on their scope — probably not worth a visit.")+"</p>";
-      var pick=sit.concat(bsb).slice(0,10);
-      if(pick.length){ h+="<ul>"; for(var j=0;j<pick.length;j++){ h+="<li>"+esc(String(pick[j].code||pick[j]))+(pick[j].title? " — "+esc(pick[j].title):"")+"</li>"; } h+="</ul>"; }
-    } else { h+="<p>Scope of registration wasn't returned.</p>"; }
-    box.innerHTML=h;
-    capGate();
-  })
-  .catch(function(){ box.innerHTML="<p class='no'>Couldn't reach the register. Check the workflow address in Settings, or your signal.</p>"; });
+  box.innerHTML="<p>Looking up <b>"+esc(q)+"</b> \u2014 their website and the national register\u2026</p>";
+  var body={ query:q };
+  if($("capSuburb").value.trim()) body.where=$("capSuburb").value.trim();
+  snapCall(body, function(d){ capUseSnap(d, false); },
+                 function(m){ box.innerHTML="<p class='no'>"+esc(m)+"</p>"; });
+}
+
+/* fill the form and show what it found out about them */
+function capUseSnap(d, overwrite){
+  capApply({ name:d.name, rto:d.rto, cricos:d.cricos, contact:d.contact_name, role:d.contact_role,
+             email:d.email, phone:d.phone, suburb:d.suburb, state:d.state, website:d.website },
+           "AI", overwrite);
+  var box=$("capScope"); box.classList.remove("hide");
+  var h="<h4>"+esc(d.legal_name && d.legal_name!==d.name ? d.name+" ("+d.legal_name+")" : (d.name||"The college"));
+  if(d.rto) h+=" \u00b7 RTO "+esc(d.rto);
+  h+="</h4>";
+  if(d.registration) h+="<p>Registration: <b>"+esc(d.registration)+"</b>"+(d.cricos? " \u00b7 CRICOS "+esc(d.cricos):"")+"</p>";
+
+  var fit = d.delivers_hospitality || d.delivers_business;
+  var what = [];
+  if(d.delivers_hospitality) what.push("hospitality (SIT)");
+  if(d.delivers_business) what.push("business (BSB)");
+  h += "<p class='"+(fit?"ok":"no")+"'>"+(fit
+      ? "Delivers "+what.join(" and ")+" \u2014 worth approaching."
+      : "Nothing in hospitality or business found \u2014 probably not worth a trip.")+"</p>";
+
+  var q=d.quals||[];
+  if(q.length){ h+="<ul>"; for(var i=0;i<Math.min(q.length,10);i++){
+      h+="<li>"+esc(q[i].code)+(q[i].title? " \u2014 "+esc(q[i].title):"")+"</li>"; } h+="</ul>"; }
+
+  if(d.contact_name){
+    h+="<p><b>"+esc(d.contact_name)+"</b>"+(d.contact_role? " \u2014 "+esc(d.contact_role):"")+
+       (d.contact_source? " <a href='"+esc(d.contact_source)+"' target='_blank' rel='noopener'>source</a>":"")+"</p>";
+  }
+  if(d.email_source) h+="<p class='hint'>Email published at <a href='"+esc(d.email_source)+"' target='_blank' rel='noopener'>this page</a>.</p>";
+  if(d.careers_url) h+="<p><a href='"+esc(d.careers_url)+"' target='_blank' rel='noopener'>Their careers page</a></p>";
+  if(d.summary) h+="<p>"+esc(d.summary)+"</p>";
+  if(d.confidence && d.confidence!=="high") h+="<p class='hint'>Confidence: "+esc(d.confidence)+" \u2014 check it before you send.</p>";
+  box.innerHTML=h;
+  capGate();
 }
 
 /* --- save / send --- */
@@ -958,8 +993,9 @@ function capGate(){
 }
 function renderCapture(){
   capGate();
-  $("capAINote").textContent = (DB.settings.visionHook||"").trim()
-    ? "Better on angled photos and logos." : "Needs the photo workflow in Settings.";
+  $("capAINote").textContent = snapReady()
+    ? "Reads the sign, finds their details and checks the register."
+    : "Needs the Snap a college address and key in Settings.";
 }
 
 var tabBtns=document.querySelectorAll(".tabs button");
@@ -2059,10 +2095,10 @@ $("capSend").addEventListener("click", function(){
   if(!byId(c.id)) c.__keep=true;
   quickSend(c, this, { after:function(){ capClearForm(); } });
 });
-$("sVisionHook").value = DB.settings.visionHook || "";
-$("sVisionHook").addEventListener("input", function(){ DB.settings.visionHook=this.value.trim(); save(); renderCapture(); });
-$("sRtoHook").value = DB.settings.rtoHook || "";
-$("sRtoHook").addEventListener("input", function(){ DB.settings.rtoHook=this.value.trim(); save(); });
+$("sSnapUrl").value = DB.settings.snapUrl || "";
+$("sSnapUrl").addEventListener("input", function(){ DB.settings.snapUrl=this.value.trim(); save(); renderCapture(); });
+$("sSnapKey").value = DB.settings.snapKey || "";
+$("sSnapKey").addEventListener("input", function(){ DB.settings.snapKey=this.value.trim(); save(); renderCapture(); });
 renderCapture();
 
 })();
