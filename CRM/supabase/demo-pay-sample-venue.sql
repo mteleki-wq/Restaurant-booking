@@ -252,3 +252,8 @@ grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authent
 -- Marc makes a one-time link in Snap a venue (venue-preview action claim_link, 30 days). The owner opens
 -- webescapade.com/builder/?claim=<token>, signs up or in, and the preview is copied into their account
 -- (banner, noindex, settings.preview and the preview footer line removed; not published until they press Publish).
+
+-- 2027-01-01: previews and the CRM. builder_signup_to_crm skips when the session flag wb.claim_prospect is set
+-- (builder_claim_preview sets it while copying, then notes the take-over on the venue's original lead instead).
+-- preview-public: "I'd like this website" makes a new lead when the venue isn't one (email given) or a call-list
+-- snap (phone only); the first open is noted on the lead. venue-preview: "website preview made" note on the lead.

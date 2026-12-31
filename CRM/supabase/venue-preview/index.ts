@@ -895,6 +895,16 @@ Deno.serve(async (req) => {
     const snapId = str(body.snap_id, 60);
     if (/^[0-9a-f-]{36}$/i.test(snapId)) {
       await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ demo_slug: demo, site_slug: slug }) }).catch(() => null);
+      // note it on the venue's lead in the CRM
+      try {
+        const pid = (await rest(`crm_venue_snaps?select=prospect_id&id=eq.${snapId}&limit=1`))?.[0]?.prospect_id;
+        const p = pid ? (await rest(`crm_prospects?select=crm_notes&id=eq.${pid}&limit=1`))?.[0] : null;
+        if (p) {
+          const day = new Date().toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric" });
+          const note = `🌐 ${day}: website preview made: ${site_url} (order demo: ${guest}).`;
+          await rest(`crm_prospects?id=eq.${pid}`, { method: "PATCH", body: JSON.stringify({ crm_notes: [p.crm_notes, note].filter(Boolean).join("\n"), crm_updated_at: new Date().toISOString() }), headers: { Prefer: "return=minimal" } });
+        }
+      } catch (_) { /* the website is made either way */ }
     }
     return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look, nav: navKey, gallery: galKey, site_id: siteId });
   } catch (e) {
