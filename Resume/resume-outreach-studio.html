@@ -154,6 +154,7 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
 .cap-go{margin-top:16px;border-top:1px solid #E6EAEF;padding-top:14px}
 @media(max-width:760px){ .cap-f{grid-template-columns:1fr} .cap-shot img{width:110px;height:82px} }
 .viewed{display:block;margin-top:4px;font-size:11.5px;color:#1d7a43;font-weight:700;line-height:1.3}
+.research{display:block;margin-top:4px;font-size:11.5px;color:#4A5B6E;line-height:1.3}
 </style>
 </head>
 <body>
@@ -567,6 +568,11 @@ var MERGE = [
   ["{portfolio}","Portfolio link"],
   ["{resume}","Résumé link"],
   ["{my_name}","Your name"],
+  ["{scope_line}","\u2605 A ready sentence naming what they deliver"],
+  ["{quals}","Their qualifications you can deliver"],
+  ["{qual_codes}","Just the codes, e.g. SIT40521 and SIT50422"],
+  ["{discipline}","hospitality / business / both"],
+  ["[[if scope_line]]\u2026[[/if]]","Drops the whole sentence if not researched"],
   ["{my_email}","Your email"],
   ["{my_phone}","Your phone"]
 ];
@@ -923,7 +929,9 @@ function capLookup(){
 }
 
 /* fill the form and show what it found out about them */
+var capResearch=null;
 function capUseSnap(d, overwrite){
+  capResearch=d;
   capApply({ name:d.name, rto:d.rto, cricos:d.cricos, contact:d.contact_name, role:d.contact_role,
              email:d.email, phone:d.phone, suburb:d.suburb, state:d.state, website:d.website },
            "AI", overwrite);
@@ -974,18 +982,33 @@ function capRecord(){
     if($("capPhone").value.trim()) existing.phone=$("capPhone").value.trim();
     if($("capWeb").value.trim()) existing.website=$("capWeb").value.trim();
     if(notes) existing.notes=notes;
+    if(research) existing.research=research;
     return existing;
+  }
+  var research=null;
+  if(capResearch && (capResearch.name||"").trim()){
+    research={
+      at: today(),
+      legal_name: capResearch.legal_name||"",
+      registration: capResearch.registration||"",
+      cricos: capResearch.cricos||"",
+      careers_url: capResearch.careers_url||"",
+      summary: capResearch.summary||"",
+      hosp: !!capResearch.delivers_hospitality,
+      biz: !!capResearch.delivers_business,
+      quals: (capResearch.quals||[]).slice(0,12)
+    };
   }
   return { id:uid(), name:name, contact:$("capContact").value.trim(), role:$("capRole").value.trim(),
            email:email, phone:$("capPhone").value.trim(), suburb:$("capSuburb").value.trim(),
            state:$("capState").value.trim(), website:$("capWeb").value.trim(),
-           notes:notes, status:"new", history:[] };
+           notes:notes, status:"new", history:[], research:research };
 }
 function capClearForm(){
   var ids=["capName","capRto","capContact","capRole","capEmail","capPhone","capSuburb","capState","capWeb","capNotes","capText"];
   for(var i=0;i<ids.length;i++) $(ids[i]).value="";
   $("capShot").classList.add("hide"); $("capImg").removeAttribute("src");
-  $("capScope").classList.add("hide"); $("capScope").innerHTML="";
+  $("capScope").classList.add("hide"); $("capScope").innerHTML=""; capResearch=null;
   $("capCam").value=""; $("capFile").value=""; capBlob=null; capProg(false); capGate();
 }
 function capGate(){
@@ -1033,15 +1056,61 @@ function greeting(c){
   var n=(c.contact||"").trim();
   return isGeneric(n) ? "Hello" : "Hello "+n.split(/\s+/)[0];
 }
+/* Only the levels Marc actually delivers, so a tailored line can never overclaim:
+   hospitality Certificate IV and Advanced Diploma (SIT4…, SIT6…),
+   business Certificate IV, Diploma and Advanced Diploma (BSB4…, BSB5…, BSB6…). */
+function qualsIDeliver(c){
+  var r=c && c.research; if(!r || !r.quals) return [];
+  return r.quals.filter(function(q){
+    var code=String(q && q.code || "").toUpperCase();
+    return /^SIT[46]/.test(code) || /^BSB[456]/.test(code);
+  });
+}
+function listOf(arr, max){
+  arr=arr.slice(0, max||3);
+  if(!arr.length) return "";
+  if(arr.length===1) return arr[0];
+  return arr.slice(0,-1).join(", ")+" and "+arr[arr.length-1];
+}
+function qualsText(c){
+  return listOf(qualsIDeliver(c).map(function(q){
+    return q.title ? (q.code+" "+q.title) : q.code;
+  }), 3);
+}
+function qualCodes(c){ return listOf(qualsIDeliver(c).map(function(q){ return q.code; }), 4); }
+function disciplineText(c){
+  var q=qualsIDeliver(c), h=false, b=false;
+  for(var i=0;i<q.length;i++){ if(/^SIT/i.test(q[i].code)) h=true; if(/^BSB/i.test(q[i].code)) b=true; }
+  if(!h && !b && c && c.research){ h=!!c.research.hosp; b=!!c.research.biz; }
+  return h&&b ? "hospitality and business" : (h ? "hospitality" : (b ? "business" : ""));
+}
+function scopeLine(c){
+  var q=qualsIDeliver(c);
+  if(!q.length) return "";
+  var txt=qualsText(c);
+  if(q.length===1) return "I see "+txt+" sits on your scope, which I deliver and assess.";
+  if(q.length===2) return "I see "+txt+" sit on your scope \u2014 I deliver and assess both.";
+  return "I see "+txt+" sit on your scope, among others \u2014 all within what I deliver and assess.";
+}
+
 function merge(str, c){
   var p=DB.profile;
   var map={
     "{greeting}":greeting(c), "{first}":firstName(c), "{contact}":c.contact||"",
     "{college}":c.name||"your college", "{role}":c.role||"", "{state}":c.state||"",
     "{suburb}":c.suburb||"", "{portfolio}":p.portfolio||"", "{resume}":p.resume||"",
-    "{my_name}":p.name||"", "{my_email}":p.email||"", "{my_phone}":p.phone||""
+    "{my_name}":p.name||"", "{my_email}":p.email||"", "{my_phone}":p.phone||"",
+    "{quals}":qualsText(c), "{qual_codes}":qualCodes(c),
+    "{discipline}":disciplineText(c), "{scope_line}":scopeLine(c)
   };
-  return String(str||"").replace(/\{(greeting|first|contact|college|role|state|suburb|portfolio|resume|my_name|my_email|my_phone)\}/g, function(m){
+  // [[if quals]]…[[/if]] — the whole sentence disappears when there is nothing to say
+  str = String(str||"").replace(/\[\[if ([a-z_]+)\]\]([\s\S]*?)\[\[\/if\]\]/g, function(_, f, inner){
+    var v = map["{"+f+"}"];
+    return (v !== undefined && String(v).trim() !== "") ? inner : "";
+  });
+  // tidy the gap an removed sentence leaves behind
+  str = str.replace(/[ \t]{2,}/g, " ").replace(/ +([.,;!?])/g, "$1").replace(/\n{3,}/g, "\n\n");
+  return str.replace(/\{(greeting|first|contact|college|role|state|suburb|portfolio|resume|my_name|my_email|my_phone|quals|qual_codes|discipline|scope_line)\}/g, function(m){
     return map[m]!==undefined ? map[m] : m;
   });
 }
@@ -1177,6 +1246,16 @@ function renderStats(){
     stat(n,"Colleges")+stat(sent,"Approached")+stat(looked,"Looked at it")+stat(rep,"Replies")+stat(due,"Follow-ups due")+stat(todayN,"Sent today");
 }
 function stat(v,l){ return '<div class="stat"><b>'+v+'</b><span>'+l+"</span></div>"; }
+function researchLine(c){
+  var r=c && c.research; if(!r) return "";
+  var bits=[];
+  if(r.registration) bits.push("Registration "+r.registration);
+  var q=qualsIDeliver(c);
+  if(q.length) bits.push(q.length+" qualification"+(q.length===1?"":"s")+" you can deliver");
+  else if(r.hosp||r.biz) bits.push("on scope: "+disciplineText(c));
+  else bits.push("nothing in hospitality or business found");
+  return bits.length ? '<div class="research">\u2691 '+esc(bits.join(" \u00b7 "))+"</div>" : "";
+}
 function viewBadge(c){
   if(!c.viewed || !c.viewed.last_seen) return "";
   var d=String(c.viewed.last_seen).slice(0,10);
@@ -1203,7 +1282,7 @@ function renderTable(){
         '<td class="nm"><b>'+esc(c.name||"(no name)")+"</b>"+(c.suburb||c.state?"<span>"+esc([c.suburb,c.state].filter(Boolean).join(", "))+"</span>":"")+"</td>"+
         '<td class="nm">'+who+"</td>"+
         "<td>"+(c.email?esc(c.email):'<span style="color:#B4443A">missing</span>')+"</td>"+
-        '<td><span class="pill s-'+s+'">'+esc(statusText(s))+"</span>"+viewBadge(c)+"</td>"+
+        '<td><span class="pill s-'+s+'">'+esc(statusText(s))+"</span>"+researchLine(c)+viewBadge(c)+"</td>"+
         "<td>"+(c.lastSent?esc(c.lastSent):"—")+"</td>"+
         '<td class="ac">'+(c.email?'<button class="b gold sm" data-act="quick" title="Send this one email now">\u26A1 Send</button> ':'')+'<button class="b ghost sm" data-act="find">Find contact</button> <button class="b ghost sm" data-act="edit">Open</button></td>'+
       "</tr>";
