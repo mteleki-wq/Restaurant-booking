@@ -247,3 +247,8 @@ grant execute on function public.rd_demo_pay_bill(text,integer) to anon, authent
 -- 2026-12-30: preview_events (opens of, and "I'd like this website" taps on, Snap a venue previews).
 -- Written only by the preview-public edge function (service role); RLS on, no policies.
 -- create table public.preview_events (id uuid pk, created_at, site_slug, kind 'view'|'interest', source, name, phone, email, message);
+
+-- 2026-12-31: preview_claims + builder_claim_preview(p_token) ("Make it yours").
+-- Marc makes a one-time link in Snap a venue (venue-preview action claim_link, 30 days). The owner opens
+-- webescapade.com/builder/?claim=<token>, signs up or in, and the preview is copied into their account
+-- (banner, noindex, settings.preview and the preview footer line removed; not published until they press Publish).

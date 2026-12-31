@@ -343,7 +343,10 @@ textarea{resize:vertical;min-height:46px}
             <a class="btn" id="oFlyer" target="_blank" rel="noopener">🖨️ Print a leave-behind page</a>
             <a class="btn" id="oMail">✉️ Email draft (opens your Mail)</a>
             <a class="btn" id="oText">💬 Text draft (opens Messages)</a>
+            <a class="btn" id="oEdit" target="_blank" rel="noopener">✏️ Edit in the Web Builder</a>
+            <button class="btn" id="oClaim" type="button">🔑 Make it theirs (link for the owner)</button>
           </div>
+          <div class="status" id="oClaimSt"></div>
           <p class="hint" id="oNote">The drafts open in your own apps: check them and press Send yourself.</p>
           <label class="l" for="aAbout">About the business</label>
           <textarea id="aAbout" rows="4" placeholder="Add or change what the website says about them"></textarea>
@@ -599,10 +602,10 @@ async function loadRecent(){
   try {
     const j = await call({ action: 'recent' });
     const s = j.snaps || [];
-    let stats = {}, yes = [];
+    let stats = {}, yes = [], ids = {};
     try {
       const k = await previewCall({ action: 'stats', slugs: s.map((r) => r.site_slug).filter(Boolean) });
-      stats = k.stats || {}; yes = k.interested || [];
+      stats = k.stats || {}; yes = k.interested || []; ids = k.ids || {};
     } catch (_){}
     drawYes(yes);
     $('#recent').innerHTML = s.length ? s.map((r) => {
@@ -611,7 +614,7 @@ async function loadRecent(){
       const d = new Date(r.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
       return '<div class="it"><div class="h"><b>' + esc(r.business) + '</b><span class="st ' + esc(r.status) + '">' + esc(STL[r.status] || r.status) + '</span></div>' +
         '<div class="meta">' + [r.venue_type, r.suburb, d].filter(Boolean).map(esc).join(' · ') + (r.email ? '<br>' + esc(r.email) : '') + '</div>' +
-        ((ph || w || r.demo_slug || r.site_slug) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + (r.demo_slug ? '<a href="' + SITE + 'demo-staff.html?v=' + encodeURIComponent(r.demo_slug) + '" target="_blank" rel="noopener">🍽️ Their demo</a>' : '') + (r.site_slug ? '<a href="https://webescapade.com/sites/?s=' + encodeURIComponent(r.site_slug) + '" target="_blank" rel="noopener">🌐 Their website</a><a href="venue-show.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">📱 Show</a><a href="venue-flyer.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">🖨️ Flyer</a>' : '') + '</div>' : '') +
+        ((ph || w || r.demo_slug || r.site_slug) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + (r.demo_slug ? '<a href="' + SITE + 'demo-staff.html?v=' + encodeURIComponent(r.demo_slug) + '" target="_blank" rel="noopener">🍽️ Their demo</a>' : '') + (r.site_slug ? '<a href="https://webescapade.com/sites/?s=' + encodeURIComponent(r.site_slug) + '" target="_blank" rel="noopener">🌐 Their website</a><a href="venue-show.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">📱 Show</a><a href="venue-flyer.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">🖨️ Flyer</a>' + (ids[r.site_slug] ? '<a href="/builder/#edit=' + encodeURIComponent(ids[r.site_slug]) + '" target="_blank" rel="noopener">✏️ Edit</a>' : '') : '') + '</div>' : '') +
         (r.site_slug && stats[r.site_slug] ? '<div class="meta">' + (stats[r.site_slug].interested ? '🔥 <b>Said yes</b> · ' : '') + '👀 Opened ' + stats[r.site_slug].views + (stats[r.site_slug].views === 1 ? ' time' : ' times') + (stats[r.site_slug].last_view ? ', last ' + new Date(stats[r.site_slug].last_view).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '') + '</div>' : (r.site_slug ? '<div class="meta">👀 Not opened yet</div>' : '')) +
         '</div>';
     }).join('') : '<p class="hint">Nothing yet. Your snaps will show here.</p>';
@@ -632,8 +635,10 @@ function drawYes(list){
     const ph = String(y.phone || '').replace(/[^\d+]/g, '');
     return '<div class="it"><div class="h"><b>' + esc(y.venue) + '</b><span class="st added_to_crm">' + (y.source === 'in person' ? 'In person' : 'Online') + '</span></div>' +
       '<div class="meta">' + esc(y.name || '') + ' · ' + new Date(y.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) + (y.message ? '<br>“' + esc(y.message) + '”' : '') + '</div>' +
-      '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(y.phone) + '</a>' : '') + (y.email ? '<a href="mailto:' + esc(y.email) + '">✉️ ' + esc(y.email) + '</a>' : '') + '<a href="https://webescapade.com/sites/?s=' + encodeURIComponent(y.site_slug) + '" target="_blank" rel="noopener">🌐 Website</a></div></div>';
+      '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(y.phone) + '</a>' : '') + (y.email ? '<a href="mailto:' + esc(y.email) + '">✉️ ' + esc(y.email) + '</a>' : '') + '<a href="https://webescapade.com/sites/?s=' + encodeURIComponent(y.site_slug) + '" target="_blank" rel="noopener">🌐 Website</a>' +
+      '<a href="#" data-claim="' + esc(y.site_slug) + '" data-n="' + esc(y.venue) + '" data-e="' + esc(y.email || '') + '" data-p="' + esc(y.phone || '') + '">🔑 Make it theirs</a></div><div class="status"></div></div>';
   }).join('');
+  $('#yesList').querySelectorAll('[data-claim]').forEach((a) => a.onclick = (ev) => { ev.preventDefault(); makeClaim(a.dataset.claim, a.dataset.n, a.dataset.e, a.dataset.p, a.closest('.it').querySelector('.status')); });
 }
 // old previews: Marc removes them one by one (each asks first)
 $('#tidyBtn').onclick = async () => {
@@ -891,7 +896,7 @@ $('#dSiteBtn').onclick = async () => {
     dLink = j.guest_url; sLink = j.site_url;
     sSlug = j.site_slug; curLook = j.look || pickLook; curNav = j.nav || pickNav; curGal = j.gallery || pickGal; drawSwap();
     $('#aAbout').value = venue.about; $('#aHours').value = venue.hours_text; $('#aSt').textContent = '';
-    ownerLinks({ name, slug: j.site_slug, guest: j.guest_url, email: venue.email || '', phone: venue.phone || '' }); $('#lSt').textContent = '';
+    ownerLinks({ name, slug: j.site_slug, id: j.site_id || '', guest: j.guest_url, email: venue.email || '', phone: venue.phone || '' }); $('#lSt').textContent = '';
     $('#dMsg').innerHTML = '✅ <b>' + esc(name) + '</b>: website preview and menu demo are ready' + (j.items ? ' (' + j.items + ' dishes' + (j.skipped ? ', ' + j.skipped + ' without a price left out' : '') + ')' : '') + '.';
     $('#sOpen').href = sLink;
     $('#sNote').textContent = (j.hours_known ? '' : 'No opening hours were readable, so the hours section is left out. ') + 'It\u2019s hidden from Google and shows a “Preview made for ' + name + ' by Webescapade” banner.';
@@ -908,6 +913,24 @@ $('#dSiteBtn').onclick = async () => {
   } catch (e){ st.className = 'status bad'; st.textContent = e.message; dDraw(); }
 };
 // "Show the owner" page, the printed leave-behind and the email/text drafts for one preview
+// "Make it theirs": a one-time link that copies the preview into the owner's own free Site Builder account
+async function makeClaim(slug, name, email, phone, st){
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>Making the link…';
+  try {
+    const j = await previewCall({ action: 'claim_link', site_slug: slug });
+    const body = 'Hi ' + name + ' team,\n\nHere\u2019s your website, ready for you to take over. Open this link, create your free account (or sign in), and the website is copied into it, ready to change and publish:\n' + j.url +
+      '\n\nThe link works once and lasts 30 days. Any questions, just reply.\n\nWebescapade\nsales@webescapade.com \u00b7 0413 872 994';
+    const ph = String(phone || '').replace(/[^\d+]/g, '');
+    const sms = 'Hi, it\u2019s Webescapade. Here\u2019s your website to take over: open the link, create your free account and it\u2019s yours to change and publish: ' + j.url;
+    st.className = 'status ok';
+    st.innerHTML = '🔑 Link ready (works once, until ' + new Date(j.expires).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) + '):<br><span style="word-break:break-all;font-size:13px">' + esc(j.url) + '</span>' +
+      '<div class="links" style="margin-top:8px"><button class="btn sm" type="button" data-copy>📋 Copy link</button>' +
+      '<a class="btn sm" href="mailto:' + encodeURIComponent(email || '') + '?subject=' + encodeURIComponent('Your website is ready to take over') + '&body=' + encodeURIComponent(body) + '">✉️ Email draft</a>' +
+      '<a class="btn sm" href="sms:' + (/^(\+?61|0)4/.test(ph) ? ph : '') + '?&body=' + encodeURIComponent(sms) + '">💬 Text draft</a></div>' +
+      '<p class="hint" style="margin:6px 0 0">Send it only once they\u2019ve said yes. Drafts open in your own apps: check them and press Send yourself.</p>';
+    st.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(j.url); toast('Link copied'); } catch (_){ toast('Couldn\u2019t copy: press and hold the link instead'); } };
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
+}
 function ownerLinks(o){
   const site = 'https://webescapade.com/sites/?s=' + encodeURIComponent(o.slug);
   $('#oShow').href = 'venue-show.html?s=' + encodeURIComponent(o.slug) + '&g=' + encodeURIComponent(o.guest || '') + '&n=' + encodeURIComponent(o.name);
@@ -919,6 +942,9 @@ function ownerLinks(o){
   const sms = 'Hi, it\u2019s Webescapade. We made a free preview of a website for ' + o.name + ', with your menu and ordering from the table: ' + site + ' Reply STOP and we won\u2019t message again.';
   const ph = String(o.phone || '').replace(/[^\d+]/g, '');
   $('#oText').href = 'sms:' + (/^(\+?61|0)4/.test(ph) ? ph : '') + '?&body=' + encodeURIComponent(sms);
+  $('#oEdit').href = o.id ? '/builder/#edit=' + encodeURIComponent(o.id) : '/builder/';
+  $('#oClaim').onclick = () => makeClaim(o.slug, o.name, o.email, o.phone, $('#oClaimSt'));
+  $('#oClaimSt').textContent = '';
   $('#oNote').textContent = (o.email ? 'The email draft goes to ' + o.email + ' (the address they publish). ' : 'No published email: add the address in the draft. ') + 'Drafts open in your own apps: check them and press Send yourself.';
 }
 $('#sCopy').onclick = async () => { try { await navigator.clipboard.writeText(sLink); toast('Website link copied'); } catch (_){ prompt('Copy this link', sLink); } };

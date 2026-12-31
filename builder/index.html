@@ -11457,6 +11457,30 @@ WB.AI_DEMO_PLAN = function (a) {
       return d.k;
     } catch (e) { return null; }
   }
+  /* "Make it yours" link from Webescapade (?claim=token): after sign-in the venue's preview website is copied into this account */
+  function readClaim() {
+    try {
+      const k = (new URLSearchParams(location.search).get('claim') || '').replace(/[^a-f0-9]/gi, '').slice(0, 64);
+      if (k) localStorage.setItem('wb.claim', JSON.stringify({ k, t: Date.now() }));
+      const d = JSON.parse(localStorage.getItem('wb.claim') || 'null');
+      if (!d || !d.k || Date.now() - (d.t || 0) > 7 * 864e5) { localStorage.removeItem('wb.claim'); return ''; }
+      return d.k;
+    } catch (e) { return ''; }
+  }
+  async function doClaim(k) {
+    setView('<div class="auth"><div class="auth-card"><div class="spin"></div><p class="muted" style="margin:16px 0 0;text-align:center">Setting up your website…</p></div></div>');
+    try { localStorage.removeItem('wb.claim'); } catch (e) { /* ignore */ }
+    history.replaceState(null, '', location.pathname + location.hash);
+    try {
+      const { data, error } = await sb.rpc('builder_claim_preview', { p_token: k });
+      if (error) throw new Error(error.message);
+      toast('🎉 This website is now yours. Change anything you like, then press Publish when you’re ready.', 'ok', 9000);
+      return openEditor(data);
+    } catch (e) {
+      await showDashboard();
+      toast(String((e && e.message) || e), 'bad', 12000);
+    }
+  }
   function useTpl() { const k = readTpl(); try { localStorage.removeItem('wb.tpl'); } catch (e) { /* ignore */ } return k; }
   function useStart() { const d = readStart(); try { localStorage.removeItem('wb.start'); } catch (e) { /* ignore */ } return d; }
 
@@ -14930,6 +14954,7 @@ WB.AI_DEMO_PLAN = function (a) {
   }
   async function boot() {
     readTpl(); // keep the chosen template through sign-up
+    readClaim(); // and a "Make it yours" link
     if (LOCAL) {
       let sc = null; try { sc = await showcaseDemo(); } catch (e) { console.error(e); }
       if (!sc) { route(); return; }
@@ -14953,6 +14978,10 @@ WB.AI_DEMO_PLAN = function (a) {
     });
     if (!user) { if (/desk=/.test(location.hash)) deskDest(); else rememberDest(linkDest() || storedDest()); }
     user ? route() : showAuth();
+    if (!user && readClaim()) {
+      const h = document.querySelector('.auth-card h1');
+      if (h) { h.textContent = 'Your website is ready'; h.insertAdjacentHTML('afterend', '<p style="margin:-4px 0 14px;padding:12px 14px;border-radius:12px;background:rgba(124,92,255,.14);line-height:1.45">Create your free account (or sign in) and the website we made for you is copied into it, ready to change and publish.</p>'); }
+    }
   }
   // tell Webescapade's CRM this person uses the Site Builder (once per account; also emails Marc for new sign-ups)
   async function registerBuilderUser() {
@@ -14983,6 +15012,8 @@ WB.AI_DEMO_PLAN = function (a) {
   }
   function route() {
     registerBuilderUser();
+    const ck = readClaim();
+    if (ck) return doClaim(ck);
     const dk = deskDest();
     if (dk) return openDeskPage(dk);
     const id = linkDest() || storedDest();

@@ -14,6 +14,7 @@
 //   look "own" + own:{accent, accent2} (picked from the venue photos on the phone) = "Their colours"
 //   gallery?: grid | even | feature | slides | story (how the photos are shown; restyle takes it too)
 //   { action:"stats", slugs:[] } -> { stats:{slug:{views,last_view,interested}}, interested:[...] }
+//   { action:"claim_link", site_slug } -> { url, expires }   ("Make it theirs": one-time link to copy the preview into the owner's own account)
 //   { action:"tidy_list", days? } -> { used, max, old:[{slug,name,created_at}] }   (previews older than N days, nobody said yes)
 //   { action:"delete_preview", site_slug } -> removes one preview website (Marc confirms in the tool)
 // Secrets: ANTHROPIC_API_KEY. Optional: VENUE_SNAP_MODEL.
@@ -705,12 +706,28 @@ Deno.serve(async (req) => {
           if (e.kind === "view") { o.views++; if (!o.last_view) o.last_view = e.created_at; } else o.interested++;
         }
       }
+      const ids: Record<string, string> = {};
+      if (slugs.length) for (const r of await rest(`builder_sites?select=id,slug&slug=in.(${slugs.join(",")})`)) ids[r.slug] = r.id;
       const since = new Date(Date.now() - 120 * 864e5).toISOString();
       const yes = await rest(`preview_events?select=site_slug,created_at,source,name,phone,email,message&kind=eq.interest&created_at=gt.${since}&order=created_at.desc&limit=50`);
       const names: Record<string, string> = {};
       const ys = [...new Set((yes || []).map((y: any) => y.site_slug))];
       if (ys.length) for (const r of await rest(`builder_sites?select=slug,name&slug=in.(${ys.join(",")})`)) names[r.slug] = String(r.name || "").replace(/ \(preview\)$/, "");
-      return json({ ok: true, stats: out, interested: (yes || []).map((y: any) => ({ ...y, venue: names[y.site_slug] || y.site_slug })) });
+      return json({ ok: true, stats: out, ids, interested: (yes || []).map((y: any) => ({ ...y, venue: names[y.site_slug] || y.site_slug })) });
+    }
+    if (body.action === "claim_link") {
+      // "Make it theirs": a one-time link (30 days) that copies this preview into the owner's own Site Builder account
+      const sslug = str(body.site_slug, 80).toLowerCase().replace(/[^a-z0-9-]/g, "");
+      const row = (await rest(`builder_sites?select=id,draft->settings->preview&slug=eq.${sslug}&limit=1`))?.[0];
+      if (!row?.preview) return json({ error: "That isn't a preview website." }, 400);
+      const old = (await rest(`preview_claims?select=token,expires_at&site_slug=eq.${sslug}&claimed_at=is.null&expires_at=gt.${new Date(Date.now() + 7 * 864e5).toISOString()}&limit=1`))?.[0];
+      let token = old?.token;
+      if (!token) {
+        const b = new Uint8Array(18); crypto.getRandomValues(b);
+        token = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+        await rest("preview_claims", { method: "POST", body: JSON.stringify({ token, site_slug: sslug }), headers: { Prefer: "return=minimal" } });
+      }
+      return json({ ok: true, url: `${SITE}/builder/?claim=${token}`, expires: old?.expires_at || new Date(Date.now() + 30 * 864e5).toISOString() });
     }
     if (body.action === "tidy_list" || body.action === "delete_preview") {
       const tpl = (await rest(`builder_sites?select=owner&slug=eq.${TEMPLATE_SLUG}&limit=1`))?.[0];
@@ -864,8 +881,10 @@ Deno.serve(async (req) => {
       slug = `${base.slice(0, 28)}-preview-${Math.random().toString(36).slice(2, 6)}`.replace(/-+/g, "-");
     }
     const now = new Date().toISOString();
+    let siteId = "";
     try {
-      await rest("builder_sites", { method: "POST", body: JSON.stringify({ owner, slug, name: `${name} (preview)`, draft, published: draft, published_at: now }) });
+      const ins = await rest("builder_sites", { method: "POST", body: JSON.stringify({ owner, slug, name: `${name} (preview)`, draft, published: draft, published_at: now }) });
+      siteId = ins?.[0]?.id || "";
     } catch (e) {
       const m = String((e as Error).message || e);
       if (/limit/i.test(m)) throw new Error("The builder account is full (site limit reached). The menu demo was still made. Delete an old preview, or raise the limit.");
@@ -877,7 +896,7 @@ Deno.serve(async (req) => {
     if (/^[0-9a-f-]{36}$/i.test(snapId)) {
       await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ demo_slug: demo, site_slug: slug }) }).catch(() => null);
     }
-    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look, nav: navKey, gallery: galKey });
+    return json({ ok: true, site_slug: slug, site_url, demo_slug: demo, guest_url: guest, items, skipped, hours_known: hoursOk, look, nav: navKey, gallery: galKey, site_id: siteId });
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);
   }
