@@ -88,7 +88,7 @@ td.ac{white-space:nowrap;text-align:right}
 .empty b{display:block;color:#14304F;font-family:Newsreader,Georgia,serif;font-size:20px;margin-bottom:6px}
 
 /* stats */
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
 .stat{background:#FFFFFF;border:1px solid #E3E8EE;border-radius:8px;padding:13px}
 .stat b{display:block;font-family:Newsreader,Georgia,serif;font-size:27px;color:#14304F;line-height:1}
 .stat span{font-size:12.5px;color:#6A7582}
@@ -153,6 +153,7 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
 .cap-scope li{margin-bottom:2px}
 .cap-go{margin-top:16px;border-top:1px solid #E6EAEF;padding-top:14px}
 @media(max-width:760px){ .cap-f{grid-template-columns:1fr} .cap-shot img{width:110px;height:82px} }
+.viewed{display:block;margin-top:4px;font-size:11.5px;color:#1d7a43;font-weight:700;line-height:1.3}
 </style>
 </head>
 <body>
@@ -182,7 +183,8 @@ iframe.prev{width:100%;height:560px;border:1px solid #E3E8EE;border-radius:8px;b
     <div><h2>Colleges</h2><p>Import your spreadsheet, then keep every approach and reply in one place.</p></div>
     <div class="row">
       <button class="b ghost sm" id="btnSample">Download import template</button>
-      <button class="b ghost sm" id="btnExport">Export to Excel</button>
+      <button class="b ghost sm" id="btnViews">Who looked?</button>
+        <button class="b ghost sm" id="btnExport">Export to Excel</button>
       <button class="b" id="btnImport">Import spreadsheet</button>
       <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.tsv,.txt" class="hide">
     </div>
@@ -1049,17 +1051,44 @@ function linkify(html){
     return pre+'<a href="'+esc(url)+'" style="color:#14304F;">'+esc(url.replace(/^https?:\/\//,""))+"</a>";
   });
 }
-function buildEmail(tpl, c){
+/* ---- did they look? one short token per email sent ---- */
+var VIEW_FN = "https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/resume-view";
+function newToken(){
+  try{
+    if(window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g,"").slice(0,16);
+    var a=new Uint8Array(10); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a,function(b){return ("0"+b.toString(16)).slice(-2)}).join("");
+  }catch(e){ return (Date.now().toString(36)+Math.random().toString(36).slice(2,10)); }
+}
+/* the portfolio keeps its own clean address; the PDF goes via a small page that
+   notes the click and passes straight through */
+function trackedPortfolio(url, tok){
+  if(!tok || !url) return url;
+  return url + (url.indexOf("?")>-1 ? "&" : "?") + "v=" + tok;
+}
+function trackedResume(url, tok){
+  if(!tok || !url) return url;
+  return "https://webescapade.com/Resume/go.html?v=" + tok;
+}
+
+function buildEmail(tpl, c, tok){
   var p=DB.profile;
   var subject=merge(tpl.subject, c);
   var body=linkify(merge(tpl.body, c));
+  // swap the two links for tracked ones; a preview passes no token and stays clean
+  var portfolioUrl = trackedPortfolio(p.portfolio, tok);
+  var resumeUrl    = trackedResume(p.resume, tok);
+  if(tok){
+    if(p.portfolio) body = body.split(p.portfolio).join(portfolioUrl);
+    if(p.resume)    body = body.split(p.resume).join(resumeUrl);
+  }
   var btn="";
   if(tpl.buttons && p.portfolio){
     btn='<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 6px;"><tr>'+
         '<td bgcolor="#14304F" style="border-radius:4px;">'+
-        '<a href="'+esc(p.portfolio)+'" style="display:inline-block;padding:13px 26px;font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">'+esc(p.button||"View my work and résumé")+'</a>'+
+        '<a href="'+esc(portfolioUrl)+'" style="display:inline-block;padding:13px 26px;font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">'+esc(p.button||"View my work and résumé")+'</a>'+
         '</td></tr></table>';
-    if(p.resume) btn+='<p style="margin:0 0 4px;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#6A7582;">Or download the résumé directly: <a href="'+esc(p.resume)+'" style="color:#14304F;">PDF</a></p>';
+    if(p.resume) btn+='<p style="margin:0 0 4px;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#6A7582;">Or download the résumé directly: <a href="'+esc(resumeUrl)+'" style="color:#14304F;">PDF</a></p>';
   }
   var sigBits=[];
   if(p.email) sigBits.push('<a href="mailto:'+esc(p.email)+'" style="color:#14304F;">'+esc(p.email)+"</a>");
@@ -1142,10 +1171,19 @@ function renderStats(){
     if(s==="replied"||s==="meeting"||s==="hired") rep++;
     if((s==="sent"||s==="followed") && daysSince(c.lastSent)>=(DB.settings.followDays||12)) due++;
   }
+  var looked=0;
+  for(var k=0;k<DB.colleges.length;k++) if(DB.colleges[k].viewed) looked++;
   $("stats").innerHTML =
-    stat(n,"Colleges")+stat(sent,"Approached")+stat(rep,"Replies")+stat(due,"Follow-ups due")+stat(todayN,"Sent today");
+    stat(n,"Colleges")+stat(sent,"Approached")+stat(looked,"Looked at it")+stat(rep,"Replies")+stat(due,"Follow-ups due")+stat(todayN,"Sent today");
 }
 function stat(v,l){ return '<div class="stat"><b>'+v+'</b><span>'+l+"</span></div>"; }
+function viewBadge(c){
+  if(!c.viewed || !c.viewed.last_seen) return "";
+  var d=String(c.viewed.last_seen).slice(0,10);
+  var n=c.viewed.views||1;
+  var what = c.viewed.target==="pdf" ? "opened the r\u00e9sum\u00e9" : "opened your work";
+  return '<div class="viewed">\u25C9 '+esc(what)+" \u00b7 "+esc(d)+(n>1? " ("+n+")":"")+"</div>";
+}
 
 function renderTable(){
   var rows=filtered($("qSearch").value, $("qStatus").value, $("qState").value);
@@ -1165,7 +1203,7 @@ function renderTable(){
         '<td class="nm"><b>'+esc(c.name||"(no name)")+"</b>"+(c.suburb||c.state?"<span>"+esc([c.suburb,c.state].filter(Boolean).join(", "))+"</span>":"")+"</td>"+
         '<td class="nm">'+who+"</td>"+
         "<td>"+(c.email?esc(c.email):'<span style="color:#B4443A">missing</span>')+"</td>"+
-        '<td><span class="pill s-'+s+'">'+esc(statusText(s))+"</span></td>"+
+        '<td><span class="pill s-'+s+'">'+esc(statusText(s))+"</span>"+viewBadge(c)+"</td>"+
         "<td>"+(c.lastSent?esc(c.lastSent):"—")+"</td>"+
         '<td class="ac">'+(c.email?'<button class="b gold sm" data-act="quick" title="Send this one email now">\u26A1 Send</button> ':'')+'<button class="b ghost sm" data-act="find">Find contact</button> <button class="b ghost sm" data-act="edit">Open</button></td>'+
       "</tr>";
@@ -1214,12 +1252,13 @@ function quickTpl(){
   var sel=$("sendTpl");
   return (sel && tplById(sel.value)) || tplById(curTpl) || DB.templates[0] || null;
 }
-function recordSentFor(c, what, tplName){
+function recordSentFor(c, what, tplName, tok){
   if(c.__keep){ delete c.__keep; if(!byId(c.id)) DB.colleges.unshift(c); }
   c.status = (c.status==="sent"||c.status==="followed") ? "followed" : "sent";
   c.lastSent = today();
   if(!c.history) c.history=[];
   c.history.unshift({date:today(), what:what+" \u2014 "+tplName});
+  if(tok){ if(!c.tokens) c.tokens=[]; c.tokens.unshift({t:tok, sent:today()}); c.tokens=c.tokens.slice(0,12); }
   DB.log[today()]=(DB.log[today()]||0)+1;
   save(); renderTable(); renderSend();
 }
@@ -1228,7 +1267,8 @@ function quickSend(c, btn, opts){
   if(!c.email){ toast("No email address for "+(c.name||"this one")+" yet. Tap Open and add one."); return; }
   var t=quickTpl();
   if(!t){ toast("There is no template to send. Write one on the Email templates tab.", 5000); return; }
-  var m=buildEmail(t, c);
+  var tok=newToken();
+  var m=buildEmail(t, c, tok);
   var who=(c.contact && !isGeneric(c.contact)) ? c.contact : (c.name||c.email);
   var cap=DB.settings.cap||25, done=DB.log[today()]||0;
   var capNote=(done+1>cap) ? "\n\nThat makes "+(done+1)+" today, past the "+cap+" you set." : "";
@@ -1240,7 +1280,7 @@ function quickSend(c, btn, opts){
     toast("Sending\u2026", 9000);
     post(DB.settings.hook.trim(), {to:c.email, subject:m.subject, html:m.html, text:m.text, name:c.contact||"", college:c.name||""})
       .then(function(){
-        recordSentFor(c, "Quick send by n8n", t.name);
+        recordSentFor(c, "Quick send by n8n", t.name, tok);
         if(btn){ btn.disabled=false; btn.innerHTML="\u26A1 Send"; }
         if(opts.after) opts.after();
         toast("Sent to "+c.email+".", 4000);
@@ -1263,7 +1303,7 @@ function quickSend(c, btn, opts){
     toast("Copied. Paste it in, then send.", 5000);
     setTimeout(function(){
       if(confirm("Mark "+(c.name||c.email)+" as sent?")){
-        recordSentFor(c, "Quick send, sent by hand", t.name);
+        recordSentFor(c, "Quick send, sent by hand", t.name, tok);
         if(opts.after) opts.after();
       }
     }, 700);
@@ -1464,6 +1504,7 @@ $("btnSample").addEventListener("click", function(){
   dl(new Blob([csv],{type:"text/csv"}), "college-import-template.csv");
   toast("Template downloaded. Fill it in and import it.");
 });
+$("btnViews").addEventListener("click", function(){ checkViews(this); });
 $("btnExport").addEventListener("click", function(){
   var head=["College name","Contact person","Their role","Email","Phone","Suburb","State","Website","Status","Last sent","Follow up","Notes"];
   var rows=[head];
@@ -1671,9 +1712,16 @@ $("btnStop").addEventListener("click", function(){
 });
 $("btnSkip").addEventListener("click", function(){ next(); });
 function current(){ return queue[qIdx]; }
+var queueTok={};
+function tokenFor(c){
+  if(!c) return "";
+  if(!queueTok[c.id]) queueTok[c.id]=newToken();
+  return queueTok[c.id];
+}
 function currentMail(){
   var t=tplById($("sendTpl").value) || DB.templates[0];
-  return buildEmail(t, current());
+  var c=current();
+  return buildEmail(t, c, tokenFor(c));
 }
 function showCurrent(){
   var c=current();
@@ -1818,8 +1866,58 @@ function recordSent(what){
   c.history.unshift({date:today(), what:what+" — "+t.name});
   var note=$("qNote").value.trim();
   if(note){ c.notes=(c.notes?c.notes+"\n":"")+today()+": "+note; c.history.unshift({date:today(), what:note}); }
+  var tok=queueTok[c.id];
+  if(tok){ if(!c.tokens) c.tokens=[]; c.tokens.unshift({t:tok, sent:today()}); c.tokens=c.tokens.slice(0,12); delete queueTok[c.id]; }
   DB.log[today()]=(DB.log[today()]||0)+1;
   save();
+}
+
+/* ---------------- who looked at it ---------------- */
+function allTokens(){
+  var out=[];
+  for(var i=0;i<DB.colleges.length;i++){
+    var ts=DB.colleges[i].tokens||[];
+    for(var j=0;j<ts.length;j++) if(ts[j] && ts[j].t) out.push(ts[j].t);
+  }
+  return out;
+}
+function checkViews(btn){
+  var key=(DB.settings.snapKey||"").trim();
+  if(!key){ toast("Add the Snap a college key in Settings first \u2014 the same one is used here.", 5000); return; }
+  var toks=allTokens();
+  if(!toks.length){ toast("Nothing to check yet. Views are only tracked on emails sent from here from now on.", 6000); return; }
+  if(btn){ btn.disabled=true; btn.textContent="Checking\u2026"; }
+  fetch(VIEW_FN, { method:"POST", headers:{"Content-Type":"application/json","x-college-key":key},
+                   body: JSON.stringify({ tokens: toks }) })
+  .then(function(r){ return r.text().then(function(t){ return {ok:r.ok, t:t}; }); })
+  .then(
+    function(r){ return r; },
+    function(){ return { net:true }; }
+  )
+  .then(function(r){
+    if(btn){ btn.disabled=false; btn.textContent="Who looked?"; }
+    if(r.net){ toast("Couldn't reach the view log. Check your signal.", 6000); return; }
+    var d=null; try{ d=JSON.parse(r.t); }catch(e){}
+    if(!r.ok || !d || d.error){ toast((d && d.error) || "Couldn't read the view log.", 6000); return; }
+    var seen=d.seen||{}, hits=0, fresh=0;
+    for(var i=0;i<DB.colleges.length;i++){
+      var c=DB.colleges[i], ts=c.tokens||[], best=null;
+      for(var j=0;j<ts.length;j++){
+        var v=seen[ts[j].t];
+        if(!v) continue;
+        if(!best || v.last_seen > best.last_seen) best=v;
+      }
+      if(best){
+        hits++;
+        var was=c.viewed && c.viewed.last_seen;
+        c.viewed={ last_seen:best.last_seen, first_seen:best.first_seen, views:best.views, target:best.target };
+        if(was!==best.last_seen) fresh++;
+      }
+    }
+    save(); renderTable(); renderSend();
+    toast(hits ? hits+" college"+(hits===1?" has":"s have")+" opened your work"+(fresh?" \u2014 "+fresh+" new since last time":"")+"."
+               : "Nobody has opened a tracked link yet.", 6000);
+  });
 }
 
 /* ---------------- follow-ups ---------------- */
