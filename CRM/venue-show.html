@@ -75,7 +75,8 @@ const $ = (s) => document.querySelector(s);
 const q = new URLSearchParams(location.search);
 const slug = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
 let name = q.get('n') || '', guest = q.get('g') || '';
-if (q.get('k') === 'function') $('#tOrder').innerHTML = '<span>🧮</span>Estimate'; // function centres: their instant estimate instead of the order demo
+const TAB = { function: '<span>🧮</span>Estimate', service: '<span>📅</span>Book', trade: '<span>🧮</span>Estimate' };
+if (TAB[q.get('k')]) $('#tOrder').innerHTML = TAB[q.get('k')]; // function centres and tradies: their instant estimate; services: their online booking (instead of the order demo)
 try { localStorage.setItem('we.staff', '1'); } catch (_){} // showing it in person isn't counted as the owner opening it
 const site = 'https://webescapade.com/sites/?s=' + encodeURIComponent(slug);
 if (name) { $('#title').textContent = name; $('#yesH').textContent = 'Would you like this website for ' + name + '?'; }
@@ -94,7 +95,8 @@ async function findGuest(){
     const els = ((s && s.pages && s.pages[0] && s.pages[0].sections) || []).flatMap((x) => x.els || []);
     const b = els.find((e) => e.id === 'ejwo5usok3f') || els.find((e) => e.s && /table-order\.html/.test(String(e.s.href || '')));
     guest = (b && b.s && b.s.href) || '';
-    if (!guest && s && s.settings && s.settings.preview && s.settings.preview.kind === 'function') { guest = site + '#estimate'; $('#tOrder').innerHTML = '<span>🧮</span>Estimate'; }
+    const pk = s && s.settings && s.settings.preview && s.settings.preview.kind;
+    if (!guest && TAB[pk]) { guest = site + (pk === 'service' ? '#book' : '#estimate'); $('#tOrder').innerHTML = TAB[pk]; }
   } catch (_){}
   return guest;
 }

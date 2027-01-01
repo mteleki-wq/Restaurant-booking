@@ -4172,6 +4172,7 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
     if (c.kind === 'colours') colours(box, c, ctx, after, still);
     else if (c.kind === 'move') move(box, c, ctx, after, still);
     else if (c.kind === 'func' && WB.fnQuote) WB.fnQuote(box, c, ctx, after, still);
+    else if (c.kind === 'job' && WB.jobQuote) WB.jobQuote(box, c, ctx, after, still);
     else paint(box, c, ctx, after, still);
     if (still) { const t = document.createElement('div'); t.className = 'wb-qt-tag'; t.textContent = 'Platinum · try it in Preview and on your live site'; box.appendChild(t); }
   };
@@ -4669,6 +4670,89 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
 .wb-fn-cap{padding:10px 14px 12px;font-size:12.5px;color:var(--qt-mut);line-height:1.45}.wb-fn-cap b{display:block;color:var(--qt-fg);font-size:14px;margin-bottom:2px}
 .wb-fn-tag{display:inline-block;background:color-mix(in srgb,var(--qt-acc) 14%,transparent);color:var(--qt-fg);border-radius:999px;padding:4px 11px;font-size:12px;margin:6px 0 4px}
 `;
+})(window);
+
+/* =====================================================================
+   Webescapade Site Builder — job estimate for tradies (quote element, c.kind 'job').
+   Customers pick a job, how many, and how soon, and see a price range from the business's own prices
+   (call-out fee + the job's "from – to" price, with an after-hours loading for urgent jobs).
+   Their request arrives in Messages, like the other estimates. On a Webescapade preview nothing is sent.
+   ===================================================================== */
+(function (global) {
+  'use strict';
+  const WB = global.WB;
+  if (!WB || !WB.QT_DEFAULTS) return;
+  WB.QT_DEFAULTS.job = {
+    kind: 'job',
+    jobs: 'Repair or fault finding | 150 | 350\nNew installation | 300 | 900\nService or maintenance | 150 | 300\nSmall job (per item) | 80 | 150 | item',
+    callout: 90, afterHours: 50, emergency: true, gst: true,
+    btn: 'Request my quote', success: 'Thank you! We’ll be in touch to confirm the price and a time.',
+    note: 'A guide price, not a quote. We confirm the final price before we start.'
+  };
+  // "Blocked drain | 180 | 450 | metre" → { name, from, to, unit }
+  WB.jobList = (txt) => String(txt || '').split('\n').map((l) => {
+    const p = l.split('|').map((x) => x.trim());
+    const n = (v) => { const x = Number(String(v || '').replace(/[$,\s]/g, '')); return Number.isFinite(x) && x >= 0 ? x : 0; };
+    if (!p[0]) return null;
+    const a = n(p[1]), b = Math.max(a, n(p[2]));
+    return { name: p[0].slice(0, 80), from: a, to: b, unit: String(p[3] || '').slice(0, 20) };
+  }).filter(Boolean).slice(0, 30);
+  WB.jobCalc = function (c, st) {
+    const jobs = WB.jobList(c.jobs), j = jobs[st.job] || jobs[0];
+    if (!j) return { ok: false };
+    const qty = j.unit ? Math.max(1, Math.min(999, Math.round(Number(st.qty) || 1))) : 1;
+    const co = Math.max(0, Number(c.callout) || 0), urgent = st.when === 'urgent' && c.emergency !== false;
+    const load = urgent ? Math.max(0, Number(c.afterHours) || 0) / 100 : 0;
+    const lo0 = j.from * qty, hi0 = j.to * qty;
+    const lo = Math.round((co + lo0) * (1 + load)), hi = Math.round((co + hi0) * (1 + load));
+    return { ok: true, j, qty, co, lo0, hi0, urgent, load, lo, hi, sur: urgent ? [Math.round((co + lo0) * load), Math.round((co + hi0) * load)] : null, tbc: !j.to };
+  };
+  WB.jobQuote = function (box, c, ctx, after, still) {
+    const Q = WB._qt, esc = Q.esc, money = Q.money, jobs = WB.jobList(c.jobs);
+    const st = { job: 0, qty: 1, when: 'flex', sent: false };
+    const line = (a, b, s) => '<div class="wb-qt-line' + (s ? ' tot' : '') + '"><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>';
+    const range = (a, b) => a === b ? money(a) : money(a) + ' – ' + money(b);
+    function result() {
+      const x = WB.jobCalc(c, st);
+      if (!x.ok) return '<div class="wb-qt-res"><small>Your estimate</small><div class="wb-qt-big">Add a job</div><p class="wb-qt-small">Set up your jobs and prices in the editor.</p></div>';
+      if (x.tbc) return '<div class="wb-qt-res"><small>Your estimate</small><div class="wb-qt-big">Price on inspection</div><p class="wb-qt-small">' + esc(x.j.name) + ' needs a look first. Send your request and we’ll arrange a time.</p></div>';
+      return '<div class="wb-qt-res"><small>Estimated price</small><div class="wb-qt-big">' + range(x.lo, x.hi) + '</div>' +
+        '<p class="wb-qt-small">' + (c.gst !== false ? 'Includes GST' : 'Plus GST') + ' · ' + esc(x.j.name) + (x.j.unit ? ' × ' + x.qty + ' ' + esc(x.j.unit) + (x.qty === 1 ? '' : 's') : '') + '</p>' +
+        '<div class="wb-qt-lines">' + (x.co ? line('Call-out', money(x.co)) : '') + line(x.j.name + (x.j.unit ? ' (' + x.qty + ')' : ''), range(x.lo0, x.hi0)) +
+        (x.sur ? line('Urgent or after hours (+' + Math.round(x.load * 100) + '%)', range(x.sur[0], x.sur[1])) : '') + line('Total', range(x.lo, x.hi), true) + '</div>' +
+        (c.note ? '<p class="wb-qt-small">' + esc(c.note) + '</p>' : '') + '</div>';
+    }
+    function draw() {
+      const j = jobs[st.job] || jobs[0] || {};
+      box.innerHTML = '<div class="wb-qt-card wb-qt-est wb-job"><div class="wb-qt-cols"><div class="wb-qt-in">' +
+        '<label>What do you need?<select data-j="job">' + jobs.map((x, i) => '<option value="' + i + '"' + (i === st.job ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' +
+        (j.unit ? '<label>How many (' + esc(j.unit) + 's)?<input type="number" data-j="qty" min="1" max="999" value="' + st.qty + '" inputmode="numeric"></label>' : '') +
+        '<label>When do you need it?</label><div class="wb-qt-seg">' + [['flex', 'Flexible'], ['week', 'This week']].concat(c.emergency !== false ? [['urgent', 'Urgent / after hours']] : [])
+          .map((o) => '<button type="button" data-w="' + o[0] + '" class="' + (st.when === o[0] ? 'on' : '') + '" aria-pressed="' + (st.when === o[0]) + '">' + o[1] + '</button>').join('') + '</div>' +
+        '</div><div class="wb-qt-out"><div class="wb-qt-resbox">' + result() + '</div>' +
+        (st.sent ? '<div class="wb-qt-done"><span>✓</span><b>Request sent</b><p>' + esc(c.success) + '</p></div>' : Q.requestForm(c, '<label>Suburb<input name="suburb" maxlength="80" autocomplete="address-level2"></label>')) +
+        '</div></div></div>';
+      Q.wireRequest(box, c, ctx, summary, () => { st.sent = true; draw(); });
+      after();
+    }
+    function summary(d) {
+      const x = WB.jobCalc(c, st); if (!x.ok) return '';
+      return 'JOB QUOTE REQUEST\nJob: ' + x.j.name + (x.j.unit ? ' × ' + x.qty + ' ' + x.j.unit + (x.qty === 1 ? '' : 's') : '') +
+        '\nWhen: ' + ({ flex: 'Flexible', week: 'This week', urgent: 'Urgent / after hours' }[st.when] || st.when) + (d.suburb ? '\nSuburb: ' + d.suburb : '') +
+        '\n\nOnline estimate: ' + (x.tbc ? 'price on inspection' : range(x.lo, x.hi) + (c.gst !== false ? ' incl. GST' : ' plus GST')) + '\n\nThis is a guide price, not a quote.';
+    }
+    if (!still) {
+      box.addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (b) { st.when = b.dataset.w; draw(); } });
+      const upd = (e) => {
+        const t = e.target, k = t.dataset && t.dataset.j; if (!k) return;
+        if (k === 'job') { st.job = Number(t.value) || 0; st.qty = 1; return draw(); }
+        const v = Math.round(Number(t.value)); if (!(v >= 1 && v <= 999)) return; st.qty = v;
+        const rb = box.querySelector('.wb-qt-resbox'); if (rb) rb.innerHTML = result();
+      };
+      box.addEventListener('input', upd); box.addEventListener('change', upd);
+    }
+    draw();
+  };
 })(window);
 
 /* =====================================================================
@@ -14617,6 +14701,15 @@ WB.AI_DEMO_PLAN = function (a) {
             money('deposit', 'Deposit', '% of total') + money('depositMin', 'Smallest deposit', '$') + money('spreadLow', 'Range below', '%') + money('spreadHigh', 'Range above', '%') + money('guests', 'Starting guests', 'number') +
             C.chk('el', 'c.styling', q.styling !== false, 'Show the table styling preview (flowers, linen, chairs)') +
             row('Button text', C.text('el', 'c.btn', q.btn, 'Send my enquiry')) + row('Thank-you message', C.area('el', 'c.success', q.success)) + row('Small print', C.area('el', 'c.note', q.note));
+        } else if (K === 'job') {
+          const JL = WB.jobList(q.jobs);
+          g = note('Customers pick a job, how many and how soon, and see a price range from <b>your prices</b>: your call-out fee plus the job’s price, with a loading for urgent or after-hours work. Their request arrives in your <b>Messages</b>.') +
+            '<label class="i-lab">Your jobs and prices (one per line)</label>' + C.area('el', 'c.jobs', q.jobs, 'Blocked drain | 180 | 450') +
+            '<p class="i-note">Write each line as <i>job | lowest price | highest price</i>. Add <i>| item</i> (or <i>metre</i>, <i>hour</i>…) at the end for jobs priced per item, and customers choose how many. Put 0 for “price on inspection”. ' + JL.length + ' job' + (JL.length === 1 ? '' : 's') + ' set up.</p>' +
+            money('callout', 'Call-out fee', '$') + C.chk('el', 'c.emergency', q.emergency !== false, 'Offer urgent / after-hours jobs') +
+            (q.emergency !== false ? money('afterHours', 'Urgent or after-hours loading', '%') : '') +
+            C.chk('el', 'c.gst', q.gst !== false, 'My prices include GST') +
+            row('Button text', C.text('el', 'c.btn', q.btn, 'Request my quote')) + row('Thank-you message', C.area('el', 'c.success', q.success)) + row('Small print', C.area('el', 'c.note', q.note));
         } else {
           g = note('Customers enter their rooms, the trip, stairs and lifts, bulky items and packing, and see a price range from <b>your rates</b>. A request arrives in your <b>Messages</b> with every detail. Rates are before GST.') + plat +
             money('hourlyRate', 'Crew & truck', '$ per hour') + money('perKm', 'Distance', '$ per km') + money('calloutFee', 'Call-out', '$') + money('minimumHours', 'Minimum hours', 'hours') + money('minimum', 'Smallest job', '$') +
@@ -14628,7 +14721,7 @@ WB.AI_DEMO_PLAN = function (a) {
             money('stairsMinutes', 'Stairs', 'minutes per floor') + money('liftMinutes', 'Lift', 'minutes') + money('carryMinutes', 'Carrying', 'minutes per 25 m') + '</div></details>' +
             row('Button text', C.text('el', 'c.btn', q.btn, 'Request my quote')) + row('Thank-you message', C.area('el', 'c.success', q.success));
         }
-        h += grp('qt', { colours: 'Colour visualiser', paint: 'Painting estimate', move: 'Moving estimate', func: 'Function estimate' }[K], g);
+        h += grp('qt', { colours: 'Colour visualiser', paint: 'Painting estimate', move: 'Moving estimate', func: 'Function estimate', job: 'Job estimate' }[K], g);
         h += grp('qts', 'Look', row('Buttons & highlights', C.color('el', 's.accent', s.accent || '@accent')) + row('Button text colour', C.color('el', 's.onAccent', s.onAccent || '@onaccent')) +
           row('Card', C.color('el', 's.bg', s.bg || '@surface')) + row('Boxes', C.color('el', 's.field', s.field || '@bg')) + row('Text', C.color('el', 's.color', s.color || '@text')) +
           row('Soft text', C.color('el', 's.muted', s.muted || '@muted')) + row('Corners', C.range('el', 's.radius', s.radius == null ? 22 : s.radius, 0, 40, 1, pxF)));

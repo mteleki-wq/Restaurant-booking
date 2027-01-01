@@ -9,6 +9,9 @@
 //     look?: modern | fresh | classic | bold (default modern); nav?: morph | curtain | cards | island (default morph)
 //   -> { ok, site_slug, site_url, demo_slug, guest_url, items, skipped, hours_known, look }
 //   { action:"restyle", site_slug, look?, nav? } -> { ok, site_url, look, nav }   ("Try another look", no AI)
+//   { action:"read_service", menu:[photos], photos?, venue } -> { ok, svc }   (price list → services, durations, prices, team names)
+//   { action:"read_trade", menu:[photos], photos?, venue } -> { ok, tr }   (van/sign/card/website → trade, jobs, areas, licence; sample prices)
+//   make_site with kind "service" (svc) or "trade" (tr): services, sample-only booking, walk-in queue or instant estimate
 //   { action:"update_about", site_slug, about?, hours_text?, highlights? } -> { ok, site_url, hours_added }   (rewrites the About wording)
 //   venue may also carry about, highlights, hours_text (from the lookup, edited by Marc) for make_site
 //   look "own" + own:{accent, accent2} (picked from the venue photos on the phone) = "Their colours"
@@ -244,6 +247,7 @@ function navItems(d: any, cats: Cat[], v: Record<string, string>) {
   const photos: string[] = (d.pages?.[0]?.sections || []).find((x: any) => x.id === "sc1688kok3c")?.bg?.images || [];
   const ph = (i: number) => (photos.length ? photos[i % photos.length] : "");
   if (d.settings?.preview?.kind === "function") return fnNavItems(d, ph, v);
+  if (d.settings?.preview?.kind === "service" || d.settings?.preview?.kind === "trade") return bizNavItems(d, ph, v);
   const ids = new Set((d.pages?.[0]?.sections || []).map((x: any) => x.anchor || x.id));
   const has = (a: string) => ids.has(a) || JSON.stringify(d.pages?.[0]?.sections || []).includes(`"anchor":"${a}"`);
   const menuKids = cats.filter((c) => c.title).slice(0, 4).map((c, i) => ({
@@ -307,7 +311,18 @@ function applyGallery(src: any, key: string, tplDraft: any, cats: Cat[]) {
   const img = (id: string, x: number, y: number, w: number, h: number, i: number, hover: string, anim: string, delay: number) =>
     ({ id, t: "image", x, y, w, h, z: 2, m: null, a: { type: anim, dur: 1, delay }, s: { lb: true, hover, radius: 20 }, c: { alt: name, src: ph(i) } });
   // captions for the cards and the story: their menu sections first, then plain lines that are true for every preview
-  const PLAIN = [
+  const pk = d.settings?.preview?.kind;
+  const PLAIN = pk === "service" ? [
+    { title: "Come in", text: `${name}: take a seat and relax.` },
+    { title: "Book online", text: "Choose your service and a free time in a few taps." },
+    { title: "Walk-ins", text: "No booking? Ask us at the front desk." },
+    { title: "See you soon", text: "Find us, call us or book on this page." },
+  ] : pk === "trade" ? [
+    { title: "On the job", text: `${name}: the work we do.` },
+    { title: "Get a price", text: "A guide price in a minute, confirmed before we start." },
+    { title: "Book a job", text: "Pick a morning or afternoon that suits." },
+    { title: "Call us", text: "Questions? Call or send a message on this page." },
+  ] : [
     { title: "Come in", text: `${name}: pull up a seat.` },
     { title: "Order from your table", text: "Scan the QR code, order and pay from your phone." },
     { title: "Book ahead", text: "Pick a time online in a few taps." },
@@ -957,6 +972,366 @@ async function makeFunctionSite(a: { body: any; v: Record<string, string>; name:
     look, ai: aiSt || null, ai_failed: body.look === "ai" && !aiSt, nav: navKey, gallery: galKey, site_id: siteId };
 }
 
+/* ---------- services (spas, massage, beauty, hair, clinics) and tradies ---------- */
+type SvcItem = { name: string; min: number | null; price: string; cat: string };
+type SvcData = { kind: string; services: SvcItem[]; staff: string[]; queue: boolean };
+type TrJob = { name: string; from: number | null; to: number | null; unit: string; shown: boolean };
+type TrData = { trade: string; label: string; jobs: TrJob[]; areas: string; licence: string; emergency: boolean; callout: number | null };
+const SVC_KINDS = ["nails", "hair", "barber", "beauty", "massage", "spa", "clinic", "physio", "dental", "therapy", "other"];
+const TRADES = ["plumber", "electrician", "painter", "removalist", "carpenter", "builder", "roofer", "landscaper", "cleaner", "handyman", "locksmith", "aircon", "other"];
+const WALKIN_KINDS = new Set(["nails", "hair", "barber", "beauty"]);
+function cleanSvc(s: any): SvcData {
+  const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+  const kind = SVC_KINDS.includes(String(s?.kind)) ? String(s.kind) : "other";
+  return {
+    kind,
+    services: arr(s?.services).map((x: any) => ({ name: str(x?.name, 60), min: posNum(x?.min, 480), price: str(x?.price, 24), cat: str(x?.cat, 40) })).filter((x: SvcItem) => x.name).slice(0, 40),
+    staff: arr(s?.staff).map((x: unknown) => str(x, 30)).filter(Boolean).slice(0, 8),
+    queue: s?.queue === undefined ? WALKIN_KINDS.has(kind) : !!s.queue,
+  };
+}
+function cleanTr(t: any): TrData {
+  const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+  const trade = TRADES.includes(String(t?.trade)) ? String(t.trade) : "other";
+  return {
+    trade, label: str(t?.label, 40) || (trade === "other" ? "Trades" : trade[0].toUpperCase() + trade.slice(1)),
+    jobs: arr(t?.jobs).map((j: any) => { const f = posNum(j?.from, 100000), to = posNum(j?.to, 100000); return { name: str(j?.name, 70), from: f, to: to && f && to < f ? f : to, unit: str(j?.unit, 16), shown: j?.shown !== false }; }).filter((j: TrJob) => j.name).slice(0, 16),
+    areas: str(t?.areas, 200), licence: str(t?.licence, 40), emergency: !!t?.emergency, callout: posNum(t?.callout, 1000),
+  };
+}
+const SVC_READ_TOOL = {
+  name: "save_services",
+  description: "Return the treatments/services, durations, prices and team names readable in the photos.",
+  input_schema: {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: SVC_KINDS, description: "What kind of business this is." },
+      services: { type: "array", items: { type: "object", properties: {
+        name: { type: "string", description: "Service or treatment name as printed." },
+        min: { type: "number", description: "Length in minutes, only if printed (e.g. '60 min')." },
+        price: { type: "string", description: "Price as printed, e.g. '$65' or 'from $45'. Empty if not printed." },
+        cat: { type: "string", description: "The heading it sits under (e.g. 'Massage', 'Nails', 'Consultations'), or empty." } }, required: ["name"] } },
+      staff: { type: "array", items: { type: "string" }, description: "First names of team members only if printed (e.g. on the price list or a sign). Empty if none." },
+      walk_ins: { type: "boolean", description: "True only if a sign or page says walk-ins are welcome." },
+    },
+    required: ["kind", "services", "staff", "walk_ins"],
+  },
+};
+async function readServices(files: any[], venuePhotos: any[], v: Record<string, string>) {
+  const input = await claude({
+    model: MODEL, max_tokens: 8000,
+    system: "You read photos of a service business's price list, treatment menu, brochure, window sign or website screenshot (salons, spas, massage, beauty, barbers, clinics, physios, dentists), and return its services. Copy names, durations and prices exactly as printed; never invent services, durations, prices or team names. If something isn't shown, leave it out.",
+    tools: [SVC_READ_TOOL], tool_choice: { type: "tool", name: "save_services" },
+    messages: [{ role: "user", content: [...imgBlocks(files, "Price list/menu page"), ...imgBlocks(venuePhotos.slice(0, 2), "Business photo"), { type: "text", text: `Business: ${v.business || "?"}${v.suburb ? " (" + v.suburb + ")" : ""}${v.venue_type ? "\nType: " + v.venue_type : ""}\nRead the services by calling save_services.` }] }],
+  });
+  if (!input) throw new Error("Couldn't read the services in those photos. Try closer, straight-on photos.");
+  return cleanSvc({ ...input, queue: input.walk_ins || WALKIN_KINDS.has(String(input.kind)) });
+}
+const TR_READ_TOOL = {
+  name: "save_trade",
+  description: "Return the trade, the jobs they do, their service area, licence and guide prices.",
+  input_schema: {
+    type: "object",
+    properties: {
+      trade: { type: "string", enum: TRADES },
+      label: { type: "string", description: "What they'd call themselves, e.g. 'Plumber', 'Electrician', 'House painter', 'Removalist'." },
+      jobs: { type: "array", description: "The jobs they advertise (shown: true). If fewer than 5 are shown, add common jobs for this trade (shown: false) to make 6 to 8.", items: { type: "object", properties: {
+        name: { type: "string", description: "Short job name, e.g. 'Blocked drains', 'Hot water systems', 'Power points'." },
+        shown: { type: "boolean", description: "True if it appears in the photos/screenshot." },
+        from: { type: "number", description: "Typical low price in AUD incl. GST for a standard job of this kind in Sydney, excluding call-out. A rough guide only: it is shown as a clearly labelled SAMPLE price. 0 if it always needs an inspection." },
+        to: { type: "number", description: "Typical high price in AUD incl. GST (same basis)." },
+        unit: { type: "string", description: "Only if priced per item, e.g. 'point', 'tap', 'room', 'hour'. Empty otherwise." } }, required: ["name", "shown", "from", "to"] } },
+      areas: { type: "string", description: "Suburbs or regions they say they cover, as printed. Empty if not shown." },
+      licence: { type: "string", description: "Licence number if printed (e.g. 'Lic. 123456C'). Empty if not shown." },
+      emergency: { type: "boolean", description: "True only if '24/7', 'emergency' or similar is printed." },
+      callout: { type: "number", description: "A typical call-out fee in AUD for this trade in Sydney (sample only)." },
+    },
+    required: ["trade", "label", "jobs", "areas", "licence", "emergency", "callout"],
+  },
+};
+async function readTrade(files: any[], venuePhotos: any[], v: Record<string, string>) {
+  const input = await claude({
+    model: MODEL, max_tokens: 6000,
+    system: "You read photos of a tradie's van, sign, business card, flyer or website screenshot and return their trade, the jobs they advertise, their service area and licence number exactly as printed. Never invent a licence number, areas or claims. Guide prices are your rough Sydney estimates; they are shown to the owner as clearly labelled sample prices, so keep them realistic and middle-of-the-road.",
+    tools: [TR_READ_TOOL], tool_choice: { type: "tool", name: "save_trade" },
+    messages: [{ role: "user", content: [...imgBlocks(files, "Van/sign/card/website"), ...imgBlocks(venuePhotos.slice(0, 2), "Work photo"), { type: "text", text: `Business: ${v.business || "?"}${v.suburb ? " (" + v.suburb + ")" : ""}${v.venue_type ? "\nType: " + v.venue_type : ""}\nRead it by calling save_trade.` }] }],
+  });
+  if (!input) throw new Error("Couldn't read the van, sign or card in those photos. Try a closer, straight-on photo.");
+  return cleanTr(input);
+}
+const BIZ_COPY_TOOL = {
+  name: "write_site",
+  description: "Write the short website wording for this business.",
+  input_schema: {
+    type: "object",
+    properties: {
+      kind: { type: "string", description: "Short type, e.g. 'Day spa', 'Massage', 'Nail salon', 'Medical centre', 'Plumber', 'Electrician'." },
+      hero_heading: { type: "string", description: "2–6 words, may use one <br>. No claims like 'best'." },
+      hero_text: { type: "string", description: "One or two inviting sentences from the facts and photos." },
+      ticker: { type: "array", items: { type: "string" }, description: "4 very short phrases (2–3 words) from the services, e.g. 'Remedial massage', 'Blocked drains'." },
+      statement: { type: "string", description: "One warm factual sentence about the business." },
+      about_label: { type: "string", description: "1–3 words, e.g. 'About us'." },
+      about_heading: { type: "string", description: "2–4 words, at most 22 characters." },
+      about_text: { type: "string", description: "Two or three sentences (at most 260 characters) from the facts given." },
+      services_heading: { type: "string", description: "3–6 words, e.g. 'Treatments and prices' or 'What we do'." },
+      book_heading: { type: "string", description: "2–5 words, e.g. 'Book your appointment' or 'Book a job'." },
+      book_text: { type: "string", description: "One or two short sentences about booking online." },
+      gallery_heading: { type: "string", description: "3–6 words." },
+      bento_heading: { type: "string", description: "3–5 words." },
+      card1_title: { type: "string", description: "1–2 words, at most 14 characters." }, card1_text: { type: "string" },
+      card2_title: { type: "string", description: "Very short, at most 9 characters, true from the facts (e.g. 'Online', '7 days' only if the hours say so)." }, card2_text: { type: "string" },
+      card3_title: { type: "string" }, card3_text: { type: "string" },
+      description: { type: "string", description: "One-sentence site description." },
+      hours_known: { type: "boolean", description: "True only if opening hours are clearly readable or given." },
+      hours: { type: "object", description: "Only if hours_known. Each day 'HH:MM-HH:MM' (24h) or 'closed'.", properties: Object.fromEntries(DAYS.map((d) => [d, { type: "string" }])) },
+      hours_text: { type: "string", description: "Only if hours_known: one plain sentence summarising the hours." },
+    },
+    required: ["kind", "hero_heading", "hero_text", "ticker", "statement", "about_heading", "about_text", "services_heading", "book_heading", "book_text", "gallery_heading", "bento_heading", "card1_title", "card1_text", "card2_title", "card2_text", "card3_title", "card3_text", "description", "hours_known"],
+  },
+};
+async function writeBizCopy(v: Record<string, string>, what: string, facts: string, photos: any[], health: boolean) {
+  const input = await claude({
+    model: MODEL, max_tokens: 3000,
+    system: `You write short, warm, factual wording for a preview website of a real Australian ${what}, made by a web designer to show the owner what their website could look like.
+Rules: Australian English. Base everything on the photos, services and facts given. Never invent awards, reviews, ratings, years in business, names, qualifications, licences, history or guarantees. No "best in town".${health ? " This is a health business: make no health claims and promise no results; describe the services plainly." : ""} Keep each piece short.`,
+    tools: [BIZ_COPY_TOOL], tool_choice: { type: "tool", name: "write_site" },
+    messages: [{ role: "user", content: [...imgBlocks(photos, "Business photo"), { type: "text", text: `Business: ${v.business}\nType: ${v.venue_type || "?"}\nSuburb: ${v.suburb || "?"}\nWhat we found: ${v.summary || "-"}\n${aboutFacts(v)}${facts}\n\nWrite the wording by calling write_site. Read opening hours from the photos if shown.` }] }],
+  });
+  if (!input) throw new Error("The AI didn't write the wording. Try again.");
+  return input;
+}
+
+const BIZ_DROP = new Set(["s7jyxleok3e", "ssrg9p6ok3f"]); // live menu, order & pay
+const SVC_TYPE: Record<string, string> = { nails: "NailSalon", hair: "HairSalon", barber: "HairSalon", beauty: "BeautySalon", massage: "DaySpa", spa: "DaySpa", clinic: "MedicalClinic", physio: "MedicalBusiness", dental: "Dentist", therapy: "MedicalBusiness", other: "HealthAndBeautyBusiness" };
+const SVC_ICON: Record<string, string> = { nails: "💅", hair: "✂️", barber: "💈", beauty: "✨", massage: "💆", spa: "🌿", clinic: "🩺", physio: "🩺", dental: "🦷", therapy: "🌿", other: "⭐" };
+const TR_TYPE: Record<string, string> = { plumber: "Plumber", electrician: "Electrician", painter: "HousePainter", removalist: "MovingCompany", carpenter: "GeneralContractor", builder: "GeneralContractor", roofer: "RoofingContractor", landscaper: "LandscapingBusiness", cleaner: "HomeAndConstructionBusiness", handyman: "HomeAndConstructionBusiness", locksmith: "Locksmith", aircon: "HVACBusiness", other: "HomeAndConstructionBusiness" };
+const HEALTH = new Set(["clinic", "physio", "dental", "therapy"]);
+const svcMins = (s: SvcItem) => s.min ? `${s.min} min` : "";
+// booking days and times from the opening hours, when we know them
+function openSpan(hours: Record<string, string> | null) {
+  if (!hours) return null;
+  const idx = [1, 2, 3, 4, 5, 6, 0], days: number[] = []; let from = 24 * 60, to = 0;
+  DAYS.forEach((k, i) => { const m = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(hours[k] || ""); if (!m) return; days.push(idx[i]); from = Math.min(from, +m[1] * 60 + +m[2]); to = Math.max(to, +m[3] * 60 + +m[4]); });
+  if (!days.length || to <= from) return null;
+  const hm = (x: number) => `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
+  return { days, from: hm(from), to: hm(to) };
+}
+function svcSection(svc: SvcData, heading: string) {
+  const groups: { title: string; items: SvcItem[] }[] = [];
+  for (const s of svc.services) { const t = s.cat || "Services"; let g = groups.find((x) => x.title === t); if (!g) groups.push(g = { title: t, items: [] }); g.items.push(s); }
+  const els: any[] = [fnEyebrow("esvceypv", "Services & prices", 80), fnTitle("esvcttpv", heading || "Treatments and prices", 116)];
+  let y = 228;
+  for (let row = 0; row * 3 < groups.length; row++) {
+    const items = groups.slice(row * 3, row * 3 + 3), n = items.length, x0 = (1200 - (n * 340 + (n - 1) * 30)) / 2;
+    const hgt = 100 + Math.max(...items.map((g) => g.items.length)) * 30 + 30;
+    items.forEach((g, j) => {
+      const i = row * 3 + j, x = x0 + j * 370, d = 0.1 * j;
+      els.push(fnEl(`esvc${i}cpv`, "shape", x, y, 340, hgt, { bg: "@bg", radius: 22, shadow: "soft" }, "", d));
+      els.push(fnEl(`esvc${i}npv`, "heading", x + 28, y + 26, 284, 40, { font: "head", size: 26, weight: 600, lh: 1.2, color: "@text", tag: "h3" }, escH(g.title), d + 0.05));
+      els.push(fnEl(`esvc${i}tpv`, "text", x + 28, y + 80, 284, g.items.length * 30, { size: 15, lh: 2, color: "@muted" },
+        g.items.map((s) => `${escH(s.name)}${svcMins(s) ? ` <span style="opacity:.7">· ${svcMins(s)}</span>` : ""}${s.price ? ` · <b>${escH(s.price)}</b>` : ""}`).join("<br>"), d + 0.1));
+    });
+    y += hgt + 30;
+  }
+  els.push(fnEl("esvcbtpv", "button", 480, y + 14, 240, 54, { href: "#book", size: 15, hover: "lift", style: "solid", weight: 600 }, "Book now", 0.15));
+  return { id: "ssvclistpv", name: "Services & prices", anchor: "services", h: y + 110, mh: null, mcustom: false, bg: { type: "color", color: "@bg" }, els };
+}
+function trSection(tr: TrData, heading: string) {
+  const jobs = tr.jobs;
+  const els: any[] = [fnEyebrow("etrseypv", tr.label, 80), fnTitle("etrsttpv", heading || "What we do", 116)];
+  let y = 228;
+  for (let row = 0; row * 4 < jobs.length; row++) {
+    const items = jobs.slice(row * 4, row * 4 + 4), n = items.length, x0 = (1200 - (n * 250 + (n - 1) * 20)) / 2;
+    items.forEach((j, k) => {
+      const i = row * 4 + k, x = x0 + k * 270, d = 0.08 * k;
+      els.push(fnEl(`etrs${i}cpv`, "shape", x, y, 250, 110, { bg: "@bg", radius: 18, shadow: "soft" }, "", d));
+      els.push(fnEl(`etrs${i}npv`, "heading", x + 22, y + 22, 206, 66, { font: "head", size: 20, weight: 600, lh: 1.25, color: "@text", tag: "h3" }, escH(j.name), d + 0.05));
+    });
+    y += 130;
+  }
+  const lines = [tr.areas ? `<b>Areas we cover:</b> ${escH(tr.areas)}` : "", tr.licence ? `<b>Licence:</b> ${escH(tr.licence)}` : "", tr.emergency ? "<b>Emergencies:</b> call us any time" : ""].filter(Boolean);
+  if (lines.length) { els.push(fnEl("etrsinpv", "text", 150, y + 10, 900, 30 * lines.length + 20, { size: 16, lh: 1.8, align: "center", color: "@muted" }, lines.join("<br>"), 0.1)); y += 30 * lines.length + 40; }
+  els.push(fnEl("etrsbtpv", "button", 360, y + 14, 230, 54, { href: "#estimate", size: 15, hover: "lift", style: "solid", weight: 600 }, "Get a price", 0.15));
+  els.push(fnEl("etrsb2pv", "button", 610, y + 14, 230, 54, { href: "#book", size: 15, hover: "fill", style: "outline", weight: 600, bg: "@accent" }, "Book a job", 0.18));
+  return { id: "strlistpv", name: "What we do", anchor: "services", h: y + 110, mh: null, mcustom: false, bg: { type: "color", color: "@bg" }, els };
+}
+function trQuoteCfg(tr: TrData, name: string) {
+  const note = `Preview: sample prices, not ${name}’s own. ${name} sets their prices.`;
+  if (tr.trade === "painter") return { kind: "paint", wallRate: 24, ceilingRate: 16, trimRate: 10, exteriorRate: 32, minimum: 350, spread: 15, gst: true, ext: true, btn: "Request my quote", success: "Thank you! We’ll be in touch to arrange your quote." };
+  if (tr.trade === "removalist") return { kind: "move", hourlyRate: 160, perKm: 1.8, calloutFee: 80, minimumHours: 2, minimum: 350, baseVolume: 6, bedroomVolume: 5, livingVolume: 8, extraVolume: 4, handlingRate: 10, unloadFactor: 0.65, driveSpeed: 45, stairsMinutes: 20, liftMinutes: 15, carryMinutes: 10, bulkyFee: 60, packingHourly: 120, spread: 20, gst: true, route: true, btn: "Request my quote", success: "Thank you! We’ll be in touch with your written quote." };
+  const jobs = (tr.jobs.length ? tr.jobs : [{ name: "Repair or fault finding", from: 150, to: 350, unit: "", shown: false }]).map((j) => `${j.name} | ${Math.round(j.from || 0)} | ${Math.round(j.to || j.from || 0)}${j.unit ? " | " + j.unit : ""}`).join("\n");
+  return { kind: "job", jobs, callout: Math.round(tr.callout ?? 90), afterHours: 50, emergency: tr.emergency || ["plumber", "electrician", "locksmith", "aircon", "roofer"].includes(tr.trade), gst: true,
+    btn: "Request my quote", success: "Thank you! We’ll be in touch to confirm the price and a time.", note };
+}
+function trEstimateSec(tr: TrData, name: string) {
+  const h = tr.trade === "removalist" ? 1250 : tr.trade === "painter" ? 1050 : 820;
+  return { id: "strestpv", name: "Instant estimate", anchor: "estimate", h: h + 330, mh: null, mcustom: false, bg: { type: "color", color: "@surface" }, els: [
+    fnEyebrow("etresteypv", "Instant estimate", 70), fnTitle("etrestttpv", "Get a price in a minute", 104),
+    fnEl("etresttxpv", "text", 220, 180, 760, 60, { size: 17, lh: 1.7, color: "@muted", align: "center" }, `A guide price straight away, then we confirm before we start. <b>Preview: these are sample prices, not ${escH(name)}’s own.</b>`, 0.1),
+    fnEl("etrestqpv", "quote", 50, 270, 1100, h, {}, trQuoteCfg(tr, name), 0.15),
+  ] };
+}
+function bizNavItems(d: any, ph: (i: number) => string, v: Record<string, string>) {
+  const pv = d.settings?.preview || {}, phone = (v.phone || "").replace(/[^\d+]/g, "");
+  const secs = JSON.stringify(d.pages?.[0]?.sections || []), has = (a: string) => secs.includes(`"anchor":"${a}"`);
+  const items: any[] = [{ href: "page:", icon: "home", label: "Home" }];
+  if (pv.kind === "service") {
+    const svc: SvcData = cleanSvc(pv.svc);
+    const cats = [...new Set(svc.services.map((s) => s.cat || "Services"))].slice(0, 4);
+    items.push({ href: "#services", icon: "menu", label: "Services", kids: cats.map((c, i) => ({ label: c, href: "#services", img: ph(i + 1), desc: svc.services.filter((s) => (s.cat || "Services") === c).slice(0, 3).map((s) => s.name).join(", ").slice(0, 70) })),
+      promo: "Book online in a few taps", promoTag: "Free times only", promoHref: "#book", promoImg: ph(0) });
+    items.push({ href: "#book", icon: "cal", label: "Book" });
+    if (has("queue")) items.push({ href: "#queue", icon: "bag", label: "Walk in" });
+  } else {
+    const tr: TrData = cleanTr(pv.tr);
+    items.push({ href: "#services", icon: "menu", label: "Services", kids: tr.jobs.slice(0, 4).map((j, i) => ({ label: j.name, href: "#services", img: ph(i + 1), desc: tr.areas ? `Covering ${tr.areas}`.slice(0, 70) : tr.label })),
+      promo: "Get a price in a minute", promoTag: "Instant estimate", promoHref: "#estimate", promoImg: ph(0) });
+    items.push({ href: "#estimate", icon: "cal", label: "Estimate" });
+    items.push({ href: "#book", icon: "cal", label: "Book" });
+  }
+  items.push({ href: "#gallery", icon: "image", label: "Gallery" });
+  items.push({ href: "#contact", icon: "pin", label: "Contact", kids: [
+    { label: pv.kind === "service" ? "Find us" : "Where we work", href: "#contact", icon: "pin", desc: [v.address, v.suburb].filter(Boolean).join(", ").slice(0, 70) || "Address and map", img: ph(4) },
+    ...(phone ? [{ label: "Call us", href: "tel:" + phone, icon: "phone", desc: v.phone, img: ph(5) }] : []),
+  ] });
+  return items;
+}
+const bizCats = (pv: any): Cat[] => pv?.kind === "service"
+  ? (() => { const s = cleanSvc(pv.svc), g: Record<string, string[]> = {}; s.services.forEach((x) => (g[x.cat || "Services"] ||= []).push(x.name)); return Object.entries(g).map(([title, dishes]) => ({ title, dishes })); })()
+  : pv?.kind === "trade" ? cleanTr(pv.tr).jobs.map((j) => ({ title: j.name, dishes: [cleanTr(pv.tr).label] })) : [];
+
+function buildBizDraft(tpl: any, p: { name: string; v: Record<string, string>; copy: any; photos: string[]; svc?: SvcData; tr?: TrData }) {
+  const { name, v, copy, photos, svc, tr } = p;
+  const base = buildDraft(tpl, { name, v, copy: { ...copy, cuisine: copy.kind, kitchen_label: copy.about_label, kitchen_heading: copy.about_heading, kitchen_text: copy.about_text, menu_heading: "" }, photos, demo: "", guest: "#book", staff: "#book", qr: null });
+  const d = base.draft;
+  const page = d.pages[0];
+  page.sections = page.sections.filter((x: any) => !BIZ_DROP.has(x.id));
+  const S = (id: string) => page.sections.find((x: any) => x.id === id);
+  const hours = base.hoursOk ? Object.fromEntries(DAYS.map((k) => [k, String(copy.hours[k]).trim().toLowerCase()])) : null;
+  const span = openSpan(hours);
+  d.booking = {};
+  const hero = S("sc1688kok3c");
+  const about = S("sot2qa6ok3c"); if (about) about.anchor = "about";
+  const at = (id: string) => page.sections.findIndex((x: any) => x.id === id);
+  const ins = (afterId: string, sec: any) => { const i = at(afterId); page.sections.splice(i < 0 ? page.sections.length - 1 : i + 1, 0, sec); };
+  const book = S("smgv8lsok3d"), queue = S("s3zs51zok3d"), loy = S("syog2c3ok3f");
+  const nav = (d.header?.els || []).find((e: any) => e.t === "nav");
+  const con = S("sxmk9fiok3e");
+  if (svc) {
+    d.settings.biz = { ...d.settings.biz, type: SVC_TYPE[svc.kind] || "HealthAndBeautyBusiness", cuisine: str(copy.kind, 60) };
+    d.settings.description = str(copy.description, 200) || `${name}: services, prices and online booking.`;
+    d.settings.preview = { ...d.settings.preview, kind: "service", svc };
+    const staff = svc.staff.length ? svc.staff.map((n, i) => ({ id: "s" + (i + 1), name: n, photo: "", on: true })) : [];
+    d.salon = { staff, services: svc.services.map((s) => ({ name: s.name, min: s.min || 45, price: s.price })) };
+    if (hero) {
+      setEl(hero, "exhfdsjok3c", (e) => { e.c = "Book now"; e.s = { ...(e.s || {}), href: "#book" }; });
+      setEl(hero, "eagr94xok3c", (e) => { e.c = svc.services.some((s) => s.price) ? "See our prices" : "Our services"; e.s = { ...(e.s || {}), href: "#services" }; });
+    }
+    if (svc.services.length) ins("sot2qa6ok3c", svcSection(svc, str(copy.services_heading, 60)));
+    if (book) {
+      setEl(book, "ely2sygok3d", (e) => e.c = "Bookings");
+      setEl(book, "e72u00gok3d", (e) => e.c = escH(shortHead(copy.book_heading, "Book online")));
+      setEl(book, "eq7vsmjok3d", (e) => e.c = escH(str(copy.book_text, 200) || "Choose your service, who you’d like and a time that suits. Only free times are shown."));
+      setEl(book, "ezdu5mgok3d", (e) => { e.c = { kind: "salon", days: span?.days || [1, 2, 3, 4, 5, 6], from: span?.from || "09:00", to: span?.to || "17:30", slot: 15, notice: 2, ahead: 60, closed: "", btn: "Book now", optin: true, note: "" }; e.h = 700; });
+      book.h = 800;
+    }
+    if (queue) {
+      if (svc.queue) {
+        queue.anchor = "queue";
+        setEl(queue, "eaivoxvok3d", (e) => e.c = "Walk-ins welcome");
+        setEl(queue, "ewo4tijok3d", (e) => e.c = "Walk in? Join the queue");
+        setEl(queue, "e76xlrnok3d", (e) => e.c = `1. Scan the QR code at the door, or join right here.<br>2. Choose your service${staff.length ? " and who you’d like, or whoever is free first" : ""}.<br>3. Pop out for a coffee. Your phone lets you know when it’s your turn.`);
+        setEl(queue, "ex4o66gok3d", (e) => { e.c = { mode: "own", kind: "salon", title: "Walk in? Join the queue", text: "Choose your service and we’ll let you know on your phone when it’s your turn.", btn: "Join the queue", ready: "Please come to the front desk.", closed: "The queue is closed right now. Please ask us at the front desk.", hold: 10, pace: 8, maxParty: 4, askPhone: true, rdLink: "" }; e.h = 860; });
+        queue.h = 960;
+      } else page.sections = page.sections.filter((x: any) => x.id !== "s3zs51zok3d");
+    }
+    if (loy) for (const e of loy.els || []) if (e.t === "loyalty" && e.c) e.c.icon = SVC_ICON[svc.kind] || "⭐";
+    if (HEALTH.has(svc.kind)) page.sections = page.sections.filter((x: any) => x.id !== "syog2c3ok3f"); // no loyalty stamps for health care
+    setEl(S("sxlq974ok3d"), "eh4gdtjok3d", (e) => { e.c = "Book now"; e.s = { ...(e.s || {}), href: "#book" }; });
+    setEl(con, "e9dg82hok3e", (e) => e.c = "Come and see us");
+    setEl(con, "e3b9d16ok3e", (e) => e.c = "Questions? Get in touch");
+    if (nav) nav.c.cta = { ...(nav.c.cta || {}), href: "#book", label: "Book now" };
+    if (nav) nav.c.items = [{ href: "page:", icon: "home", label: "Home" }, ...(svc.services.length ? [{ href: "#services", icon: "menu", label: "Services" }] : []), { href: "#book", icon: "cal", label: "Book" }, ...(svc.queue ? [{ href: "#queue", icon: "bag", label: "Walk in" }] : []), { href: "#gallery", icon: "image", label: "Gallery" }, { href: "#contact", icon: "pin", label: "Contact" }];
+  } else if (tr) {
+    d.settings.biz = { ...d.settings.biz, type: TR_TYPE[tr.trade] || "HomeAndConstructionBusiness", cuisine: str(copy.kind, 60) || tr.label };
+    d.settings.description = str(copy.description, 200) || `${name}: ${tr.label.toLowerCase()} services, instant estimates and online job bookings.`;
+    d.settings.preview = { ...d.settings.preview, kind: "trade", tr };
+    if (hero) {
+      setEl(hero, "exhfdsjok3c", (e) => { e.c = "Get a price"; e.s = { ...(e.s || {}), href: "#estimate" }; });
+      setEl(hero, "eagr94xok3c", (e) => { e.c = "Book a job"; e.s = { ...(e.s || {}), href: "#book" }; });
+    }
+    ins("sot2qa6ok3c", trSection(tr, str(copy.services_heading, 60)));
+    ins("s8v44vjok3c", trEstimateSec(tr, name));
+    if (book) {
+      setEl(book, "ely2sygok3d", (e) => e.c = "Bookings");
+      setEl(book, "e72u00gok3d", (e) => e.c = escH(shortHead(copy.book_heading, "Book a job")));
+      setEl(book, "eq7vsmjok3d", (e) => e.c = escH(str(copy.book_text, 200) || "Pick the job and a morning or afternoon that suits. We confirm the time with you."));
+      setEl(book, "ezdu5mgok3d", (e) => { e.c = { kind: "trade", jobs: (tr.jobs.length ? tr.jobs.map((j) => j.name) : ["Repair or fault", "New installation", "Quote or inspection"]).slice(0, 12).join("\n"), days: span?.days || [1, 2, 3, 4, 5], am: { on: true, from: "07:00", to: "12:00", cap: 2 }, pm: { on: true, from: "12:00", to: "17:00", cap: 2 }, notice: 1, ahead: 45, closed: "", area: tr.areas, btn: "Request a booking", optin: true }; e.h = 700; });
+      book.h = 800;
+    }
+    page.sections = page.sections.filter((x: any) => x.id !== "s3zs51zok3d" && x.id !== "syog2c3ok3f");
+    setEl(S("sxlq974ok3d"), "eh4gdtjok3d", (e) => { e.c = "Get a price"; e.s = { ...(e.s || {}), href: "#estimate" }; });
+    setEl(con, "e9dg82hok3e", (e) => e.c = tr.areas ? "Where we work" : "Get in touch");
+    setEl(con, "e3b9d16ok3e", (e) => e.c = "Need a hand?");
+    if (tr.licence) for (const fe of d.footer?.els || []) if (fe.t === "text" && !/Preview website/.test(String(fe.c))) fe.c = String(fe.c) + "<br>" + escH(tr.licence);
+    if (nav) nav.c.cta = { ...(nav.c.cta || {}), href: "#estimate", label: "Get a price" };
+    if (nav) nav.c.items = [{ href: "page:", icon: "home", label: "Home" }, { href: "#services", icon: "menu", label: "Services" }, { href: "#estimate", icon: "cal", label: "Estimate" }, { href: "#book", icon: "cal", label: "Book" }, { href: "#gallery", icon: "image", label: "Gallery" }, { href: "#contact", icon: "pin", label: "Contact" }];
+  }
+  return { draft: d, hoursOk: base.hoursOk };
+}
+
+// a services or tradie preview: their services, online booking (sample only), walk-in queue or instant estimate
+async function makeBizSite(a: { body: any; v: Record<string, string>; name: string; photos: any[]; tpl: any; owner: string; look: string; navKey: string; galKey: string }) {
+  const { body, v, name, photos, tpl, owner, navKey, galKey } = a;
+  let look = a.look;
+  const isSvc = body.kind === "service";
+  const svc = isSvc ? cleanSvc(body.svc) : undefined, tr = isSvc ? undefined : cleanTr(body.tr);
+  const facts = svc
+    ? "Services: " + svc.services.map((s) => `${s.cat ? s.cat + ": " : ""}${s.name}${s.min ? ` (${s.min} min)` : ""}${s.price ? ` ${s.price}` : ""}`).join("; ").slice(0, 2500) + (svc.queue ? "\nWalk-ins welcome." : "")
+    : `Trade: ${tr!.label}\nJobs: ${tr!.jobs.filter((j) => j.shown).map((j) => j.name).join(", ") || tr!.jobs.map((j) => j.name).join(", ")}${tr!.areas ? "\nAreas: " + tr!.areas : ""}${tr!.emergency ? "\nEmergency / 24/7 service is advertised." : ""}\n(Do not mention prices.)`;
+  const what = svc ? (HEALTH.has(svc.kind) ? "health practice or clinic" : "salon, spa or appointment business") : `${tr!.label.toLowerCase()} business`;
+  const stamp = Date.now().toString(36);
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "business";
+  const photoJob = Promise.all(photos.map((f: any, i: number) => upload(`${owner}/preview-${base}-${stamp}-${i + 1}.jpg`, b64(f.data), "image/jpeg")));
+  const aiJob = look === "ai" ? aiStyle(body.ai, name, svc ? "salon, spa or clinic" : tr!.label).catch(() => null) : Promise.resolve(null);
+  const [photoUrls, copy, aiSt] = await Promise.all([photoJob, writeBizCopy(v, what, facts, photos, !!svc && HEALTH.has(svc.kind)), aiJob]);
+  if (look === "ai" && !aiSt) look = "modern";
+  const built = buildBizDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], svc, tr });
+  const draft = applyNav(applyLook(applyGallery(built.draft, galKey, tpl.draft, bizCats(built.draft.settings.preview)), look, body.own, aiSt), navKey, [], v);
+  let slug = `${base.slice(0, 32)}-preview`.replace(/-+/g, "-");
+  for (let i = 0; i < 5; i++) {
+    const ex = await rest(`builder_sites?select=id&slug=eq.${slug}&limit=1`);
+    if (!ex?.length) break;
+    slug = `${base.slice(0, 28)}-preview-${Math.random().toString(36).slice(2, 6)}`.replace(/-+/g, "-");
+  }
+  let siteId = "";
+  try {
+    const ins = await rest("builder_sites", { method: "POST", body: JSON.stringify({ owner, slug, name: `${name} (preview)`, draft, published: draft, published_at: new Date().toISOString() }) });
+    siteId = ins?.[0]?.id || "";
+  } catch (e) {
+    if (/limit/i.test(String((e as Error).message || e))) throw new Error("The builder account is full (site limit reached). Delete an old preview, or raise the limit.");
+    throw e;
+  }
+  const site_url = `${SITE}/sites/?s=${slug}`;
+  const snapId = str(body.snap_id, 60);
+  if (/^[0-9a-f-]{36}$/i.test(snapId)) {
+    await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ site_slug: slug }) }).catch(() => null);
+    try {
+      const pid = (await rest(`crm_venue_snaps?select=prospect_id&id=eq.${snapId}&limit=1`))?.[0]?.prospect_id;
+      const p = pid ? (await rest(`crm_prospects?select=crm_notes&id=eq.${pid}&limit=1`))?.[0] : null;
+      if (p) {
+        const day = new Date().toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric" });
+        const what2 = svc ? `services website preview made (services & prices, online booking${svc.queue ? ", walk-in queue" : ""})` : `${tr!.label.toLowerCase()} website preview made (services, instant estimate with sample prices, job booking)`;
+        const note = `🌐 ${day}: ${what2}: ${site_url}`;
+        await rest(`crm_prospects?id=eq.${pid}`, { method: "PATCH", body: JSON.stringify({ crm_notes: [p.crm_notes, note].filter(Boolean).join("\n"), crm_updated_at: new Date().toISOString() }), headers: { Prefer: "return=minimal" } });
+      }
+    } catch (_) { /* the website is made either way */ }
+  }
+  return { ok: true, kind: isSvc ? "service" : "trade", site_slug: slug, site_url, book_url: site_url + "#book", estimate_url: site_url + (isSvc ? "#book" : "#estimate"), demo_slug: "", guest_url: "",
+    items: svc ? svc.services.length : tr!.jobs.length, queue: !!svc?.queue, trade: tr?.trade || "", skipped: 0, hours_known: built.hoursOk,
+    look, ai: aiSt || null, ai_failed: body.look === "ai" && !aiSt, nav: navKey, gallery: galKey, site_id: siteId };
+}
+
 /* ---------- main ---------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -985,7 +1360,8 @@ Deno.serve(async (req) => {
       if (gk === "grid") tplD = (await rest(`builder_sites?select=draft&slug=eq.${TEMPLATE_SLUG}&limit=1`))?.[0]?.draft;
       if (nk || gk) {
         const lm = (row.draft.pages?.[0]?.sections || []).flatMap((x: any) => x.els || []).find((e: any) => e.t === "livemenu");
-        cats = row.draft.settings?.preview?.kind === "function" ? fnCats(cleanFn(row.draft.settings.preview.fn)) : await menuCats(String(lm?.c?.venue || ""));
+        const pk = row.draft.settings?.preview?.kind;
+        cats = pk === "function" ? fnCats(cleanFn(row.draft.settings.preview.fn)) : pk === "service" || pk === "trade" ? bizCats(row.draft.settings.preview) : await menuCats(String(lm?.c?.venue || ""));
         const b = row.draft.settings?.biz || {};
         vv = { phone: b.phone || "", address: b.street || "", suburb: b.suburb || "" };
       }
@@ -1007,6 +1383,14 @@ Deno.serve(async (req) => {
       const vin = body.venue || {};
       const fn = await readFunction(files, Array.isArray(body.photos) ? body.photos : [], { business: str(vin.business, 80), suburb: str(vin.suburb, 80) });
       return json({ ok: true, fn });
+    }
+    if (body.action === "read_service" || body.action === "read_trade") {
+      const files = Array.isArray(body.menu) ? body.menu.slice(0, 8) : [];
+      if (!files.length) return json({ error: body.action === "read_service" ? "Add photos of their price list, treatment menu or website." : "Add a photo of their van, sign, business card or website." }, 400);
+      const vin = body.venue || {};
+      const vv = { business: str(vin.business, 80), suburb: str(vin.suburb, 80), venue_type: str(vin.venue_type, 80) };
+      const ph = Array.isArray(body.photos) ? body.photos : [];
+      return json(body.action === "read_service" ? { ok: true, svc: await readServices(files, ph, vv) } : { ok: true, tr: await readTrade(files, ph, vv) });
     }
     if (body.action === "stats") {
       // opens and "I'd like this website" taps for the previews on screen, plus everyone who said yes lately
@@ -1080,7 +1464,7 @@ Deno.serve(async (req) => {
       const dishes = cats.map((c) => `${c.title}: ${c.dishes.slice(0, 10).join(", ")}`).join("\n").slice(0, 2000);
       const out = await claude({
         model: MODEL, max_tokens: 1500,
-        system: `You rewrite a few short pieces of a preview website for a real Australian restaurant or café, using ONLY the facts given (from its own website/listings or the owner's notes). Australian English. Never invent awards, reviews, ratings, years in business, names or history. Keep each piece short.`,
+        system: `You rewrite a few short pieces of a preview website for a real Australian business (restaurant, café, function centre, salon, clinic or tradie), using ONLY the facts given (from its own website/listings or the owner's notes). Australian English. Never invent awards, reviews, ratings, years in business, names or history. Keep each piece short.`,
         tools: [ABOUT_TOOL], tool_choice: { type: "tool", name: "write_about" },
         messages: [{ role: "user", content: [{ type: "text", text: `Venue: ${name}\nSuburb: ${vv.suburb || "?"}\n${aboutFacts(vv)}Menu:\n${dishes || "(none)"}\n\nCall write_about.` }] }],
       });
@@ -1133,15 +1517,17 @@ Deno.serve(async (req) => {
     const v: Record<string, string> = {};
     for (const k of ["business", "venue_type", "address", "suburb", "phone", "website", "email", "email_source", "instagram", "summary", "about", "highlights", "hours_text"]) v[k] = str(vin[k], k === "summary" ? 600 : k === "about" ? 1200 : k === "highlights" ? 300 : 200);
     const name = str(v.business, 70);
-    if (!name) return json({ error: "Add the restaurant's name." }, 400);
+    if (!name) return json({ error: "Add the business name." }, 400);
     const photos = Array.isArray(body.photos) ? body.photos.slice(0, 5) : [];
-    if (!photos.length) return json({ error: "Add at least one photo of the venue." }, 400);
+    if (!photos.length) return json({ error: "Add at least one photo of the business (front, inside, or their work)." }, 400);
     const menuPhotos = Array.isArray(body.menu) ? body.menu.slice(0, 6) : [];
     let demo = str(body.demo_slug, 60);
-    const isFn = body.kind === "function";
+    const isFn = body.kind === "function", isBiz = body.kind === "service" || body.kind === "trade";
     const fnIn = isFn ? cleanFn(body.fn) : null;
     if (isFn && !fnIn!.food.length && !fnIn!.rooms.length) return json({ error: "Read their packages first (or add a room or package)." }, 400);
-    if (!isFn && !demo && !menuPhotos.length) return json({ error: "Add a photo of their menu (or make the menu demo first)." }, 400);
+    if (body.kind === "service" && !cleanSvc(body.svc).services.length) return json({ error: "Read their services first (or add at least one)." }, 400);
+    if (body.kind === "trade" && !cleanTr(body.tr).jobs.length) return json({ error: "Read their van, sign or card first (or add at least one job)." }, 400);
+    if (!isFn && !isBiz && !demo && !menuPhotos.length) return json({ error: "Add a photo of their menu (or make the menu demo first)." }, 400);
 
     // template + owner
     const tplRows = await rest(`builder_sites?select=owner,draft&slug=eq.${TEMPLATE_SLUG}&limit=1`);
@@ -1150,6 +1536,7 @@ Deno.serve(async (req) => {
     const owner = tpl.owner;
 
     if (isFn) return json(await makeFunctionSite({ body, v, name, photos, tpl, owner, look, navKey, galKey }));
+    if (isBiz) return json(await makeBizSite({ body, v, name, photos, tpl, owner, look, navKey, galKey }));
     // 1) menu -> demo restaurant (or reuse), and the wording (in parallel)
     let menu: any = null, items = 0, skipped = 0, tables: any[] = [];
     const menuJob = (async () => {
