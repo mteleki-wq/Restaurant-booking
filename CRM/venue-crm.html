@@ -391,6 +391,8 @@
   .pp-next{font-size:15px;font-weight:600}
   .sitetag{font-size:11.5px;border-radius:999px;padding:2px 8px;border:1px solid rgba(240,205,139,.4);color:var(--gold)}
   .sitetag.g{border-color:rgba(45,212,191,.4);color:#7ee8c9}
+  #pMore[hidden]{display:none}
+  .sitetag.hot{border-color:rgba(251,146,60,.55);color:#fdba74;background:rgba(251,146,60,.08)}
 </style>
 <link rel="icon" type="image/svg+xml" href="/assets/brand/webescapade-we-v1/favicon.svg">
 <link rel="icon" type="image/x-icon" href="/assets/brand/webescapade-we-v1/favicon.ico">
@@ -802,7 +804,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     p=(p==="service"||p==="function"||p==="trade"||p==="painter"||p==="removalist")?p:"restaurant"; if(p===PRODUCT) return;
     PRODUCT=p; try{ store.set("rdcrm.product",p); }catch(e){}
     paintProduct(); studioLinkSync(); closeAll(); IDEAS=[]; $("#ideas").innerHTML="";
-    PF.status=""; PF.due=false; PF.eng=""; PF.limit=60;
+    PF.status=""; PF.due=false; PF.eng=""; PF.prev=false; PF.limit=60;
     if(RAW){ DATA=view(); indexEmails(); renderHealth(); renderPipeline(); renderCampaigns(); renderHome(); }
     toast("Now showing "+PNAME[p]);
   }
@@ -1168,7 +1170,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
 
   /* ------------------------------------------------------------ pipeline */
-  var PF={status:"",prio:"",q:"",due:false,eng:"",site:"",limit:60};
+  var PF={status:"",prio:"",q:"",due:false,eng:"",site:"",prev:false,limit:60};
   var HIDE={}; try{ HIDE=JSON.parse(store.get("rdcrm.called")||"{}")||{}; }catch(e){ HIDE={}; }
   function filtered(){
     var q=PF.q.toLowerCase(), now=Date.now();
@@ -1178,10 +1180,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       else if(PF.status && st!==PF.status) return false;
       if(PF.prio && prio(p.priority)!==PF.prio) return false;
       if(PF.eng && engagement(p).k!==PF.eng) return false;
+      if(PF.prev && !p.preview) return false;
       if(PF.site){ var sk=siteKind(p); if(PF.site==="nochat"? !(sk==="nochat"||sk==="nobook"&&p.site_check&&!(p.site_check.chat||[]).length) : sk!==PF.site) return false; }
       if(q){ var hay=[p.restaurant,p.name,p.suburb,p.venue_type,p.email].join(" ").toLowerCase(); if(hay.indexOf(q)<0) return false; }
       return true;
     }).sort(function(a,b){
+      if(PF.prev){ var ha=(a.preview.yes?1e6:0)+a.preview.opens, hb=(b.preview.yes?1e6:0)+b.preview.opens; if(ha!==hb) return hb-ha; return String(b.preview.last_open||"").localeCompare(String(a.preview.last_open||"")); }
       var da=a.follow_up_at?Date.parse(a.follow_up_at):Infinity, db=b.follow_up_at?Date.parse(b.follow_up_at):Infinity;
       if(da!==db) return da-db;
       return prio(a.priority).localeCompare(prio(b.priority)) || String(a.restaurant||"").localeCompare(String(b.restaurant||""));
@@ -1202,6 +1206,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     ps.forEach(function(p){ ec[engagement(p).k]++; });
     $("#engChips").innerHTML=[["clicked","🔥 Clicked"],["opened","👀 Opened"],["delivered","✉ Not opened"],["bounced","⚠ Bounced"],["none","Never emailed"]].map(function(x){
       return '<button class="fchip" type="button" data-eng="'+x[0]+'" aria-pressed="'+(PF.eng===x[0])+'">'+x[1]+' <b>'+ec[x[0]]+'</b></button>'; }).join("")+
+      '<button class="fchip" type="button" data-prev="1" aria-pressed="'+PF.prev+'" title="Leads you made a Snap a venue website preview for, hottest first">🌐 Has a preview <b>'+ps.filter(function(p){ return p.preview; }).length+'</b></button>'+
       '<span class="help" id="pipeSync" style="align-self:center;margin:0 0 0 4px"></span>';
     paintSync(); renderToday();
     $("#ctPipe").textContent = due ? due+" due" : String(ps.length||"");
@@ -1218,7 +1223,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         '<div class="who"><b>'+esc(p.restaurant||p.name||"(no name)")+'</b><span>'+esc([p.name,p.suburb,p.venue_type].filter(Boolean).join(" · "))+'</span>'+
           '<div class="sub2"><span class="eng '+en.k+'" title="'+esc(en.last?("Last email: "+(en.last.subject||"")):"")+'">'+esc(en.label)+'</span>'+
           (rows.length?'<span class="eng none" style="border-style:solid">'+rows.length+' email'+(rows.length>1?'s':'')+'</span>':'')+
-          (nx?'<span class="next">→ '+esc(nx)+'</span>':'')+siteTag(p)+'</div></div>'+
+          (nx?'<span class="next">→ '+esc(nx)+'</span>':'')+prevTag(p)+siteTag(p)+'</div></div>'+
         '<span class="pri '+pr+'" title="Priority '+esc(p.priority||"")+'">'+pr+'</span>'+
         '<select data-f="crm_status" aria-label="Status">'+PSTAT.map(function(s){ return '<option'+(s===st?" selected":"")+'>'+s+'</option>'; }).join("")+'</select>'+
         '<span style="display:flex;gap:6px;align-items:center"><input type="date" data-f="follow_up_at" aria-label="Follow up on" value="'+esc(p.follow_up_at?String(p.follow_up_at).slice(0,10):"")+'">'+
@@ -1280,9 +1285,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   var SITES={};
   function loadSites(){
-    return callPrep("site_get").then(function(d){ SITES={}; (d.checks||[]).forEach(function(r){ SITES[r.id]=r; }); applySites(); }).catch(function(){ /* optional */ });
+    return callPrep("site_get").then(function(d){ SITES={}; PREVS={}; (d.checks||[]).forEach(function(r){ SITES[r.id]=r; }); (d.previews||[]).forEach(function(r){ PREVS[r.id]=r; }); applySites(); }).catch(function(){ /* optional */ });
   }
-  function applySites(){ ((DATA&&DATA.prospects)||[]).forEach(function(p){ var s=SITES[p.id]; if(s){ p.site_check=s.site_check; p.site_checked_at=s.site_checked_at; if(s.website && !p.website) p.website=s.website; } }); }
+  var PREVS={};
+  function applySites(){ ((DATA&&DATA.prospects)||[]).forEach(function(p){ if(PREVS[p.id]) p.preview=PREVS[p.id]; var s=SITES[p.id]; if(s){ p.site_check=s.site_check; p.site_checked_at=s.site_checked_at; if(s.website && !p.website) p.website=s.website; } }); }
   function bizOf(p){
     var k=String(p.product||PRODUCT||"").toLowerCase(), t=String(p.venue_type||"").toLowerCase();
     if(k==="service"||/hair|barber|spa|massage|beauty|nail|dental|physio|chiro|clinic|allied/.test(t)) return "salon";
@@ -1303,6 +1309,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if(s.booking==="none") return '<span class="sitetag" title="Website check">📅 No online booking</span>';
     if(s.booking==="tool") return '<span class="sitetag g" title="Website check">📅 Uses '+esc((s.booking_tools||[])[0]||"a booking tool")+'</span>';
     return '<span class="sitetag g" title="Website check">🌐 Website ✓</span>';
+  }
+  /* Snap a venue website preview: how interested the owner looks */
+  function prevTag(p){
+    var v=p.preview; if(!v) return "";
+    var t='Website preview: webescapade.com/sites/?s='+v.slug+' (made '+ago(v.made)+')';
+    if(v.yes) return '<span class="sitetag hot" title="'+esc(t)+'">🔥 Said yes to the preview · '+esc(ago(v.last_yes))+'</span>';
+    if(v.opens) return '<span class="sitetag'+(v.opens>=3?' hot':' g')+'" title="'+esc(t+', first opened '+ago(v.first_open))+'">👀 Opened preview '+(v.opens===1?'once':v.opens+' times')+' · last '+esc(ago(v.last_open))+'</span>';
+    return '<span class="sitetag" title="'+esc(t)+'">📭 Preview not opened yet</span>';
   }
   function siteKind(p){ var s=p.site_check; if(!s) return "unchecked"; if(!s.found) return "nosite"; if(s.booking==="none") return "nobook"; if(!(s.chat||[]).length) return "nochat"; return "ok"; }
   function chipsFor(s,biz){
@@ -2077,6 +2091,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     call("report_send").then(function(r){ toast("Report sent to "+r.to); }).catch(function(e){ toast(e.message); }).then(function(){ b.disabled=false; });
   });
   $("#engChips").addEventListener("click",function(e){
+    var pv=e.target.closest("[data-prev]"); if(pv){ PF.prev=!PF.prev; PF.limit=60; renderPipeline(); return; }
     var c=e.target.closest("[data-eng]"); if(!c) return;
     PF.eng = PF.eng===c.dataset.eng ? "" : c.dataset.eng; PF.limit=60; renderPipeline();
   });

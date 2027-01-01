@@ -3,8 +3,9 @@
 //   { action:"interest", slug, name, phone?, email?, message?, source? ("online" | "in person"), website? (honeypot) }
 //     -> saves the owner's "I'd like this website", marks the snapped lead Hot in the CRM (priority A,
 //        status Replied, a note and a follow-up date). If the venue isn't a lead yet and they gave an email, a new
-//        lead is made from their details; with a phone only, they go on the Snap a venue call list. Never sends email.
-//   The first open of a preview is noted on the venue's lead too.
+//        lead is made from their details; with a phone only, they go on the Snap a venue call list.
+//        When it comes from the preview online (not "in person" with Marc), Marc gets an email alert. Nothing goes to the owner.
+//   The first open of a preview is noted on the venue's lead too, with a follow-up date 2 days later (if none is set).
 // Only works for websites made as previews (settings.preview), so it can't be used on other sites.
 
 const SB = Deno.env.get("SUPABASE_URL")!;
@@ -17,6 +18,10 @@ const CORS = {
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const str = (v: unknown, n = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const RESEND = Deno.env.get("RESEND_API_KEY") || "";
+const FROM = Deno.env.get("FROM_EMAIL") || "onboarding@resend.dev";
+const MARC = "marc@webescapade.com";
+const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const EMAIL_RE = /^[^\s@,;()"<>]+@[^\s@,;()"<>]+\.[^\s@,;()"<>]{2,}$/;
 
 async function rest(path: string, init: RequestInit = {}) {
@@ -44,10 +49,35 @@ async function leadFor(slug: string, email = ""): Promise<string | null> {
   }
   return null;
 }
-async function addNote(pid: string, note: string) {
-  const p = (await rest(`crm_prospects?select=crm_notes&id=eq.${pid}&limit=1`))?.[0];
+async function addNote(pid: string, note: string, followDays = 0) {
+  const p = (await rest(`crm_prospects?select=crm_notes,crm_status,follow_up_at&id=eq.${pid}&limit=1`))?.[0];
   if (!p) return;
-  await rest(`crm_prospects?id=eq.${pid}`, { method: "PATCH", body: JSON.stringify({ crm_notes: [p.crm_notes, note].filter(Boolean).join("\n"), crm_updated_at: new Date().toISOString() }), headers: { Prefer: "return=minimal" } });
+  const upd: Record<string, unknown> = { crm_updated_at: new Date().toISOString() };
+  // a follow-up date so the lead comes up under "Follow-up due" — only if none is set and it isn't closed
+  if (followDays && !p.follow_up_at && !["Won", "Lost"].includes(String(p.crm_status))) {
+    upd.follow_up_at = new Date(Date.now() + followDays * 864e5).toISOString();
+    const d = new Date(upd.follow_up_at as string).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short" });
+    note += ` Follow-up set for ${d}.`;
+  }
+  upd.crm_notes = [p.crm_notes, note].filter(Boolean).join("\n");
+  await rest(`crm_prospects?id=eq.${pid}`, { method: "PATCH", body: JSON.stringify(upd), headers: { Prefer: "return=minimal" } });
+}
+// Marc's alert when an owner says "I'd like this website" on the preview
+async function alertMarc(v: { venue: string; fn: boolean; slug: string; name: string; phone: string; email: string; message: string; lead: boolean }) {
+  if (!RESEND) return;
+  const when = new Date().toLocaleString("en-AU", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
+  const row = (k: string, x: string, href = "") => x ? `<tr><td style="padding:3px 14px 3px 0;color:#777;vertical-align:top">${k}</td><td>${href ? `<a href="${esc(href)}">${esc(x)}</a>` : esc(x)}</td></tr>` : "";
+  const crm = `https://webescapade.com/CRM/venue-crm.html?prod=${v.fn ? "function" : "restaurant"}`;
+  const html = `<div style="font:15px/1.6 Arial,sans-serif;color:#1d1b2e;max-width:520px">
+    <p style="font:bold 12px Arial;letter-spacing:2px;color:#d9480f;margin:0 0 6px">🔥 SAID YES TO THEIR WEBSITE PREVIEW</p>
+    <h2 style="margin:0 0 14px;font:bold 22px Arial">${esc(v.venue)}</h2>
+    <table style="font-size:14px;border-collapse:collapse">${row("Name", v.name)}${row("Phone", v.phone, v.phone ? "tel:" + v.phone.replace(/[^\d+]/g, "") : "")}${row("Email", v.email, v.email ? "mailto:" + v.email : "")}${row("Message", v.message)}${row("Preview", "webescapade.com/sites/?s=" + v.slug, "https://webescapade.com/sites/?s=" + v.slug)}${row("When", when)}</table>
+    <p style="margin:14px 0 0;font-size:14px">${v.lead ? "Their lead is now hot in the CRM (priority A, status Replied, follow-up today)." : "They weren't in the CRM yet, so check the Snap a venue call list."}</p>
+    <p style="margin:18px 0 0">${v.phone ? `<a href="tel:${esc(v.phone.replace(/[^\d+]/g, ""))}" style="background:#d9480f;color:#fff;padding:11px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Call ${esc(v.name || "them")}</a> &nbsp;` : ""}<a href="${crm}" style="color:#6d5cf0;font-weight:bold">Open the CRM</a></p>
+    <p style="color:#888;font-size:12px">Sent automatically by Snap a venue. Nothing was sent to the owner.</p></div>`;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: `Webescapade Snap a venue <${FROM}>`, to: MARC, ...(v.email ? { reply_to: v.email } : {}), subject: `🔥 ${v.venue} said yes to their website preview`, html }) });
+  if (!r.ok) console.error("[preview-public] alert", r.status, (await r.text()).slice(0, 200));
 }
 
 Deno.serve(async (req) => {
@@ -71,7 +101,7 @@ Deno.serve(async (req) => {
       await rest("preview_events", { method: "POST", body: JSON.stringify({ site_slug: slug, kind: "view", source: "online" }), headers: { Prefer: "return=minimal" } });
       if (!(before || []).length) { // the very first open: note it on the venue's lead
         const pid = await leadFor(slug);
-        if (pid) await addNote(pid, `👀 ${today()}: opened the website preview for the first time (webescapade.com/sites/?s=${slug}).`).catch(() => null);
+        if (pid) await addNote(pid, `👀 ${today()}: opened the website preview for the first time (webescapade.com/sites/?s=${slug}).`, 2).catch(() => null);
       }
       return json({ ok: true });
     }
@@ -122,6 +152,7 @@ Deno.serve(async (req) => {
         if (pid && !snap.prospect_id) upd.prospect_id = pid;
         await rest(`crm_venue_snaps?id=eq.${snap.id}`, { method: "PATCH", body: JSON.stringify(upd), headers: { Prefer: "return=minimal" } }).catch(() => null);
       }
+      if (source === "online") await alertMarc({ venue, fn: prod === "function", slug, name, phone, email, message, lead: !!pid }).catch((e) => console.error("[preview-public] alert", e));
       return json({ ok: true, for: str(prev.for, 80) });
     }
     return json({ error: "Unknown action" }, 400);

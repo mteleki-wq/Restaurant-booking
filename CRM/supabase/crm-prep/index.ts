@@ -2,7 +2,7 @@
 // Looks at a lead's PUBLIC website (one page, the home page) and records what it shows:
 // online bookings, online ordering, chat, quotes, phone-friendly layout, which builder, social links.
 // Guarded by the same studio secret as rd-control. No AI, no personal data leaves Supabase.
-//   actions: site_get            -> every saved check
+//   actions: site_get            -> every saved check, plus website preview opens per lead (previews)
 //            site_check {id,url?} -> check one lead (url optional: overrides the saved website)
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-studio-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -12,6 +12,25 @@ async function db(path: string, init: RequestInit = {}) {
   const r = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key!, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(init.headers || {}) } });
   const t = await r.text(); if (!r.ok) throw new Error(`Database said ${r.status}: ${t.slice(0, 200)}`);
   return t ? JSON.parse(t) : null;
+}
+
+// Snap a venue website previews, per lead: how often the owner opened it, when, and whether they said yes.
+// (Marc's own browser never counts as an open.)
+async function previewStats() {
+  const snaps = await db("crm_venue_snaps?site_slug=not.is.null&prospect_id=not.is.null&select=prospect_id,site_slug,created_at&order=created_at.desc&limit=5000") || [];
+  if (!snaps.length) return [];
+  const ev = await db("preview_events?select=site_slug,kind,created_at&order=created_at.desc&limit=20000") || [];
+  const by: Record<string, any[]> = {};
+  for (const e of ev) (by[e.site_slug] ||= []).push(e);
+  const out: Record<string, any> = {};
+  for (const s of snaps) {
+    if (out[s.prospect_id]) continue; // newest preview per lead
+    const es = by[s.site_slug] || [], v = es.filter((e) => e.kind === "view"), y = es.filter((e) => e.kind === "interest");
+    out[s.prospect_id] = { id: s.prospect_id, slug: s.site_slug, made: s.created_at, opens: v.length,
+      first_open: v.length ? v[v.length - 1].created_at : null, last_open: v.length ? v[0].created_at : null,
+      yes: y.length, last_yes: y.length ? y[0].created_at : null };
+  }
+  return Object.values(out);
 }
 
 const FREE = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|bigpond|icloud|me|mac|optusnet|tpg|iinet|internode|aol|proton|protonmail|westnet|dodo)\./i;
@@ -135,8 +154,11 @@ Deno.serve(async (req) => {
   let body: any = {}; try { body = await req.json(); } catch { return json({ error: "Bad JSON" }, 400); }
   try {
     if (body.action === "site_get") {
-      const rows = await db("crm_prospects?site_checked_at=not.is.null&select=id,site_check,site_checked_at,website&limit=5000");
-      return json({ ok: true, checks: rows || [] });
+      const [rows, previews] = await Promise.all([
+        db("crm_prospects?site_checked_at=not.is.null&select=id,site_check,site_checked_at,website&limit=5000"),
+        previewStats().catch((e) => { console.error("[crm-prep] previews", e); return []; }),
+      ]);
+      return json({ ok: true, checks: rows || [], previews });
     }
     if (body.action === "site_check") {
       if (!/^[0-9a-f-]{36}$/i.test(String(body.id || ""))) return json({ error: "Missing lead id" }, 400);
