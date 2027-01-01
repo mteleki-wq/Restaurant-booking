@@ -600,6 +600,8 @@ table.stk{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
 
 .pop-bds{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 12px}.pop-bd{aspect-ratio:1;border-radius:8px;border:2px solid transparent;background:center/cover #222;cursor:pointer;padding:0}.pop-bd.on{border-color:var(--ui-acc,#8b5cf6)}
 .kb-pick{display:block;position:relative;width:100%;border:1px solid var(--ui-line);border-radius:10px;overflow:hidden;background:#222;cursor:crosshair;padding:0;margin:0 0 10px;line-height:0}.kb-pick img{display:block;width:100%;height:auto;pointer-events:none}.kb-pick i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45),0 0 0 9px rgba(139,92,246,.35);pointer-events:none}
+.ai-look{margin-top:16px;padding:14px;border:1px solid var(--ui-line);border-radius:14px;background:linear-gradient(135deg,rgba(139,92,246,.12),rgba(34,211,238,.05))}.ai-look>p{margin:4px 0 10px;font-size:13px}.ai-look-h{display:flex;align-items:center;gap:8px}.ai-shot{display:flex;align-items:center;gap:12px;margin-top:4px}.ai-shot img{width:120px;height:80px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--ui-line)}.ai-shot.sm img{width:84px;height:58px}.ai-shot>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12.5px}
+.rs-ai{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;padding:12px;border:1px solid var(--ui-line);border-radius:12px;background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(236,72,153,.06))}.rs-ai>span,.rs-ai .rs-last{font-size:12px;line-height:1.35}.rs-ai textarea{font-size:13px}.rs-ai.off{opacity:.85}
 .pp-cta{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 14px;padding:12px;border:1px solid var(--ui-line);border-radius:12px;background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(34,211,238,.06))}.pp-cta span{font-size:12px;color:var(--ui-mut,#a6a2c4);line-height:1.35}
 .pp-src{display:flex;gap:14px;align-items:center;margin-bottom:14px}.pp-src img{width:120px;height:80px;object-fit:cover;border-radius:10px;flex:none}.pp-src p{margin:0;font-size:13px}
 .pp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:700px){.pp-grid{grid-template-columns:1fr}}
@@ -843,7 +845,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 .ag-b.me{background:linear-gradient(135deg,#7c5cff,#5b8cff);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
 .ag-b.wait{opacity:.7;font-style:italic}.ag-b.err{background:rgba(220,60,60,.15)}.ag-b.file{opacity:.85}
 .ag-ex{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 10px}.ag-ex button{font:inherit;font-size:12.5px;text-align:left;padding:7px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:transparent;color:inherit;cursor:pointer;opacity:.85}.ag-ex button:hover{opacity:1;border-color:#7c5cff}
-.ag-in{padding:12px 14px;border-top:1px solid rgba(255,255,255,.08)}.ag-in textarea{width:100%;box-sizing:border-box;resize:none}.ag-in-b{display:flex;justify-content:space-between;align-items:center;margin-top:8px}.ag-att{cursor:pointer}
+.ag-in{padding:12px 14px;border-top:1px solid rgba(255,255,255,.08)}.ag-in textarea{width:100%;box-sizing:border-box;resize:none}.ag-in-b{display:flex;justify-content:space-between;align-items:center;margin-top:8px}.ag-att{cursor:pointer}.ag-atts{display:flex;gap:4px}.ag-b img.ag-shot{display:block;margin-top:8px;width:100%;max-height:120px;object-fit:cover;object-position:top;border-radius:8px}
 .ag-side{display:flex;flex-direction:column;min-height:0;min-width:0;background:rgba(0,0,0,.25)}.ag-ex[hidden]{display:none}
 .ag-tabs{display:flex;gap:6px;padding:10px 14px 0;flex-wrap:wrap}.ag-tabs:empty{display:none}.ag-tabs button{font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:inherit;cursor:pointer}.ag-tabs button.on{background:#7c5cff;border-color:#7c5cff;color:#fff}
 .ag-pv{flex:1;overflow-y:auto;overflow-x:hidden;margin:12px 14px;border-radius:12px;min-height:0;position:relative}.ag-hold{overflow:hidden;position:relative}
@@ -9250,6 +9252,13 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
   };
 })();
 /* demo mode (no server): a fixed plan built from the answers, so the flow can be tried and tested offline */
+// demo mode: a fixed look (dark green and brass, or soft and light if the words say light/fresh/white)
+WB.AI_DEMO_STYLE = function (look) {
+  const light = /light|fresh|white|bright|airy/i.test(String(look || ''));
+  return light
+    ? { colors: { bg: '#f7f4ee', surface: '#ffffff', text: '#1f2a24', muted: '#5c665f', accent: '#2f6b4f', accent2: '#b9894f', onaccent: '#ffffff' }, head: 'Fraunces', body: 'DM Sans', radius: 18, nav_style: 'island', nav_look: 'minimal', motion: 'smooth', anim: 'fadeUp', note: 'Soft cream and garden green, warm serif headings and a floating island menu (demo look).' }
+    : { colors: { bg: '#10241b', surface: '#173227', text: '#f3ede2', muted: '#b8b2a4', accent: '#c9a45c', accent2: '#7fa58e', onaccent: '#111111' }, head: 'Cormorant Garamond', body: 'Raleway', radius: 6, nav_style: 'split', nav_look: 'boutique', motion: 'gentle', anim: 'blurIn', note: 'Deep bottle green and brass, elegant serif headings and a slow, soft entrance (demo look).' };
+};
 WB.AI_DEMO_PLAN = function (a) {
   const nm = a.name || 'Bella Cucina', food = /restaurant|café|bar/i.test(a.type || '');
   return {
@@ -10536,13 +10545,15 @@ WB.AI_DEMO_PLAN = function (a) {
         const p = WB.AI_DEMO_PLAN({ name: nm, type: salon ? 'Nail salon' : trade ? 'Painter' : cafe ? 'Café' : 'Restaurant', want: [] });
         p.facts = { name: nm, type: salon ? 'Nail salon' : trade ? 'Painter' : cafe ? 'Café' : 'Restaurant', suburb: 'Sydney' };
         if (/dark|black|moody/i.test(all)) p.palette = 'noir';
+        if (b.shot || /green|brass|bistro|garden|fresh/i.test(all)) p.style = WB.AI_DEMO_STYLE(all);
         p.nav_style = salon ? 'reveal' : cafe ? 'island' : trade ? 'local' : 'split';
         p.blocks = salon ? [{ key: 'booking_salon' }, { key: 'queue_salon' }, { key: 'hours_card' }, { key: 'reviews' }] : trade ? [{ key: 'quote_colours', where: 'after_hero' }, { key: 'booking_job' }, { key: 'show_compare' }] : cafe ? [{ key: 'ticker_band', where: 'after_hero' }, { key: 'loyalty' }, { key: 'hours_card' }] : [{ key: 'booking_table' }, { key: 'hours_card' }, { key: 'reviews' }];
         p.pages = trade ? [] : [{ name: salon ? 'Services' : 'Menu', sections: [{ type: salon ? 'pricing' : 'menu', title: salon ? 'Services & prices' : 'Our menu' }] }];
         p.missing = ['Your own photos', salon ? 'Prices for each service' : 'Your opening hours'];
         return { reply: (b.current ? 'Done — I’ve updated your website.' : 'Here’s ' + nm + '! I added ' + (salon ? 'bookings with each nail tech, a walk-in queue' : trade ? 'a colour visualiser, job requests, a before/after slider' : cafe ? 'a ticker, a loyalty card' : 'table bookings') + ' and opening hours. (Demo mode: a sample build, not the real AI.)'), plan: p, left: 9 };
       },
-      async aiBuild(ans) { await new Promise((r) => setTimeout(r, WB.AI_DEMO_DELAY || 900)); return { plan: WB.AI_DEMO_PLAN(ans), left: 4 }; },
+      async aiBuild(ans, pasted, look, shot) { await new Promise((r) => setTimeout(r, WB.AI_DEMO_DELAY || 900)); const plan = WB.AI_DEMO_PLAN(ans); if (look || shot) plan.style = WB.AI_DEMO_STYLE(look); return { plan, left: 4 }; },
+      async aiRestyle(look) { await new Promise((r) => setTimeout(r, WB.AI_DEMO_DELAY || 900)); return { style: WB.AI_DEMO_STYLE(look), left: 14 }; },
       // demo mode: only the sample businesses exist
       async checkBooking(system, code) { const demo = { restaurant: { 'cafe-bojo': 'Cafe Bojo', 'sunset-grill': 'Sunset grill' }, service: { 'serenity-spa': 'Serenity Day Spa' }, trades: { 'zz-trd-test': 'ZZ Trade Test' } }; const n = (demo[system] || {})[code]; if (n) return { ok: true, name: n, code }; for (const k in demo) if (demo[k][code]) return { ok: false, error: 'wrong_system', actual: k, name: demo[k][code] }; return { ok: false, error: code ? 'unknown' : 'missing' }; }
     };
@@ -10672,12 +10683,20 @@ WB.AI_DEMO_PLAN = function (a) {
       const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-agent', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (tok || CFG.supabaseKey) }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'The AI designer couldn’t answer just now. Please try again.'); return j;
     },
-    async aiBuild(answers, pasted) {
+    async aiBuild(answers, pasted, look, shot) {
       const tok = await this.token();
       let res;
-      try { res = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-ai', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (tok || CFG.supabaseKey) }, body: JSON.stringify({ answers, pasted }) }); }
+      try { res = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-ai', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (tok || CFG.supabaseKey) }, body: JSON.stringify({ answers, pasted, look: look || '', shot: shot || '' }) }); }
       catch (e) { throw new Error('No connection — check your internet and try again.'); }
       const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || 'The AI couldn’t build your website just now. Please try again.'); return j;
+    },
+    // "Restyle with AI" (Platinum): a new look for an existing website from words and/or a screenshot
+    async aiRestyle(look, shot, current) {
+      const tok = await this.token();
+      let res;
+      try { res = await fetch(CFG.supabaseUrl.replace(/\/+$/, '') + '/functions/v1/builder-ai', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (tok || CFG.supabaseKey) }, body: JSON.stringify({ action: 'restyle', look: look || '', shot: shot || '', current }) }); }
+      catch (e) { throw new Error('No connection — check your internet and try again.'); }
+      const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || 'The AI couldn’t choose a look just now. Please try again.'); return j;
     },
     // ---- business hub ----
     async hubAccess(siteId) { const { data, error } = await sb.rpc('builder_hub_access', { p_site: siteId }); if (error) throw friendly(error); return data; },
@@ -11070,6 +11089,49 @@ WB.AI_DEMO_PLAN = function (a) {
     pick();
   }
 
+  /* ---------- the look from AI (Platinum): words and/or a screenshot of a website they like ---------- */
+  // a screenshot stays on the device until it's sent to the AI: made smaller, the top of a long page kept (that's where the look shows most)
+  function readShot(file) {
+    return new Promise((res, rej) => {
+      if (!file || !/^image\/(png|jpe?g|webp)$/i.test(file.type || '')) return rej(new Error('Please choose a screenshot (JPG, PNG or WebP).'));
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const W = im.naturalWidth, H = Math.min(im.naturalHeight, Math.round(W * 2.2));
+        const k = Math.min(1, 1400 / Math.max(W, H)), cv = document.createElement('canvas');
+        cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+        const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, W, H, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.82));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That picture couldn’t be opened. Try another screenshot.')); };
+      im.src = url;
+    });
+  }
+  WB.readShot = readShot;
+  const BASIC_ANIMS = ['fadeUp', 'fade', 'zoomIn', 'blurIn', 'fadeDown', 'fadeLeft', 'fadeRight'];
+  // put a look on a website: colours, fonts, roundness, menu bar, movement. Words and photos are left alone.
+  function applyAiStyle(site, st) {
+    if (!site || !st) return site;
+    const th = site.theme = site.theme || {};
+    if (st.colors && WB.TOKENS.every((t) => /^#[0-9a-f]{6}$/i.test(st.colors[t] || ''))) { th.palette = 'photo'; const c = {}; WB.TOKENS.forEach((t) => { c[t] = st.colors[t]; }); th.colors = c; }
+    th.fonts = th.fonts || {};
+    if (WB.FONTS[st.head]) th.fonts.head = st.head;
+    if (WB.FONTS[st.body] && st.body !== 'Great Vibes' && st.body !== 'Bebas Neue') th.fonts.body = st.body;
+    if (st.radius != null && isFinite(st.radius)) th.radius = Math.max(0, Math.min(28, Math.round(st.radius)));
+    const nav = site.header && (site.header.els || []).find((e) => e.t === 'nav');
+    if (nav && WB.NAV_STYLES.some((x) => x[0] === st.nav_style)) { setNavStyle(nav, st.nav_style, site.header); if (st.nav_style !== 'classic' && WB.NAV_LOOKS.some((x) => x[0] === st.nav_look)) nav.c.look = st.nav_look; }
+    const ease = WB.EASES[st.motion] ? st.motion : '';
+    (site.pages || []).forEach((pg) => (pg.sections || []).forEach((sec) => (sec.els || []).forEach((el) => {
+      if (!el.a || !el.a.type || el.a.type === 'none') return;
+      if (st.anim && BASIC_ANIMS.indexOf(el.a.type) >= 0) { if (st.anim === 'none') { el.a.type = 'none'; return; } el.a.type = st.anim; }
+      if (ease) el.a.ease = ease;
+    })));
+    site.settings = site.settings || {};
+    if (st.note) site.settings.aiLook = String(st.note).slice(0, 200);
+    return site;
+  }
+  WB.applyAiStyle = applyAiStyle;
+  const swatches = (c) => '<span class="ai-sw">' + ['bg', 'surface', 'accent', 'accent2', 'text'].map((k) => '<i style="background:' + esc(c[k] || '#888') + '"></i>').join('') + '</span>';
+
   /* ---------------- "Build it with AI": a few questions -> a ready-made first draft ---------------- */
   const AI_TYPES = [['restaurant', 'Restaurant / café'], ['bar', 'Bar / pub / wine bar'], ['venue', 'Function / event venue'], ['spa', 'Spa / massage / beauty'], ['salon', 'Hair / nail salon'], ['health', 'Health clinic / therapist'], ['fitness', 'Gym / yoga / fitness'], ['trades', 'Tradie / home services'], ['professional', 'Professional services'], ['creative', 'Photographer / creative'], ['retail', 'Shop / products'], ['other', 'Something else']];
   const AI_FEEL = ['Elegant', 'Warm & friendly', 'Modern & bold', 'Calm & natural', 'Fun & colourful', 'Simple & minimal'];
@@ -11077,7 +11139,7 @@ WB.AI_DEMO_PLAN = function (a) {
   const AI_DEFAULTS = { restaurant: ['menu', 'gallery', 'booking'], bar: ['menu', 'gallery'], venue: ['gallery', 'pricing', 'booking'], spa: ['pricing', 'team', 'booking'], salon: ['pricing', 'gallery', 'booking'], health: ['pricing', 'team', 'booking'], fitness: ['pricing', 'team'], trades: ['pricing', 'gallery', 'booking'], professional: ['pricing', 'team'], creative: ['gallery'], retail: ['shop', 'gallery'], other: ['gallery'] };
   const AI_BOOK = { restaurant: 'restaurant', bar: 'restaurant', venue: 'other', spa: 'service', salon: 'service', health: 'service', fitness: 'service', trades: 'trades' };
   function aiModal(onDone, init) {
-    const ans = { name: (init && init.name) || '', type: (init && init.type) || '', typeOther: '', suburb: '', address: '', phone: '', email: '', offer: '', hours: '', special: '', feel: '', want: null, venue: '', pasted: '' };
+    const ans = { name: (init && init.name) || '', type: (init && init.type) || '', typeOther: '', suburb: '', address: '', phone: '', email: '', offer: '', hours: '', special: '', feel: '', want: null, venue: '', pasted: '', look: '', shot: '' };
     const m = modal('<div id="aim"></div>', { wide: true, sticky: true });
     const box = $('#aim', m);
     let step = 0, plan = null, busy = false;
@@ -11103,7 +11165,12 @@ WB.AI_DEMO_PLAN = function (a) {
         area('offer', 'What you offer', ans.type === 'restaurant' || ans.type === 'bar' ? 'e.g. Wood-fired pizza and handmade pasta, natural wines, weekend brunch…' : ans.type === 'trades' ? 'e.g. Emergency plumbing, blocked drains ($180), hot water systems…' : 'e.g. Relaxation massage 60 min $95, facials, gift vouchers…', 5) +
         area('special', 'What makes you special? Who are your customers?', 'e.g. Family-run since 2009, locally sourced, friendly team, great for families…', 4, true) + nav();
       if (step === 3) h = head('How should your website feel?', 'Pick the mood — we’ll choose colours and fonts to match. You can change them any time.') +
-        '<div class="ai-chips big">' + AI_FEEL.map((f) => '<button type="button" class="ai-chip' + (ans.feel === f ? ' on' : '') + '" data-feel="' + esc(f) + '">' + esc(f) + '</button>').join('') + '</div>' + nav();
+        '<div class="ai-chips big">' + AI_FEEL.map((f) => '<button type="button" class="ai-chip' + (ans.feel === f ? ' on' : '') + '" data-feel="' + esc(f) + '">' + esc(f) + '</button>').join('') + '</div>' +
+        (PLAN === 'platinum'
+          ? '<div class="ai-look"><div class="ai-look-h"><b>✨ Have an idea of your own?</b><em class="plat-tag">PLATINUM</em></div><p class="muted">Optional: describe the look, or add a screenshot of a website you like. We take only its style (colours, lettering, menu bar, movement), never its words, logo or photos.</p>' +
+            area('look', 'The look in your own words', 'e.g. Dark bottle green and brass, like an old Paris bistro. Elegant but relaxed, big photos, a menu bar that floats.', 3, true) +
+            '<div class="ai-shot">' + (ans.shot ? '<img src="' + ans.shot + '" alt="Your screenshot"><div><b>Screenshot added</b><span class="muted">Only its style is used.</span><button type="button" class="btn sm ghost" id="ai-shot-x">Remove</button></div>' : '<label class="btn sm"><input type="file" id="ai-shot" accept="image/png,image/jpeg,image/webp" hidden>🖼 Add a screenshot of a website you like</label>') + '</div></div>'
+          : '<p class="i-note" style="margin-top:14px">✨ On <b>Platinum</b> you can also describe the look in your own words, or add a screenshot of a website you like.</p>') + nav();
       if (step === 4) {
         if (!ans.want) ans.want = (AI_DEFAULTS[ans.type] || []).slice();
         h = head('What would you like on your website?', 'We always add a welcome section, an about section and a contact section with a form.') +
@@ -11117,7 +11184,9 @@ WB.AI_DEMO_PLAN = function (a) {
         '<p class="i-note">To write your website, your answers and this text are sent to our AI service. Please don’t include passwords or card details. The AI writes a first draft — check every word, price and detail before you publish.</p>' + nav('✨ Build my website');
       box.innerHTML = h;
       $$('[data-type]', box).forEach((b) => { b.onclick = () => { collect(); ans.type = b.dataset.type; ans.want = null; draw(); }; });
-      $$('[data-feel]', box).forEach((b) => { b.onclick = () => { ans.feel = b.dataset.feel; draw(); }; });
+      $$('[data-feel]', box).forEach((b) => { b.onclick = () => { collect(); ans.feel = b.dataset.feel; draw(); }; });
+      const shIn = $('#ai-shot', box); if (shIn) shIn.onchange = async () => { collect(); try { ans.shot = await readShot(shIn.files[0]); draw(); } catch (e) { toast(e.message, 'bad'); } };
+      const shX = $('#ai-shot-x', box); if (shX) shX.onclick = () => { collect(); ans.shot = ''; draw(); };
       $$('[data-want]', box).forEach((b) => { b.onclick = () => { collect(); const k = b.dataset.want, i = ans.want.indexOf(k); if (i >= 0) ans.want.splice(i, 1); else ans.want.push(k); draw(); }; });
       const x = $('[data-x]', box); if (x) x.onclick = () => m.close();
       const bk = $('#ai-back', box); if (bk) bk.onclick = () => { collect(); step--; draw(); };
@@ -11154,11 +11223,11 @@ WB.AI_DEMO_PLAN = function (a) {
     const facts = () => ({ name: ans.name, type: typeName(), suburb: ans.suburb, address: ans.address, phone: ans.phone, email: ans.email, hours: ans.hours, offer: ans.offer, special: ans.special, feel: ans.feel, want: ans.want.filter((k) => k !== 'booking').map((k) => AI_WANT[k]), booking: ans.want.indexOf('booking') >= 0, venue: ans.venue });
     const build = async () => {
       if (busy) return; busy = true;
-      const msgs = ['Reading your answers…', 'Choosing colours and fonts…', 'Writing your headline…', 'Planning your sections…', 'Polishing the words…'];
+      const msgs = [ans.shot ? 'Looking at your screenshot…' : 'Reading your answers…', 'Choosing colours and fonts…', 'Writing your headline…', 'Planning your sections…', 'Polishing the words…'];
       box.innerHTML = '<div class="ai-wait"><div class="spin"></div><h2>Building your website</h2><p class="muted" id="ai-msg">' + msgs[0] + '</p><p class="i-note">This usually takes 20–40 seconds.</p></div>';
       let k = 0; const tick = setInterval(() => { const n = $('#ai-msg', box); if (n) n.textContent = msgs[++k % msgs.length]; }, 3500);
       try {
-        const r = await Store.aiBuild(facts(), ans.pasted);
+        const r = await Store.aiBuild(facts(), ans.pasted, PLAN === 'platinum' ? ans.look : '', PLAN === 'platinum' ? ans.shot : '');
         plan = r.plan; plan.__left = r.left;
         review();
       } catch (e) { draw(); toast(e.message || 'The AI couldn’t build your website just now.', 'bad', 8000); }
@@ -11173,7 +11242,9 @@ WB.AI_DEMO_PLAN = function (a) {
       const pal = WB.PALETTES[plan.palette] || WB.PALETTES.ivory, fp = WB.FONT_PAIRS[plan.fonts] || WB.FONT_PAIRS.classic;
       const miss = (plan.missing || []).slice(0, 8);
       box.innerHTML = '<h2>Here’s your first draft</h2><p class="muted" style="margin:0 0 14px">Untick anything you don’t want. You can change every word, colour and photo in the editor.</p>' +
-        '<div class="ai-style"><span class="ai-sw">' + ['bg', 'surface', 'accent', 'accent2', 'text'].map((c) => '<i style="background:' + esc(pal[c]) + '"></i>').join('') + '</span><span><b>' + esc(pal.label || '') + '</b> colours · <b>' + esc(fp.label) + '</b> fonts (' + esc(fp.head) + ')</span></div>' +
+        (plan.style && plan.style.colors
+          ? '<div class="ai-style">' + swatches(plan.style.colors) + '<span><b>Your own look</b> · ' + esc(plan.style.head || fp.head) + ' headings' + (plan.style.note ? '<br><small class="muted">' + esc(plan.style.note) + '</small>' : '') + '</span></div>'
+          : '<div class="ai-style"><span class="ai-sw">' + ['bg', 'surface', 'accent', 'accent2', 'text'].map((c) => '<i style="background:' + esc(pal[c]) + '"></i>').join('') + '</span><span><b>' + esc(pal.label || '') + '</b> colours · <b>' + esc(fp.label) + '</b> fonts (' + esc(fp.head) + ')</span></div>') +
         (plan.tagline ? '<p class="ai-tag">“' + esc(plan.tagline) + '”</p>' : '') +
         '<div class="ai-secs">' + secs.map((s, i) => '<label class="i-chk imp-r ai-sec"><input type="checkbox" data-sec="' + i + '" checked><span><b>' + esc(WB.AI_LABEL[s.type] || s.type) + '</b><small>' + preview(s) + '</small></span></label>').join('') + '</div>' +
         (miss.length ? '<div class="ai-miss"><b>Still to add</b><ul>' + miss.map((x) => '<li>' + esc(x) + '</li>').join('') + '<li>Your own photos</li></ul></div>' : '<div class="ai-miss"><b>Still to add</b><ul><li>Your own photos</li></ul></div>') +
@@ -11187,7 +11258,7 @@ WB.AI_DEMO_PLAN = function (a) {
         const p2 = Object.assign({}, plan, { sections: secs.filter((s, i) => on.indexOf(i) >= 0) });
         const a2 = Object.assign({}, facts(), { bookingSystem: AI_BOOK[ans.type] || '' });
         let site;
-        try { site = WB.aiSite(p2, a2); } catch (e) { console.error(e); return toast('Something went wrong putting your website together. Please try again.', 'bad'); }
+        try { site = WB.aiSite(p2, a2); if (plan.style) applyAiStyle(site, plan.style); } catch (e) { console.error(e); return toast('Something went wrong putting your website together. Please try again.', 'bad'); }
         m.close(); onDone(site, ans);
       };
     };
@@ -11246,15 +11317,16 @@ WB.AI_DEMO_PLAN = function (a) {
     }
     const nav = site.header && (site.header.els || []).find((e) => e.t === 'nav');
     if (nav && WB.NAV_STYLES.some((x) => x[0] === p.nav_style) && p.nav_style !== 'classic') setNavStyle(nav, p.nav_style, site.header);
+    if (p.style) applyAiStyle(site, p.style);
     return WB.normalizeSite(site);
   }
 
   function agentModal(onDone, init) {
     const msgs = [], EX = ['A Thai restaurant in Newtown — people should book a table online', 'A nail bar in Parramatta with walk-ins and bookings with each nail tech', 'A painter in the Inner West: quotes, a colour visualiser and before/after photos', 'A café in Manly: order ahead, loyalty card, open 7 days 6:30–3'];
-    let plan = null, site = null, busy = false, pvPage = 0, timer = null, pasted = '';
+    let plan = null, site = null, busy = false, pvPage = 0, timer = null, pasted = '', shot = '';
     const m = modal('<div class="ag"><div class="ag-chat"><div class="ag-h"><b>✨ AI website designer</b><em class="plat-tag">PLATINUM</em><a class="btn sm ghost" href="https://youtu.be/e7VOvEujfgo" target="_blank" rel="noopener" style="margin-left:auto">▶ 2-min video</a><button class="btn sm ghost" data-x style="margin-left:0">Close</button></div>' +
       '<div class="ag-log" id="ag-log"></div><div class="ag-ex" id="ag-ex">' + EX.map((x) => '<button type="button">' + esc(x) + '</button>').join('') + '</div>' +
-      '<form class="ag-in" id="ag-f"><textarea class="inp" id="ag-t" rows="2" placeholder="Describe your business and the website you want…"></textarea><div class="ag-in-b"><label class="btn sm ghost ag-att" title="Add your menu, price list or brochure (PDF, Word or text)">📎<input type="file" id="ag-file" accept=".pdf,.docx,.txt,application/pdf,text/plain" hidden></label><button class="btn pri" id="ag-send">Send</button></div></form></div>' +
+      '<form class="ag-in" id="ag-f"><textarea class="inp" id="ag-t" rows="2" placeholder="Describe your business and the website you want…"></textarea><div class="ag-in-b"><span class="ag-atts"><label class="btn sm ghost ag-att" title="Add your menu, price list or brochure (PDF, Word or text)">📎<input type="file" id="ag-file" accept=".pdf,.docx,.txt,application/pdf,text/plain" hidden></label><label class="btn sm ghost ag-att" title="Add a screenshot of a website you like: I’ll use only its style">🖼<input type="file" id="ag-shot" accept="image/png,image/jpeg,image/webp" hidden></label></span><button class="btn pri" id="ag-send">Send</button></div></form></div>' +
       '<div class="ag-side"><div class="ag-tabs" id="ag-tabs"></div><div class="ag-pv" id="ag-pv"><div class="ag-empty"><b>Your website appears here</b><span>Tell me about your business. I’ll ask a couple of questions if I need to, then build it while you watch.</span></div></div>' +
       '<div class="ag-acts"><span class="muted" id="ag-note"></span><button class="btn pri" id="ag-use" disabled>Use this website</button></div></div></div>', { wide: true, sticky: true });
     m.querySelector('.modal').classList.add('ag-modal');
@@ -11266,6 +11338,7 @@ WB.AI_DEMO_PLAN = function (a) {
       log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
     };
     bubble('ai', 'Hi! I’m your AI website designer. Tell me about your business — what it’s called, what you do, and what customers should do on your website (book, order, call, get a quote…). I’ll build it for you.');
+    bubble('ai', 'Got an idea for the look? Describe it in your own words (colours, classic or modern, the feel), or tap 🖼 to add a screenshot of a website you like. I’ll use only its style, never its words, logo or photos.');
     const draw = (upto) => {
       if (!site) return;
       const pg = site.pages[pvPage] || site.pages[0];
@@ -11304,8 +11377,8 @@ WB.AI_DEMO_PLAN = function (a) {
       busy = true; $('#ag-send', m).disabled = true;
       const wait = bubble('ai wait', plan ? 'Making those changes…' : 'Thinking…');
       try {
-        const r = await Store.agent({ messages: msgs, current: plan, pasted });
-        pasted = '';
+        const r = await Store.agent({ messages: msgs, current: plan, pasted, shot });
+        pasted = ''; shot = '';
         wait.remove();
         msgs.push({ role: 'assistant', content: r.reply || '' });
         bubble('ai', r.reply || 'Done.');
@@ -11335,6 +11408,16 @@ WB.AI_DEMO_PLAN = function (a) {
         bubble('me file', '📎 ' + fl.name + ' added. I’ll use it with your next message.');
       } catch (x) { toast('We couldn’t read that file — try pasting the text instead.', 'bad', 6000); }
       e.target.value = '';
+    };
+    $('#ag-shot', m).onchange = async (e) => {
+      const fl = e.target.files[0]; e.target.value = ''; if (!fl) return;
+      try {
+        shot = await readShot(fl);
+        const d = bubble('me file', '🖼 Screenshot added. I’ll take only its style with your next message.');
+        const im = document.createElement('img'); im.src = shot; im.alt = 'Your screenshot'; im.className = 'ag-shot'; d.appendChild(im);
+        if (!ta.value.trim()) ta.value = plan ? 'Give my website the style of this screenshot.' : '';
+        ta.focus();
+      } catch (x) { toast(x.message, 'bad'); }
     };
     $('#ag-use', m).onclick = () => {
       if (!site) return;
@@ -13212,7 +13295,14 @@ WB.AI_DEMO_PLAN = function (a) {
       }
       if (S.tab === 'theme') {
         const th = S.site.theme;
-        h = '<div class="pp-cta"><button type="button" class="btn sm pri" data-photopal="1">🎨 Colours from my photo</button><span>Picks matching colours from your main photo.</span></div>' + '<h4>Colour theme</h4><div class="pal-grid">' + Object.keys(WB.PALETTES).map((k) => { const p = WB.PALETTES[k]; return '<button class="pal' + (th.palette === k ? ' on' : '') + '" data-pal="' + k + '"><span class="dots">' + ['bg', 'text', 'accent', 'accent2'].map((t) => '<i style="background:' + p[t] + '"></i>').join('') + '</span>' + esc(p.label) + '</button>'; }).join('') + '</div>' +
+        h = (PLAN === 'platinum'
+            ? '<div class="rs-ai"><div class="ai-look-h"><b>✨ Restyle with AI</b><em class="plat-tag">PLATINUM</em></div><span class="muted">Describe a look, or add a screenshot of a website you like. Colours, fonts, menu bar and movement change; your words and photos stay. Undo puts it back.</span>' +
+              '<textarea class="inp" rows="3" id="rs-look" maxlength="800" placeholder="e.g. Soft and light like a garden café, sage green, rounded, gentle movement">' + esc(S.rsLook || '') + '</textarea>' +
+              '<div class="ai-shot sm">' + (S.rsShot ? '<img src="' + S.rsShot + '" alt="Your screenshot"><div><b>Screenshot added</b><span class="muted">Only its style is used.</span><button type="button" class="btn sm ghost" data-rs="noshot">Remove</button></div>' : '<label class="btn sm"><input type="file" id="rs-shot" accept="image/png,image/jpeg,image/webp" hidden>🖼 Add a screenshot</label>') + '</div>' +
+              '<button type="button" class="btn sm pri" data-rs="go"' + (S.rsBusy ? ' disabled' : '') + '>' + (S.rsBusy ? 'Choosing a look…' : '✨ Restyle my website') + '</button>' +
+              (S.site.settings && S.site.settings.aiLook ? '<small class="muted rs-last">Last AI look: ' + esc(S.site.settings.aiLook) + '</small>' : '') + '</div>'
+            : '<div class="rs-ai off"><div class="ai-look-h"><b>✨ Restyle with AI</b><em class="plat-tag">PLATINUM</em></div><span class="muted">On Platinum, describe a look or add a screenshot of a website you like, and the AI restyles your colours, fonts, menu bar and movement.</span></div>') +
+          '<div class="pp-cta"><button type="button" class="btn sm pri" data-photopal="1">🎨 Colours from my photo</button><span>Picks matching colours from your main photo.</span></div>' + '<h4>Colour theme</h4><div class="pal-grid">' + Object.keys(WB.PALETTES).map((k) => { const p = WB.PALETTES[k]; return '<button class="pal' + (th.palette === k ? ' on' : '') + '" data-pal="' + k + '"><span class="dots">' + ['bg', 'text', 'accent', 'accent2'].map((t) => '<i style="background:' + p[t] + '"></i>').join('') + '</span>' + esc(p.label) + '</button>'; }).join('') + '</div>' +
           '<h4>Fine-tune colours</h4><div class="i-body" style="padding:0">' + [['bg', 'Background'], ['surface', 'Cards / panels'], ['text', 'Text'], ['muted', 'Soft text'], ['accent', 'Accent'], ['accent2', 'Second accent'], ['onaccent', 'Text on accent']].map((t) =>
             '<label class="i-row"><span>' + t[1] + '</span><span class="i-sw"><input type="color" data-tcol="' + t[0] + '" value="' + esc(toHex(th.colors[t[0]])) + '"><span class="muted" style="font-size:11px">' + esc(toHex(th.colors[t[0]])) + '</span></span></label>').join('') + '</div>' +
           '<h4>Fonts</h4><div class="font-list">' + Object.keys(WB.FONT_PAIRS).map((k) => { const fp = WB.FONT_PAIRS[k]; const on = th.fonts.head === fp.head && th.fonts.body === fp.body; return '<button class="' + (on ? 'on' : '') + '" data-fp="' + k + '"><b style="font-family:\'' + fp.head + '\'">' + esc(fp.label) + '</b><span>' + esc(fp.head) + ' / ' + esc(fp.body) + '</span></button>'; }).join('') + '</div>' +
@@ -13311,6 +13401,10 @@ WB.AI_DEMO_PLAN = function (a) {
           '<h4>Backup</h4><div class="i-acts"><button class="btn sm" id="st-dl">Download backup</button><button class="btn sm" id="st-ul">Restore from backup</button></div>';
       }
       lpane.innerHTML = h;
+      if (S.tab === 'theme') {
+        const lk = $('#rs-look', lpane); if (lk) lk.oninput = () => { S.rsLook = lk.value; };
+        const sh = $('#rs-shot', lpane); if (sh) sh.onchange = async () => { try { S.rsShot = await readShot(sh.files[0]); renderLeft(); } catch (e) { toast(e.message, 'bad'); } };
+      }
     }
     /* ---------- Your business on Google + Reviews (Site tab) ---------- */
     function googleSection() {
@@ -13420,6 +13514,22 @@ WB.AI_DEMO_PLAN = function (a) {
       const si = t.closest('[data-sid]');
       if (si) { select({ sec: si.dataset.sid }); const n = mount.querySelector('.wb-sec[data-id="' + si.dataset.sid + '"]'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (t.closest('[data-photopal]')) return photoPalette();
+      const rs = t.closest('[data-rs]');
+      if (rs) {
+        if (rs.dataset.rs === 'noshot') { S.rsShot = ''; return renderLeft(); }
+        if (S.rsBusy) return;
+        const look = String(S.rsLook || '').trim();
+        if (!look && !S.rsShot) return toast('Describe the look you’d like, or add a screenshot of a website you like.', 'bad');
+        S.rsBusy = true; renderLeft();
+        try {
+          const th = S.site.theme || {}, b = (S.site.settings || {}).biz || {};
+          const r = await Store.aiRestyle(look, S.rsShot, { name: S.site.name, type: b.type || b.cuisine || '', colors: th.colors, fonts: th.fonts });
+          change(() => applyAiStyle(S.site, r.style), { left: true });
+          toast('New look on: ' + (r.style.note || 'colours, fonts and menu bar changed') + ' Press Undo to go back.', 'ok', 8000);
+        } catch (e) { toast(e.message || 'The AI couldn’t choose a look just now.', 'bad', 7000); }
+        S.rsBusy = false; renderLeft();
+        return;
+      }
       const pal = t.closest('[data-pal]');
       if (pal) return change(() => { S.site.theme.palette = pal.dataset.pal; const c = Object.assign({}, WB.PALETTES[pal.dataset.pal]); delete c.label; S.site.theme.colors = c; }, { left: true });
       const fp = t.closest('[data-fp]');
