@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
 
       // into the CRM: the venue's lead becomes Hot, or a new lead is made from their details
       const venue = str(prev.for, 120) || slug;
+      const prod = prev.kind === "function" ? "function" : "restaurant";
       const note = `🔥 ${today()}: said "I'd like this website" (${source === "in person" ? "in person" : "on the preview"}, webescapade.com/sites/?s=${slug}). ${[name, phone, email].filter(Boolean).join(" · ")}${message ? ` · "${message}"` : ""}`;
       const snap = (await rest(`crm_venue_snaps?select=id,prospect_id,notes&site_slug=eq.${slug}&limit=1`).catch(() => []))?.[0];
       let pid: string | null = await leadFor(slug, email);
@@ -105,7 +106,7 @@ Deno.serve(async (req) => {
         const row = await rest("crm_prospects", { method: "POST", body: JSON.stringify({
           name, restaurant: venue, email, phone: phone || "", suburb: str(biz.suburb, 80) || null, priority: "A",
           source: `Website preview: I'd like this website · ${today()}`, crm_status: "Replied", crm_notes: note,
-          follow_up_at: new Date().toISOString(), import_file_name: "Snap a venue", product: "restaurant",
+          follow_up_at: new Date().toISOString(), import_file_name: "Snap a venue", product: prod,
           source_url: `https://webescapade.com/sites/?s=${slug}`, why_it_fits: message || null,
         }) }).catch(() => null);
         pid = row?.[0]?.id || null;
@@ -113,7 +114,7 @@ Deno.serve(async (req) => {
         // phone only and never snapped: put them on the Snap a venue call list
         await rest("crm_venue_snaps", { method: "POST", body: JSON.stringify({
           created_by: "website preview", business: venue, suburb: str(biz.suburb, 80) || null, phone: phone || null,
-          product: "restaurant", priority: "A", notes: note, status: "call_list", site_slug: slug,
+          product: prod, priority: "A", notes: note, status: "call_list", site_slug: slug,
         }), headers: { Prefer: "return=minimal" } }).catch(() => null);
       }
       if (snap) {
