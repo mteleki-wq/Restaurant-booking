@@ -40,6 +40,8 @@ h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text
 .look .sw{display:flex;gap:4px;margin-bottom:7px}.look .sw i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(127,127,127,.35)}
 .look.on{border-color:#d4af37;box-shadow:0 0 0 2px rgba(212,175,55,.25)}
 .look:disabled{opacity:.5}
+.aip{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(34,211,238,.06))}.aip textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:inherit;resize:vertical}
+.aishot{display:flex;align-items:center;gap:10px;margin-top:8px}.aishot img{width:96px;height:64px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line)}.aishot .btn{padding:8px 12px;font-size:13px}
 /* menu bar choices: one per row, with a moving mini-preview of how the menu opens */
 .looks.navs{grid-template-columns:1fr}
 .navwrap{display:flex;flex-direction:column;gap:4px}
@@ -310,6 +312,7 @@ textarea{resize:vertical;min-height:46px}
         <p class="hint">Up to 6 photos, straight on and close enough to read the prices. Dishes without a price are left out.</p>
         <label class="l">Website colours &amp; fonts</label>
         <div class="looks" id="lookPick"></div>
+        <div class="aip hide" id="aipPick"><textarea id="aiTPick" rows="3" maxlength="800" placeholder="e.g. Dark bottle green and brass, like an old Paris bistro. Elegant but relaxed."></textarea><div class="aishot" id="aiSPick"></div><input type="file" id="aiFPick" accept="image/png,image/jpeg,image/webp" class="hide"><p class="hint" style="margin:6px 0 0">Describe it, add a screenshot of a website they like, or both. Only the style is taken (colours, fonts, roundness, movement), never its words, logo or photos. The menu bar and photo style below stay as you pick them.</p></div>
         <label class="l">Menu bar <span style="text-transform:none;letter-spacing:0">(the little screens show how each one opens)</span></label>
         <div class="looks navs" id="navPick"></div>
         <label class="l">Photo style <span style="text-transform:none;letter-spacing:0">(how the gallery shows their photos)</span></label>
@@ -332,6 +335,7 @@ textarea{resize:vertical;min-height:46px}
           <p class="cen hint" style="margin:12px 0 0">Try another look: same website and link, just new colours or a new menu bar (a few seconds)</p>
           <label class="l">Colours &amp; fonts</label>
           <div class="looks" id="lookSwap"></div>
+          <div class="aip hide" id="aipSwap"><textarea id="aiTSwap" rows="3" maxlength="800" placeholder="e.g. Dark bottle green and brass, like an old Paris bistro. Elegant but relaxed."></textarea><div class="aishot" id="aiSSwap"></div><input type="file" id="aiFSwap" accept="image/png,image/jpeg,image/webp" class="hide"><p class="hint" style="margin:6px 0 0">Describe it, add a screenshot of a website they like, or both. Only the style is taken (colours, fonts, roundness, movement), never its words, logo or photos. The menu bar and photo style below stay as you pick them.</p><button class="btn pri" type="button" id="aiGoSwap" style="margin-top:8px">✨ Restyle with AI</button></div>
           <label class="l">Menu bar</label>
           <div class="looks navs" id="navSwap"></div>
           <label class="l">Photo style</label>
@@ -784,6 +788,33 @@ const NAVS = [
 ];
 LOOKS.push({ k: 'own', n: 'Their colours', d: 'From their photos', c: ['#ddd', '#bbb', '#999'] });
 let own = null; // { accent, accent2 } picked from the venue photos
+LOOKS.push({ k: 'ai', n: '✨ AI look', d: 'Describe it or add a screenshot', c: ['#8b5cf6', '#22d3ee', '#ec4899'] });
+// "AI look": Marc's words and/or a screenshot of a website the owner likes (kept on the phone until sent)
+const AI = { Pick: { look: '', shot: '' }, Swap: { look: '', shot: '' } };
+let aiStyleNow = null; // the AI look of the current preview (tints the menu bar previews)
+function readShot(file){
+  return new Promise((res, rej) => {
+    if (!file || !/^image\/(png|jpe?g|webp)$/i.test(file.type || '')) return rej(new Error('Please choose a screenshot (JPG, PNG or WebP).'));
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const W = im.naturalWidth, H = Math.min(im.naturalHeight, Math.round(W * 2.2)), k = Math.min(1, 1400 / Math.max(W, H)), cv = document.createElement('canvas');
+      cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, W, H, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.82));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That picture couldn\u2019t be opened. Try another screenshot.')); };
+    im.src = url;
+  });
+}
+function aiPanel(k, show){
+  const box = $('#aip' + k); box.classList.toggle('hide', !show); if (!show) return;
+  const a = AI[k], t = $('#aiT' + k); t.value = a.look; t.oninput = () => { a.look = t.value; };
+  $('#aiS' + k).innerHTML = a.shot ? '<img src="' + a.shot + '" alt="Screenshot"><button class="btn" type="button" data-x>Remove screenshot</button>' : '<button class="btn" type="button" data-add>🖼 Add a screenshot of a website they like</button>';
+  const add = $('#aiS' + k).querySelector('[data-add]'), x = $('#aiS' + k).querySelector('[data-x]'), f = $('#aiF' + k);
+  if (add) add.onclick = () => f.click();
+  if (x) x.onclick = () => { a.shot = ''; aiPanel(k, true); };
+  f.onchange = async () => { try { a.shot = await readShot(f.files[0]); aiPanel(k, true); } catch (e){ toast(e.message); } f.value = ''; };
+}
 // the two strongest colours in the venue photos (sign, awning, menu card): greys, whites and blacks are skipped
 async function pickColours(list){
   const bins = new Array(24).fill(0).map(() => ({ w: 0, r: 0, g: 0, b: 0 }));
@@ -836,6 +867,7 @@ let pickLook = 'modern', curLook = 'modern', pickNav = 'morph', curNav = 'morph'
 const TINT = { modern: ['#0e0d0c', '#f5efe6', '#d4af37', '#16151a'], fresh: ['#fbf8f3', '#1f2a24', '#3f7d5b', '#1f3a2c'], classic: ['#f6efe3', '#2b1d16', '#7b1e2b', '#3a161c'], bold: ['#fff6e9', '#161616', '#ff5a36', '#161616'] };
 function tint(k){
   if (k === 'own' && own) return ['#faf8f5', '#1d1d1f', own.accent, '#1d1d1f'];
+  if (k === 'ai' && aiStyleNow && aiStyleNow.colors){ const c = aiStyleNow.colors; return [c.bg, c.text, c.accent, c.surface]; }
   return TINT[k] || TINT.modern;
 }
 function lookCards(box, list, cur, onPick, lookKey){
@@ -850,20 +882,29 @@ function lookCards(box, list, cur, onPick, lookKey){
 }
 function drawPick(){
   lookCards($('#lookPick'), LOOKS, pickLook, (k) => { if (k === 'own' && !own){ toast('Add a venue photo with some colour in it first'); return; } pickLook = k; drawPick(); });
+  aiPanel('Pick', pickLook === 'ai');
   lookCards($('#navPick'), NAVS, pickNav, (k) => { pickNav = k; drawPick(); }, pickLook);
   galCards($('#galPick'), pickGal, (k) => { pickGal = k; drawPick(); }, pickLook);
 }
+function aiCard(){ const A = LOOKS.find((x) => x.k === 'ai'); if (aiStyleNow && aiStyleNow.colors){ const c = aiStyleNow.colors; A.c = [c.bg, c.accent, c.text]; A.d = 'Tap to describe a new one'; } }
 function drawSwap(){
-  lookCards($('#lookSwap'), LOOKS, curLook, (k) => restyle({ look: k }));
+  aiCard();
+  lookCards($('#lookSwap'), LOOKS, curLook, (k) => { if (k === 'ai'){ aiPanel('Swap', true); $('#aiTSwap').focus(); return; } aiPanel('Swap', false); restyle({ look: k }); });
   lookCards($('#navSwap'), NAVS, curNav, (k) => restyle({ nav: k }), curLook);
   galCards($('#galSwap'), curGal, (k) => restyle({ gallery: k }), curLook);
 }
 drawPick();
+$('#aiGoSwap').onclick = () => {
+  const a = AI.Swap;
+  if (!a.look.trim() && !a.shot){ toast('Describe the look, or add a screenshot of a website they like'); return; }
+  restyle({ look: 'ai', ai: { look: a.look.trim(), shot: a.shot } });
+};
 async function restyle(ch){
-  if (!sSlug || (ch.look && ch.look === curLook) || (ch.nav && ch.nav === curNav) || (ch.gallery && ch.gallery === curGal)) return;
+  if (!sSlug || (ch.look && ch.look === curLook && ch.look !== 'ai') || (ch.nav && ch.nav === curNav) || (ch.gallery && ch.gallery === curGal)) return;
   const st = $('#lSt');
   document.querySelectorAll('#lookSwap .look, #navSwap .look, #galSwap .look').forEach((b) => b.disabled = true);
-  st.className = 'status'; st.innerHTML = '<span class="spin"></span>' + (ch.nav ? 'Changing the menu bar…' : ch.gallery ? 'Changing the photo style…' : 'Changing the look…');
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>' + (ch.nav ? 'Changing the menu bar…' : ch.gallery ? 'Changing the photo style…' : ch.look === 'ai' ? (ch.ai && ch.ai.shot ? 'Looking at the screenshot and choosing a look… (about 15 seconds)' : 'Choosing a look… (about 15 seconds)') : 'Changing the look…');
+  if (ch.look === 'ai') $('#aiGoSwap').disabled = true;
   try {
     const { data } = await sb.auth.getSession();
     if (!data.session) throw new Error('Signed out. Please sign in again.');
@@ -871,11 +912,14 @@ async function restyle(ch){
       body: JSON.stringify(Object.assign({ action: 'restyle', site_slug: sSlug }, ch, ch.look === 'own' && own ? { own } : {})) }).catch(() => { throw new Error(DROP); });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
-    if (ch.look) curLook = ch.look; if (ch.nav) curNav = ch.nav; if (ch.gallery) curGal = ch.gallery; drawSwap();
+    if (ch.look) curLook = ch.look; if (ch.nav) curNav = ch.nav; if (ch.gallery) curGal = ch.gallery;
+    if (j.ai) aiStyleNow = j.ai; drawSwap(); if (ch.look === 'ai') aiPanel('Swap', true);
+    $('#aiGoSwap').disabled = false;
+    if (ch.look === 'ai'){ st.className = 'status ok'; st.textContent = '✅ AI look: ' + ((j.ai && j.ai.note) || 'new colours and fonts') + ' Open (or reload) the website link to see it.'; toast('AI look applied'); return; }
     const L = ch.nav ? NAVS.find((x) => x.k === ch.nav) : ch.gallery ? GALS.find((x) => x.k === ch.gallery) : LOOKS.find((x) => x.k === ch.look);
     st.className = 'status ok'; st.textContent = '✅ Now “' + L.n + '”. Open (or reload) the website link to see it. Same link, same QR code.';
     toast((ch.nav ? 'Menu bar: ' : ch.gallery ? 'Photo style: ' : 'Look: ') + L.n);
-  } catch (e){ st.className = 'status bad'; st.textContent = e.message; drawSwap(); }
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; $('#aiGoSwap').disabled = false; drawSwap(); if (ch.look === 'ai') aiPanel('Swap', true); }
 }
 $('#dSiteBtn').onclick = async () => {
   const st = $('#dSt'), btn = $('#dSiteBtn'), name = $('#dName').value.trim();
@@ -883,18 +927,20 @@ $('#dSiteBtn').onclick = async () => {
   const sv = (dSnap && dSnap.venue && dSnap.name === name) ? dSnap.venue : {};
   const venue = Object.assign({}, sv, { business: name, suburb: $('#dSub').value.trim() || sv.suburb || '', about: $('#dAbout').value.trim(), highlights: '', hours_text: $('#dHours').value.trim() });
   const reuse = (!dFiles.length && lastDemo && lastDemo.name === name) ? lastDemo.slug : '';
+  if (pickLook === 'ai' && !AI.Pick.look.trim() && !AI.Pick.shot){ st.className = 'status bad'; st.textContent = 'For the AI look, describe it or add a screenshot (or pick another look).'; return; }
   st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading the menu, writing their pages and building the website… (about 1–2 minutes)';
   btn.disabled = true; $('#dMakeBtn').disabled = true;
   try {
     const { data } = await sb.auth.getSession();
     if (!data.session) throw new Error('Signed out. Please sign in again.');
     const r = await fetch(PREVIEW_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token },
-      body: JSON.stringify({ action: 'make_site', venue, photos: vFiles.map((f) => ({ type: f.type, data: f.data })), menu: dFiles.map((f) => ({ type: f.type, data: f.data })), demo_slug: reuse, snap_id: dSnap && dSnap.id, look: pickLook, nav: pickNav, gallery: pickGal, own: pickLook === 'own' ? own : null }) }).catch(() => { throw new Error(DROP); });
+      body: JSON.stringify({ action: 'make_site', venue, photos: vFiles.map((f) => ({ type: f.type, data: f.data })), menu: dFiles.map((f) => ({ type: f.type, data: f.data })), demo_slug: reuse, snap_id: dSnap && dSnap.id, look: pickLook, nav: pickNav, gallery: pickGal, own: pickLook === 'own' ? own : null, ai: pickLook === 'ai' ? { look: AI.Pick.look.trim(), shot: AI.Pick.shot } : null }) }).catch(() => { throw new Error(DROP); });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
     lastDemo = { name, slug: j.demo_slug };
     dLink = j.guest_url; sLink = j.site_url;
-    sSlug = j.site_slug; curLook = j.look || pickLook; curNav = j.nav || pickNav; curGal = j.gallery || pickGal; drawSwap();
+    sSlug = j.site_slug; curLook = j.look || pickLook; curNav = j.nav || pickNav; curGal = j.gallery || pickGal; aiStyleNow = j.ai || null; drawSwap();
+    if (j.ai_failed) toast('The AI couldn\u2019t choose a look, so it\u2019s in Modern dark. Try the AI look again under Try another look.');
     $('#aAbout').value = venue.about; $('#aHours').value = venue.hours_text; $('#aSt').textContent = '';
     ownerLinks({ name, slug: j.site_slug, id: j.site_id || '', guest: j.guest_url, email: venue.email || '', phone: venue.phone || '' }); $('#lSt').textContent = '';
     $('#dMsg').innerHTML = '✅ <b>' + esc(name) + '</b>: website preview and menu demo are ready' + (j.items ? ' (' + j.items + ' dishes' + (j.skipped ? ', ' + j.skipped + ' without a price left out' : '') + ')' : '') + '.';
