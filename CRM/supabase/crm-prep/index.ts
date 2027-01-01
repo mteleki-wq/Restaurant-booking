@@ -2,7 +2,8 @@
 // Looks at a lead's PUBLIC website (one page, the home page) and records what it shows:
 // online bookings, online ordering, chat, quotes, phone-friendly layout, which builder, social links.
 // Guarded by the same studio secret as rd-control. No AI, no personal data leaves Supabase.
-//   actions: site_get            -> every saved check, plus website preview opens per lead (previews)
+//   actions: site_get            -> every saved check, plus Snap a venue preview activity per lead (previews);
+//                                   previews not opened 3 days on get a follow-up date and a note (nudged)
 //            site_check {id,url?} -> check one lead (url optional: overrides the saved website)
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-studio-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -14,23 +15,50 @@ async function db(path: string, init: RequestInit = {}) {
   return t ? JSON.parse(t) : null;
 }
 
-// Snap a venue website previews, per lead: how often the owner opened it, when, and whether they said yes.
-// (Marc's own browser never counts as an open.)
+// Snap a venue website previews, per lead: how often the owner opened it, when, whether they tried the
+// function estimate and whether they said yes. (Marc's own browser never counts.)
 async function previewStats() {
   const snaps = await db("crm_venue_snaps?site_slug=not.is.null&prospect_id=not.is.null&select=prospect_id,site_slug,created_at&order=created_at.desc&limit=5000") || [];
-  if (!snaps.length) return [];
-  const ev = await db("preview_events?select=site_slug,kind,created_at&order=created_at.desc&limit=20000") || [];
+  if (!snaps.length) return { previews: [], nudged: [] };
+  const [ev, sites] = await Promise.all([
+    db("preview_events?select=site_slug,kind,created_at,message&order=created_at.desc&limit=20000"),
+    db(`builder_sites?select=slug,created_at&slug=in.(${[...new Set(snaps.map((s: any) => s.site_slug))].map((x) => `"${String(x).replace(/"/g, "")}"`).join(",")})`).catch(() => []),
+  ]);
+  const made: Record<string, string> = {};
+  for (const s of sites || []) made[s.slug] = s.created_at;
   const by: Record<string, any[]> = {};
-  for (const e of ev) (by[e.site_slug] ||= []).push(e);
+  for (const e of ev || []) (by[e.site_slug] ||= []).push(e);
   const out: Record<string, any> = {};
   for (const s of snaps) {
     if (out[s.prospect_id]) continue; // newest preview per lead
-    const es = by[s.site_slug] || [], v = es.filter((e) => e.kind === "view"), y = es.filter((e) => e.kind === "interest");
-    out[s.prospect_id] = { id: s.prospect_id, slug: s.site_slug, made: s.created_at, opens: v.length,
+    const es = by[s.site_slug] || [], k = (t: string) => es.filter((e) => e.kind === t);
+    const v = k("view"), y = k("interest"), q = k("estimate");
+    out[s.prospect_id] = { id: s.prospect_id, slug: s.site_slug, made: made[s.site_slug] || s.created_at, opens: v.length,
       first_open: v.length ? v[v.length - 1].created_at : null, last_open: v.length ? v[0].created_at : null,
-      yes: y.length, last_yes: y.length ? y[0].created_at : null };
+      yes: y.length, last_yes: y.length ? y[0].created_at : null,
+      estimates: q.length, last_estimate: q.length ? q[0].created_at : null, estimate_tries: q.slice(0, 3).map((e) => e.message || "") };
   }
-  return Object.values(out);
+  const previews = Object.values(out);
+  const nudged = await nudgeUnopened(previews).catch((e) => { console.error("[crm-prep] nudge", e); return []; });
+  return { previews, nudged };
+}
+
+// A preview nobody has opened 3 days after it was made: put the lead on "Follow-up due" with a note, once.
+async function nudgeUnopened(previews: any[]) {
+  const late = previews.filter((p) => !p.opens && !p.yes && Date.now() - Date.parse(p.made) > 3 * 864e5);
+  if (!late.length) return [];
+  const rows = await db(`crm_prospects?select=id,crm_status,follow_up_at,crm_notes&id=in.(${late.map((p) => p.id).join(",")})`) || [];
+  const day = new Date().toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric" });
+  const done: any[] = [];
+  for (const r of rows) {
+    if (r.follow_up_at || ["Won", "Lost"].includes(String(r.crm_status)) || /Preview not opened yet/.test(r.crm_notes || "")) continue;
+    const p = late.find((x) => x.id === r.id);
+    const note = `📭 ${day}: Preview not opened yet, 3 days after it was made (webescapade.com/sites/?s=${p.slug}). Call to check they got it, or resend it.`;
+    const crm_notes = [r.crm_notes, note].filter(Boolean).join("\n"), follow_up_at = new Date().toISOString();
+    await db(`crm_prospects?id=eq.${r.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ crm_notes, follow_up_at, crm_updated_at: follow_up_at }) });
+    done.push({ id: r.id, crm_notes, follow_up_at });
+  }
+  return done;
 }
 
 const FREE = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|bigpond|icloud|me|mac|optusnet|tpg|iinet|internode|aol|proton|protonmail|westnet|dodo)\./i;
@@ -156,9 +184,9 @@ Deno.serve(async (req) => {
     if (body.action === "site_get") {
       const [rows, previews] = await Promise.all([
         db("crm_prospects?site_checked_at=not.is.null&select=id,site_check,site_checked_at,website&limit=5000"),
-        previewStats().catch((e) => { console.error("[crm-prep] previews", e); return []; }),
+        previewStats().catch((e) => { console.error("[crm-prep] previews", e); return { previews: [], nudged: [] }; }),
       ]);
-      return json({ ok: true, checks: rows || [], previews });
+      return json({ ok: true, checks: rows || [], previews: previews.previews, nudged: previews.nudged });
     }
     if (body.action === "site_check") {
       if (!/^[0-9a-f-]{36}$/i.test(String(body.id || ""))) return json({ error: "Missing lead id" }, 400);

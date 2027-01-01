@@ -6342,6 +6342,24 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
     let staff = false; try { staff = localStorage.getItem('we.staff') === '1'; } catch (e) {}
     let seen = false; try { seen = sessionStorage.getItem('wbpv.' + slug) === '1'; sessionStorage.setItem('wbpv.' + slug, '1'); } catch (e) {}
     if (!staff && !seen && !localId) send({ action: 'view' });
+    // function centre previews: when the owner plays with their instant estimate, tell the CRM what they tried
+    // (after a 4-second pause, only when it changed, at most 3 times per visit; nothing is sent to the venue)
+    if (!staff && !localId) {
+      let tries = 0, last = '', tmr = 0;
+      const readEst = (box) => {
+        const f = (k) => { const el = box.querySelector('[data-f="' + k + '"]'); if (!el) return ''; return el.tagName === 'SELECT' ? ((el.options[el.selectedIndex] || {}).text || '') : el.value; };
+        let d = f('date'); try { if (d) d = new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) {}
+        const big = box.querySelector('.wb-qt-big');
+        return [f('type'), f('guests') ? f('guests') + ' guests' : '', d, f('room'), f('food'), f('bev'), big && /[1-9]/.test(big.textContent) ? 'est. ' + big.textContent.trim() : ''].filter(Boolean).join(' · ').slice(0, 400);
+      };
+      const onTry = (e) => {
+        const t = e.target; if (!t || !t.closest) return;
+        const box = t.closest('.wb-fn'); if (!box || !t.closest('[data-f],[data-ex],[data-lay],[data-fl]')) return;
+        clearTimeout(tmr);
+        tmr = setTimeout(() => { const sm = readEst(box); if (!sm || sm === last || tries >= 3) return; last = sm; tries++; send({ action: 'estimate', summary: sm }); }, 4000);
+      };
+      ['input', 'change', 'click'].forEach((ev) => document.addEventListener(ev, onTry, true));
+    }
     const e2 = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const css = document.createElement('style');
     css.textContent = '.wb-pv-btn{position:fixed;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9990;border:0;border-radius:999px;padding:13px 18px;font:600 15px/1.1 system-ui,-apple-system,sans-serif;background:#111;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.35);cursor:pointer}' +

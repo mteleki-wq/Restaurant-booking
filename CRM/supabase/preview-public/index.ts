@@ -5,6 +5,8 @@
 //        status Replied, a note and a follow-up date). If the venue isn't a lead yet and they gave an email, a new
 //        lead is made from their details; with a phone only, they go on the Snap a venue call list.
 //        When it comes from the preview online (not "in person" with Marc), Marc gets an email alert. Nothing goes to the owner.
+//   { action:"estimate", slug, summary } -> the owner tried the function estimate (what they picked and the price range);
+//     the first try each day is noted on the lead, with a follow-up date the next day (if none is set)
 //   The first open of a preview is noted on the venue's lead too, with a follow-up date 2 days later (if none is set).
 // Only works for websites made as previews (settings.preview), so it can't be used on other sites.
 
@@ -102,6 +104,22 @@ Deno.serve(async (req) => {
       if (!(before || []).length) { // the very first open: note it on the venue's lead
         const pid = await leadFor(slug);
         if (pid) await addNote(pid, `👀 ${today()}: opened the website preview for the first time (webescapade.com/sites/?s=${slug}).`, 2).catch(() => null);
+      }
+      return json({ ok: true });
+    }
+
+    if (action === "estimate") { // the owner tried the function estimate on their preview
+      const summary = str(body.summary, 400);
+      if (!summary) return json({ ok: true });
+      const recent = await rest(`preview_events?select=id&site_slug=eq.${slug}&kind=eq.estimate&created_at=gt.${since}&limit=21`);
+      if ((recent || []).length >= 20) return json({ ok: true });
+      const syd = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
+      const prevTry = (await rest(`preview_events?select=created_at&site_slug=eq.${slug}&kind=eq.estimate&order=created_at.desc&limit=1`).catch(() => []))?.[0];
+      const todays = prevTry && syd(new Date(prevTry.created_at)) === syd(new Date()) ? [prevTry] : [];
+      await rest("preview_events", { method: "POST", body: JSON.stringify({ site_slug: slug, kind: "estimate", source: "online", message: summary }), headers: { Prefer: "return=minimal" } });
+      if (!(todays || []).length) { // first try today: note it on the lead, with a follow-up tomorrow if none is set
+        const pid = await leadFor(slug);
+        if (pid) await addNote(pid, `🧮 ${today()}: tried the instant estimate on their website preview: ${summary}.`, 1).catch(() => null);
       }
       return json({ ok: true });
     }
