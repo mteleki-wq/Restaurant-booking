@@ -3376,6 +3376,8 @@ function exterior(){return svgStart+`<rect width="1000" height="625" fill="#e3eb
       const d = {}; new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
       if (!d.name || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(d.email || '')) { msg.textContent = 'Please add your name and a valid email.'; return; }
       const sum = summary(d); if (!sum) { msg.textContent = 'Please check the details above first.'; return; }
+      // a Webescapade preview website: nothing is sent until it's the venue's own website
+      if (ctx.site && ctx.site.settings && ctx.site.settings.preview) { f.innerHTML = '<div class="wb-qt-done"><span>✓</span><b>This is a preview</b><p>Nothing was sent. Once this is ' + esc(ctx.site.settings.preview.for || 'the venue') + '’s own website, enquiries go straight to their team.</p></div>'; if (done) done(); return; }
       btn.disabled = true; msg.textContent = 'Sending…';
       Promise.resolve(ctx.onSubmit ? ctx.onSubmit({ name: d.name, email: d.email, phone: d.phone || '', company: d.company || '', subject: 'Estimate request', message: (sum + (d.notes ? '\n\nCustomer notes: ' + d.notes : '')).slice(0, 2990) }) : null)
         .then(() => { f.innerHTML = '<div class="wb-qt-done"><span>✓</span><b>Request sent</b><p>' + esc(c.success) + '</p></div>'; if (done) done(); })
@@ -3769,10 +3771,10 @@ function lookSvg(e){const ex=e.extras,fl=lk('flower',e.flower).c;let s=`<svg vie
       const tag = x.ph ? x.ph + ': public holiday rates' + (x.rate ? ', +' + Math.round(x.rate * 100) + '% on food and drinks' : '') : x.dt === 'sun' ? 'Sunday' + (x.rate ? ': +' + Math.round(x.rate * 100) + '% on food and drinks' : ' rates') : x.dt === 'sat' ? 'Saturday: peak room hire and minimum spend' : x.dt === 'fri' ? 'Friday rates' : 'Weekday rates: our best value';
       return '<div class="wb-qt-res"><small>Estimated total</small><div class="wb-qt-big">' + money(x.lo) + ' – ' + money(x.hi) + '</div>' +
         '<p class="wb-qt-small">about ' + money(x.pp) + ' per guest · ' + x.g + ' guests · ' + esc(x.r.name) + ', ' + (x.day ? 'day' : 'evening') + '</p><span class="wb-fn-tag">' + esc(tag) + '</span>' +
-        '<div class="wb-qt-lines">' + line('Room hire', money(x.hire)) + line(x.food.name, money(x.g * x.food.price)) + line(x.bev.name, x.bev.price ? money(x.g * x.bev.price) : 'as consumed') +
+        '<div class="wb-qt-lines">' + (x.hire || !c.hireTbc ? line('Room hire', money(x.hire)) : line('Room hire', 'to confirm')) + line(x.food.name, money(x.g * x.food.price)) + line(x.bev.name, x.bev.price ? money(x.g * x.bev.price) : 'as consumed') +
         (x.sur ? line(x.dt === 'ph' ? 'Public holiday surcharge' : 'Sunday surcharge', money(x.sur)) : '') + x.ex.map((e) => line(e.name, money(e.amt))).join('') +
         (x.top ? line('Minimum spend top-up', money(x.top)) : '') + line('Total', money(x.total), true) + '</div>' +
-        '<p class="wb-qt-small">Minimum spend on food and drinks for this room and day: ' + money(x.min) + '.' + (x.top ? ' Your packages sit below it, so the difference is added.' : '') + ' Deposit to secure the date: <b>' + money(x.dep) + '</b>.</p>' +
+        (c.hireTbc && !x.min && !x.dep ? '' : '<p class="wb-qt-small">Minimum spend on food and drinks for this room and day: ' + money(x.min) + '.' + (x.top ? ' Your packages sit below it, so the difference is added.' : '') + ' Deposit to secure the date: <b>' + money(x.dep) + '</b>.</p>') +
         (!x.fits ? '<p class="wb-qt-small wb-qt-warn">' + esc(x.r.name) + (x.cap ? ' holds up to ' + x.cap + ' guests' : ' isn’t set up') + ' in this layout. Pick another room or layout.</p>' : '') +
         (c.note ? '<p class="wb-qt-small">' + esc(c.note) + '</p>' : '') + '</div>';
     }

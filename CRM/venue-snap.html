@@ -40,6 +40,9 @@ h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text
 .look .sw{display:flex;gap:4px;margin-bottom:7px}.look .sw i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(127,127,127,.35)}
 .look.on{border-color:#d4af37;box-shadow:0 0 0 2px rgba(212,175,55,.25)}
 .look:disabled{opacity:.5}
+.kinds{display:flex;gap:8px;margin:2px 0 12px}.kind{flex:1;padding:11px 10px;border-radius:12px;border:1px solid var(--line);background:var(--p2);color:inherit;font:600 14px inherit;cursor:pointer}.kind.on{border-color:#8b5cf6;box-shadow:0 0 0 2px #8b5cf6 inset;background:rgba(139,92,246,.14)}
+.fnl{display:grid;gap:8px;margin:6px 0 8px}.fnr{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--p2);position:relative}.fnr .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.fnr .g>[data-k=name]{grid-column:1/-1}.fnr .g2{display:grid;grid-template-columns:2fr 1fr;gap:6px}.fnr .g3{display:grid;grid-template-columns:2fr 1fr auto;gap:6px;align-items:center}
+.fnr input,.fnr textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 9px;border-radius:9px;border:1px solid var(--line);background:var(--bg,#0b0b12);color:inherit}.fnr .x{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#2a1b22;color:#fff;cursor:pointer}.fnr .warn{font-size:12px;color:#f0c36b}
 .aip{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(34,211,238,.06))}.aip textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:inherit;resize:vertical}
 .aishot{display:flex;align-items:center;gap:10px;margin-top:8px}.aishot img{width:96px;height:64px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line)}.aishot .btn{padding:8px 12px;font-size:13px}
 /* menu bar choices: one per row, with a moving mini-preview of how the menu opens */
@@ -281,8 +284,10 @@ textarea{resize:vertical;min-height:46px}
 
     <!-- demo from their menu -->
     <div class="card" id="demoCard">
-      <h2>🍽️ Their menu &amp; website</h2>
-      <p class="hint" style="margin-top:0">Photograph their menu (window, board or flyer) and we make a demo restaurant with their own dishes: guests order and pay at the table, plus waiter and kitchen screens. Add a few photos of the venue and we also build a <b>preview of their website</b> in your Site Builder. Sample payments only, no money is taken.</p>
+      <h2 id="dH2">🍽️ Their menu &amp; website</h2>
+      <div class="kinds" role="group" aria-label="Type of venue"><button type="button" class="kind on" data-kind="restaurant">🍽️ Restaurant / café</button><button type="button" class="kind" data-kind="function">🏛️ Function centre</button></div>
+      <p class="hint" id="fnIntro" style="margin-top:0;display:none">Photograph their function packages, menus or brochure and a few photos of the rooms. We read their <b>rooms and packages</b> (you check them), then build a <b>preview of their website</b> with a rooms section, their packages and their own <b>instant function estimate</b>. Enquiries on a preview are sample only: nothing is sent.</p>
+      <p class="hint" id="rsIntro" style="margin-top:0">Photograph their menu (window, board or flyer) and we make a demo restaurant with their own dishes: guests order and pay at the table, plus waiter and kitchen screens. Add a few photos of the venue and we also build a <b>preview of their website</b> in your Site Builder. Sample payments only, no money is taken.</p>
       <div id="demoForm">
         <label class="l" for="dName">Restaurant name</label><input type="text" id="dName" placeholder="e.g. Restaurant Santino">
         <label class="l" for="dSub">Suburb</label><input type="text" id="dSub" placeholder="e.g. Wollongong">
@@ -301,7 +306,7 @@ textarea{resize:vertical;min-height:46px}
         <input type="file" id="vfPick" accept="image/*" multiple class="hide">
         <div class="thumbs" id="vThumbs"></div>
         <div class="hide" id="snapMore" style="margin-top:8px"><button class="btn sm" id="snapMoreBtn" type="button" style="width:100%">📋 Use my other snap photos as menu photos</button></div>
-        <label class="l">Menu photos</label>
+        <label class="l" id="dMenuL">Menu photos</label>
         <div class="row" style="margin-top:12px">
           <button class="btn" id="dCamBtn">📷 Menu photo</button>
           <button class="btn" id="dPickBtn">🖼️ From photos</button>
@@ -309,7 +314,18 @@ textarea{resize:vertical;min-height:46px}
         <input type="file" id="dfCam" accept="image/*" capture="environment" class="hide">
         <input type="file" id="dfPick" accept="image/*" multiple class="hide">
         <div class="thumbs" id="dThumbs"></div>
-        <p class="hint">Up to 6 photos, straight on and close enough to read the prices. Dishes without a price are left out.</p>
+        <p class="hint" id="dMenuHint">Up to 6 photos, straight on and close enough to read the prices. Dishes without a price are left out.</p>
+        <div id="fnBox" class="hide">
+          <div style="margin-top:10px"><button class="btn pri" id="fnReadBtn" type="button" disabled>🔎 Read their rooms &amp; packages</button></div>
+          <div class="status" id="fnSt"></div>
+          <div id="fnEdit" class="hide">
+            <p class="hint">Check what we read. Change anything, add what's missing, remove what's wrong. Prices are per guest; leave a price empty if it isn't published.</p>
+            <label class="l">Rooms <span style="text-transform:none;letter-spacing:0">(name · seated · cocktail · theatre)</span></label><div class="fnl" id="fnRooms"></div><button class="btn sm" type="button" data-fnadd="rooms">+ Room</button>
+            <label class="l">Food packages <span style="text-transform:none;letter-spacing:0">(name · $ per guest · what's included, one per line)</span></label><div class="fnl" id="fnFood"></div><button class="btn sm" type="button" data-fnadd="food">+ Package</button>
+            <label class="l">Drinks packages <span style="text-transform:none;letter-spacing:0">(name · $ per guest)</span></label><div class="fnl" id="fnDrinks"></div><button class="btn sm" type="button" data-fnadd="drinks">+ Drinks package</button>
+            <label class="l">Extras <span style="text-transform:none;letter-spacing:0">(name · $ · per guest?)</span></label><div class="fnl" id="fnExtras"></div><button class="btn sm" type="button" data-fnadd="extras">+ Extra</button>
+          </div>
+        </div>
         <label class="l">Website colours &amp; fonts</label>
         <div class="looks" id="lookPick"></div>
         <div class="aip hide" id="aipPick"><textarea id="aiTPick" rows="3" maxlength="800" placeholder="e.g. Dark bottle green and brass, like an old Paris bistro. Elegant but relaxed."></textarea><div class="aishot" id="aiSPick"></div><input type="file" id="aiFPick" accept="image/png,image/jpeg,image/webp" class="hide"><p class="hint" style="margin:6px 0 0">Describe it, add a screenshot of a website they like, or both. Only the style is taken (colours, fonts, roundness, movement), never its words, logo or photos. The menu bar and photo style below stay as you pick them.</p></div>
@@ -318,7 +334,7 @@ textarea{resize:vertical;min-height:46px}
         <label class="l">Photo style <span style="text-transform:none;letter-spacing:0">(how the gallery shows their photos)</span></label>
         <div class="looks navs" id="galPick"></div>
         <div style="margin-top:12px"><button class="btn pri" id="dSiteBtn" disabled>🌐 Website + menu demo</button></div>
-        <div style="margin-top:8px"><button class="btn" id="dMakeBtn" disabled>✨ Menu demo only</button></div>
+        <div style="margin-top:8px" id="dMakeWrap"><button class="btn" id="dMakeBtn" disabled>✨ Menu demo only</button></div>
         <div class="status" id="dSt"></div>
       </div>
       <div id="demoOut" class="hide">
@@ -359,6 +375,8 @@ textarea{resize:vertical;min-height:46px}
           <div style="margin-top:8px"><button class="btn" id="aSave" type="button">✏️ Update the About section</button></div>
           <div class="status" id="aSt"></div>
         </div>
+        <div id="fnOut" class="hide links" style="margin-top:12px"><a class="btn pri" id="fnEst" target="_blank" rel="noopener">🧮 Open their instant estimate</a><button class="btn" id="fnAgain" type="button">Make another preview</button></div>
+        <div id="orderOut">
         <p class="cen hint" style="margin:14px 0 0">Order &amp; pay demo: they're a guest at <b>Table 4</b></p>
         <div class="qr" id="dQr"></div>
         <div class="links">
@@ -367,6 +385,7 @@ textarea{resize:vertical;min-height:46px}
           <a class="btn" id="dKds" target="_blank" rel="noopener">🔥 Kitchen screen</a>
           <button class="btn" id="dCopy" type="button">🔗 Copy the guest link</button>
           <button class="btn" id="dAgain" type="button">Make another demo</button>
+        </div>
         </div>
       </div>
     </div>
@@ -668,7 +687,7 @@ const SITE = 'https://webescapade.com/Resto-order-test/';
 let dFiles = [], vFiles = [], dSnap = null, dLink = '', sLink = '', lastDemo = null;
 async function dAdd(list){
   for (const f of Array.from(list || [])){
-    if (dFiles.length >= 6){ toast('Up to 6 menu photos'); break; }
+    if (dFiles.length >= (vKind === 'function' ? 8 : 6)){ toast(vKind === 'function' ? 'Up to 8 package photos' : 'Up to 6 menu photos'); break; }
     try { dFiles.push(await shrink(f)); } catch (e){ toast(e.message); }
   }
   dDraw();
@@ -678,7 +697,8 @@ function dDraw(){
   $('#vThumbs').innerHTML = vFiles.map((f, i) => `<div class="th"><img src="${f.url}" alt=""><button data-i="${i}" aria-label="Remove">×</button></div>`).join('');
   const sameDemo = lastDemo && lastDemo.name === $('#dName').value.trim();
   $('#dMakeBtn').disabled = !dFiles.length;
-  $('#dSiteBtn').disabled = !vFiles.length || !(dFiles.length || sameDemo);
+  $('#dSiteBtn').disabled = vKind === 'function' ? !vFiles.length || !fnData : !vFiles.length || !(dFiles.length || sameDemo);
+  if ($('#fnReadBtn')) $('#fnReadBtn').disabled = !dFiles.length;
   const sig = vFiles.map((f) => f.url).join('|');
   if (sig !== dDraw.sig){ dDraw.sig = sig; refreshOwn(); }
 }
@@ -707,13 +727,14 @@ $('#toDemoBtn').onclick = () => {
   const lv = (lastSnap && lastSnap.venue) || {};
   $('#snapMore').classList.toggle('hide', !(lastSnap && lastSnap.more && lastSnap.more.length));
   $('#dAbout').value = [lv.about, lv.highlights].filter(Boolean).join('\n'); $('#dHours').value = lv.hours_text || '';
+  if (/function|reception|wedding|banquet|event venue|events venue|ballroom|conference/i.test([lv.venue_type, lastSnap && lastSnap.name].join(' '))) setKind('function');
   $('#demoOut').classList.add('hide'); $('#demoForm').classList.remove('hide');
   $('#demoCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 $('#snapMoreBtn').onclick = () => {
   if (!lastSnap || !lastSnap.more) return;
-  dFiles = dFiles.concat(lastSnap.more).slice(0, 6); $('#snapMore').classList.add('hide'); dDraw();
-  toast('Added as menu photos'); $('#dSiteBtn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  dFiles = dFiles.concat(lastSnap.more).slice(0, vKind === 'function' ? 8 : 6); $('#snapMore').classList.add('hide'); dDraw();
+  toast(vKind === 'function' ? 'Added as package photos' : 'Added as menu photos'); $('#dSiteBtn').scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 $('#dFind').onclick = async () => {
   const st = $('#dFindSt'), btn = $('#dFind'), name = $('#dName').value.trim();
@@ -759,7 +780,7 @@ $('#dMakeBtn').onclick = async () => {
     dLink = SITE + 'table-order.html?v=' + encodeURIComponent(j.slug) + '&t=' + encodeURIComponent(t4.token);
     $('#dMsg').innerHTML = '✅ <b>' + esc(j.name) + '</b> is ready with ' + j.items + ' dish' + (j.items === 1 ? '' : 'es') + (j.skipped ? ' (' + j.skipped + ' without a price left out)' : '') + '.';
     lastDemo = { name, slug: j.slug };
-    $('#siteOut').classList.add('hide');
+    $('#siteOut').classList.add('hide'); $('#orderOut').classList.remove('hide'); $('#fnOut').classList.add('hide');
     $('#dGuest').href = dLink;
     $('#dStaff').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.slug) + '&mode=tables';
     $('#dKds').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.slug) + '&mode=kitchen';
@@ -921,20 +942,82 @@ async function restyle(ch){
     toast((ch.nav ? 'Menu bar: ' : ch.gallery ? 'Photo style: ' : 'Look: ') + L.n);
   } catch (e){ st.className = 'status bad'; st.textContent = e.message; $('#aiGoSwap').disabled = false; drawSwap(); if (ch.look === 'ai') aiPanel('Swap', true); }
 }
+// ---- function centres: read rooms and packages, Marc checks them, then the preview is built with their own estimate ----
+let vKind = 'restaurant', fnData = null;
+const FNROW = {
+  rooms: (r) => '<div class="g"><input data-k="name" placeholder="Room name" value="' + esc(r.name || '') + '"><input data-k="seated" inputmode="numeric" placeholder="Seated" value="' + (r.seated || '') + '"><input data-k="cocktail" inputmode="numeric" placeholder="Cocktail" value="' + (r.cocktail || '') + '"><input data-k="theatre" inputmode="numeric" placeholder="Theatre" value="' + (r.theatre || '') + '"></div><input data-k="note" placeholder="One line about the room (optional)" value="' + esc(r.note || '') + '">' + (!r.seated && !r.cocktail && !r.theatre ? '<span class="warn">No capacity: the estimate won\u2019t check guest numbers for this room.</span>' : ''),
+  food: (p) => '<div class="g2"><input data-k="name" placeholder="Package name" value="' + esc(p.name || '') + '"><input data-k="price_pp" inputmode="decimal" placeholder="$ per guest" value="' + (p.price_pp || '') + '"></div><textarea data-k="includes" rows="3" placeholder="What\u2019s included, one per line">' + esc((p.includes || []).join('\n')) + '</textarea>',
+  drinks: (p) => '<div class="g2"><input data-k="name" placeholder="Drinks package" value="' + esc(p.name || '') + '"><input data-k="price_pp" inputmode="decimal" placeholder="$ per guest" value="' + (p.price_pp || '') + '"></div>',
+  extras: (p) => '<div class="g3"><input data-k="name" placeholder="Extra" value="' + esc(p.name || '') + '"><input data-k="price" inputmode="decimal" placeholder="$" value="' + (p.price || '') + '"><label style="font-size:13px;white-space:nowrap"><input type="checkbox" data-k="per_guest"' + (p.per_guest ? ' checked' : '') + ' style="width:auto"> per guest</label></div>'
+};
+const FNBOX = { rooms: '#fnRooms', food: '#fnFood', drinks: '#fnDrinks', extras: '#fnExtras' };
+function fnDraw(){
+  if (!fnData) return;
+  for (const k of Object.keys(FNBOX)) $(FNBOX[k]).innerHTML = (fnData[k] || []).map((r, i) => '<div class="fnr" data-fk="' + k + '" data-i="' + i + '">' + FNROW[k](r) + '<button class="x" type="button" data-fndel aria-label="Remove">×</button></div>').join('') || '<p class="hint" style="margin:0">None read.</p>';
+}
+function fnCollect(keep){
+  if (!fnData) return null;
+  const num = (v) => { const n = Number(String(v || '').replace(/[$,\s]/g, '')); return n > 0 ? n : null; };
+  const out = { rooms: [], food: [], drinks: [], extras: [] };
+  document.querySelectorAll('#fnEdit .fnr').forEach((row) => {
+    const k = row.dataset.fk, g = (f) => row.querySelector('[data-k="' + f + '"]');
+    const name = (g('name').value || '').trim(); if (!name && !keep) return;
+    if (k === 'rooms') out.rooms.push({ name, seated: num(g('seated').value), cocktail: num(g('cocktail').value), theatre: num(g('theatre').value), note: g('note').value.trim() });
+    if (k === 'food') out.food.push({ name, price_pp: num(g('price_pp').value), includes: g('includes').value.split('\n').map((x) => x.trim()).filter(Boolean) });
+    if (k === 'drinks') out.drinks.push({ name, price_pp: num(g('price_pp').value) });
+    if (k === 'extras') out.extras.push({ name, price: num(g('price').value), per_guest: g('per_guest').checked });
+  });
+  return out;
+}
+document.addEventListener('click', (e) => {
+  const add = e.target.closest('[data-fnadd]');
+  if (add){ fnData = fnCollect(true) || { rooms: [], food: [], drinks: [], extras: [] }; fnData[add.dataset.fnadd].push({ name: '' }); fnDraw(); dDraw(); $(FNBOX[add.dataset.fnadd]).lastElementChild.querySelector('input').focus(); return; }
+  const del = e.target.closest('[data-fndel]');
+  if (del){ del.closest('.fnr').remove(); fnData = fnCollect(true); fnDraw(); dDraw(); }
+});
+function setKind(k){
+  vKind = k;
+  document.querySelectorAll('.kind').forEach((b) => b.classList.toggle('on', b.dataset.kind === k));
+  const fn = k === 'function';
+  $('#dH2').textContent = fn ? '🏛️ Their packages & website' : '🍽️ Their menu & website';
+  $('#fnIntro').style.display = fn ? '' : 'none'; $('#rsIntro').style.display = fn ? 'none' : '';
+  $('label[for="dName"]').textContent = fn ? 'Venue name' : 'Restaurant name';
+  $('#dMenuL').textContent = fn ? 'Packages, menus or brochure' : 'Menu photos';
+  $('#dMenuHint').textContent = fn ? 'Up to 8 photos: package pages, function menus, price lists, room capacities. Straight on and close enough to read.' : 'Up to 6 photos, straight on and close enough to read the prices. Dishes without a price are left out.';
+  $('#fnBox').classList.toggle('hide', !fn); $('#dMakeWrap').classList.toggle('hide', fn);
+  $('#dSiteBtn').textContent = fn ? '🌐 Build their website preview' : '🌐 Website + menu demo';
+  $('#snapMoreBtn').textContent = fn ? '📋 Use my other snap photos as package photos' : '📋 Use my other snap photos as menu photos';
+  dDraw();
+}
+document.querySelectorAll('.kind').forEach((b) => b.onclick = () => setKind(b.dataset.kind));
+$('#fnReadBtn').onclick = async () => {
+  const st = $('#fnSt'), btn = $('#fnReadBtn');
+  if (!dFiles.length){ st.className = 'status bad'; st.textContent = 'Add photos of their packages, menus or brochure first.'; return; }
+  btn.disabled = true; st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading their rooms and packages… (about 30 seconds)';
+  try {
+    const j = await previewCall({ action: 'read_function', menu: dFiles.map((f) => ({ type: f.type, data: f.data })), photos: vFiles.slice(0, 2).map((f) => ({ type: f.type, data: f.data })), venue: { business: $('#dName').value.trim(), suburb: $('#dSub').value.trim() } });
+    fnData = j.fn; fnDraw(); $('#fnEdit').classList.remove('hide');
+    st.className = 'status ok'; st.textContent = '✅ Read ' + fnData.rooms.length + ' room' + (fnData.rooms.length === 1 ? '' : 's') + ', ' + fnData.food.length + ' food package' + (fnData.food.length === 1 ? '' : 's') + ' and ' + fnData.drinks.length + ' drinks package' + (fnData.drinks.length === 1 ? '' : 's') + '. Check them below.';
+  } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
+  btn.disabled = false; dDraw();
+};
+$('#fnAgain').onclick = () => { $('#dAgain').click(); fnData = null; $('#fnEdit').classList.add('hide'); $('#fnSt').textContent = ''; };
 $('#dSiteBtn').onclick = async () => {
   const st = $('#dSt'), btn = $('#dSiteBtn'), name = $('#dName').value.trim();
   if (!name){ st.className = 'status bad'; st.textContent = 'Add the restaurant name.'; return; }
   const sv = (dSnap && dSnap.venue && dSnap.name === name) ? dSnap.venue : {};
   const venue = Object.assign({}, sv, { business: name, suburb: $('#dSub').value.trim() || sv.suburb || '', about: $('#dAbout').value.trim(), highlights: '', hours_text: $('#dHours').value.trim() });
   const reuse = (!dFiles.length && lastDemo && lastDemo.name === name) ? lastDemo.slug : '';
+  const isFn = vKind === 'function', fnIn = isFn ? fnCollect() : null;
+  if (isFn && (!fnIn || (!fnIn.rooms.length && !fnIn.food.length))){ st.className = 'status bad'; st.textContent = 'Read their rooms and packages first (or add at least one room or package).'; return; }
   if (pickLook === 'ai' && !AI.Pick.look.trim() && !AI.Pick.shot){ st.className = 'status bad'; st.textContent = 'For the AI look, describe it or add a screenshot (or pick another look).'; return; }
-  st.className = 'status'; st.innerHTML = '<span class="spin"></span>Reading the menu, writing their pages and building the website… (about 1–2 minutes)';
+  st.className = 'status'; st.innerHTML = '<span class="spin"></span>' + (isFn ? 'Writing their pages and building the website with their estimate… (about a minute)' : 'Reading the menu, writing their pages and building the website… (about 1–2 minutes)');
   btn.disabled = true; $('#dMakeBtn').disabled = true;
   try {
     const { data } = await sb.auth.getSession();
     if (!data.session) throw new Error('Signed out. Please sign in again.');
     const r = await fetch(PREVIEW_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + data.session.access_token },
-      body: JSON.stringify({ action: 'make_site', venue, photos: vFiles.map((f) => ({ type: f.type, data: f.data })), menu: dFiles.map((f) => ({ type: f.type, data: f.data })), demo_slug: reuse, snap_id: dSnap && dSnap.id, look: pickLook, nav: pickNav, gallery: pickGal, own: pickLook === 'own' ? own : null, ai: pickLook === 'ai' ? { look: AI.Pick.look.trim(), shot: AI.Pick.shot } : null }) }).catch(() => { throw new Error(DROP); });
+      body: JSON.stringify({ action: 'make_site', kind: isFn ? 'function' : 'restaurant', fn: fnIn, venue, photos: vFiles.map((f) => ({ type: f.type, data: f.data })), menu: isFn ? [] : dFiles.map((f) => ({ type: f.type, data: f.data })), demo_slug: isFn ? '' : reuse, snap_id: dSnap && dSnap.id, look: pickLook, nav: pickNav, gallery: pickGal, own: pickLook === 'own' ? own : null, ai: pickLook === 'ai' ? { look: AI.Pick.look.trim(), shot: AI.Pick.shot } : null }) }).catch(() => { throw new Error(DROP); });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
     lastDemo = { name, slug: j.demo_slug };
@@ -942,12 +1025,15 @@ $('#dSiteBtn').onclick = async () => {
     sSlug = j.site_slug; curLook = j.look || pickLook; curNav = j.nav || pickNav; curGal = j.gallery || pickGal; aiStyleNow = j.ai || null; drawSwap();
     if (j.ai_failed) toast('The AI couldn\u2019t choose a look, so it\u2019s in Modern dark. Try the AI look again under Try another look.');
     $('#aAbout').value = venue.about; $('#aHours').value = venue.hours_text; $('#aSt').textContent = '';
-    ownerLinks({ name, slug: j.site_slug, id: j.site_id || '', guest: j.guest_url, email: venue.email || '', phone: venue.phone || '' }); $('#lSt').textContent = '';
-    $('#dMsg').innerHTML = '✅ <b>' + esc(name) + '</b>: website preview and menu demo are ready' + (j.items ? ' (' + j.items + ' dishes' + (j.skipped ? ', ' + j.skipped + ' without a price left out' : '') + ')' : '') + '.';
+    ownerLinks({ name, slug: j.site_slug, id: j.site_id || '', guest: isFn ? j.estimate_url : j.guest_url, email: venue.email || '', phone: venue.phone || '', kind: isFn ? 'function' : 'restaurant' }); $('#lSt').textContent = '';
+    $('#dMsg').innerHTML = isFn ? '✅ <b>' + esc(name) + '</b>: function centre website preview is ready, with ' + j.rooms + ' room' + (j.rooms === 1 ? '' : 's') + ', ' + j.items + ' package' + (j.items === 1 ? '' : 's') + ' and their own instant estimate.'
+      : '✅ <b>' + esc(name) + '</b>: website preview and menu demo are ready' + (j.items ? ' (' + j.items + ' dishes' + (j.skipped ? ', ' + j.skipped + ' without a price left out' : '') + ')' : '') + '.';
+    $('#orderOut').classList.toggle('hide', isFn); $('#fnOut').classList.toggle('hide', !isFn); if (isFn) $('#fnEst').href = j.estimate_url;
     $('#sOpen').href = sLink;
-    $('#sNote').textContent = (j.hours_known ? '' : 'No opening hours were readable, so the hours section is left out. ') + 'It\u2019s hidden from Google and shows a “Preview made for ' + name + ' by Webescapade” banner.';
+    $('#sNote').textContent = (isFn ? 'Room hire shows as \u201cto confirm\u201d and estimate enquiries are sample only (nothing is sent). ' : j.hours_known ? '' : 'No opening hours were readable, so the hours section is left out. ') + 'It\u2019s hidden from Google and shows a “Preview made for ' + name + ' by Webescapade” banner.';
     const sq = $('#sQr'); sq.innerHTML = '';
     if (window.QRCode) new QRCode(sq, { text: sLink, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
+    if (isFn){ $('#siteOut').classList.remove('hide'); $('#demoForm').classList.add('hide'); $('#demoOut').classList.remove('hide'); st.textContent = ''; dFiles = []; vFiles = []; dDraw(); loadRecent(); return; }
     $('#dGuest').href = dLink;
     $('#dStaff').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.demo_slug) + '&mode=tables';
     $('#dKds').href = SITE + 'demo-staff.html?v=' + encodeURIComponent(j.demo_slug) + '&mode=kitchen';
@@ -979,13 +1065,15 @@ async function makeClaim(slug, name, email, phone, st){
 }
 function ownerLinks(o){
   const site = 'https://webescapade.com/sites/?s=' + encodeURIComponent(o.slug);
-  $('#oShow').href = 'venue-show.html?s=' + encodeURIComponent(o.slug) + '&g=' + encodeURIComponent(o.guest || '') + '&n=' + encodeURIComponent(o.name);
-  $('#oFlyer').href = 'venue-flyer.html?s=' + encodeURIComponent(o.slug) + '&n=' + encodeURIComponent(o.name);
+  const fk = o.kind === 'function' ? '&k=function' : '';
+  $('#oShow').href = 'venue-show.html?s=' + encodeURIComponent(o.slug) + '&g=' + encodeURIComponent(o.guest || '') + '&n=' + encodeURIComponent(o.name) + fk;
+  $('#oFlyer').href = 'venue-flyer.html?s=' + encodeURIComponent(o.slug) + '&n=' + encodeURIComponent(o.name) + fk;
+  const what = o.kind === 'function' ? 'with your rooms, your packages and an instant estimate your couples and clients can try' : 'with your own menu and ordering from the table';
   const subj = 'A website preview we made for ' + o.name;
-  const body = 'Hi ' + o.name + ' team,\n\nWe walked past ' + o.name + ' and made a quick preview of what your website could look like, with your own menu and ordering from the table:\n' + site +
+  const body = 'Hi ' + o.name + ' team,\n\nWe walked past ' + o.name + ' and made a quick preview of what your website could look like, ' + what + ':\n' + site +
     '\n\nIt\u2019s only a preview (not live, not on Google) and it costs nothing to have a look. If you like it, reply to this email or tap \u201cI\u2019d like this website\u201d on the page.\n\nWebescapade\nWeb design with extensive experience in business and hospitality\nsales@webescapade.com \u00b7 0413 872 994\n\nIf you\u2019d rather not hear from us, just reply \u201cno thanks\u201d and we won\u2019t contact you again.';
   $('#oMail').href = 'mailto:' + encodeURIComponent(o.email || '') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
-  const sms = 'Hi, it\u2019s Webescapade. We made a free preview of a website for ' + o.name + ', with your menu and ordering from the table: ' + site + ' Reply STOP and we won\u2019t message again.';
+  const sms = 'Hi, it\u2019s Webescapade. We made a free preview of a website for ' + o.name + ', ' + (o.kind === 'function' ? 'with your rooms, packages and an instant estimate' : 'with your menu and ordering from the table') + ': ' + site + ' Reply STOP and we won\u2019t message again.';
   const ph = String(o.phone || '').replace(/[^\d+]/g, '');
   $('#oText').href = 'sms:' + (/^(\+?61|0)4/.test(ph) ? ph : '') + '?&body=' + encodeURIComponent(sms);
   $('#oEdit').href = o.id ? '/builder/#edit=' + encodeURIComponent(o.id) : '/builder/';

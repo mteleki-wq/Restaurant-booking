@@ -15,6 +15,10 @@
 //   gallery?: grid | even | feature | slides | story (how the photos are shown; restyle takes it too)
 //   look "ai" + ai:{look?, shot?} = "AI look": the look described in words and/or from a screenshot of a website they like
 //     (only its style is taken). Colours, fonts, roundness and movement; the menu bar and photo style pickers stay in charge.
+//   FUNCTION CENTRES: { action:"read_function", menu:[{type,data}] (packages/brochure), photos?:[...], venue:{business,suburb} }
+//     -> { fn:{rooms:[{name,seated,cocktail,theatre,note}], food:[{name,price_pp,includes[]}], drinks:[{name,price_pp}], extras:[{name,price,per_guest}]} }
+//     Marc checks and edits it in the tool, then make_site with kind:"function", fn:{...} (no menu demo, no QR):
+//     rooms + "Packages & menus" sections and their own instant Function estimate (enquiries on a preview are sample only).
 //   { action:"stats", slugs:[] } -> { stats:{slug:{views,last_view,interested}}, interested:[...] }
 //   { action:"claim_link", site_slug } -> { url, expires }   ("Make it theirs": one-time link to copy the preview into the owner's own account)
 //   { action:"tidy_list", days? } -> { used, max, old:[{slug,name,created_at}] }   (previews older than N days, nobody said yes)
@@ -239,6 +243,7 @@ type Cat = { title: string; dishes: string[] };
 function navItems(d: any, cats: Cat[], v: Record<string, string>) {
   const photos: string[] = (d.pages?.[0]?.sections || []).find((x: any) => x.id === "sc1688kok3c")?.bg?.images || [];
   const ph = (i: number) => (photos.length ? photos[i % photos.length] : "");
+  if (d.settings?.preview?.kind === "function") return fnNavItems(d, ph, v);
   const ids = new Set((d.pages?.[0]?.sections || []).map((x: any) => x.anchor || x.id));
   const has = (a: string) => ids.has(a) || JSON.stringify(d.pages?.[0]?.sections || []).includes(`"anchor":"${a}"`);
   const menuKids = cats.filter((c) => c.title).slice(0, 4).map((c, i) => ({
@@ -695,6 +700,263 @@ function buildDraft(tpl: any, p: {
   return { draft: d, hoursOk };
 }
 
+
+/* ---------- function centres ---------- */
+type FnRoom = { name: string; seated: number | null; cocktail: number | null; theatre: number | null; note: string };
+type FnPkg = { name: string; price_pp: number | null; includes: string[] };
+type FnData = { rooms: FnRoom[]; food: FnPkg[]; drinks: { name: string; price_pp: number | null }[]; extras: { name: string; price: number | null; per_guest: boolean }[] };
+const FN_DROP = new Set(["s7jyxleok3e", "ssrg9p6ok3f", "smgv8lsok3d", "s3zs51zok3d", "syog2c3ok3f", "sqxeze3ok3e"]);
+const posNum = (v: unknown, max = 100000) => { const n = Number(String(v ?? "").replace(/[$,\s]/g, "")); return Number.isFinite(n) && n > 0 && n <= max ? Math.round(n * 100) / 100 : null; };
+function cleanFn(f: any): FnData {
+  const arr = (x: unknown) => (Array.isArray(x) ? x : []);
+  return {
+    rooms: arr(f?.rooms).map((r: any) => ({ name: str(r?.name, 60), seated: posNum(r?.seated, 5000), cocktail: posNum(r?.cocktail, 5000), theatre: posNum(r?.theatre, 5000), note: str(r?.note, 160) })).filter((r: FnRoom) => r.name).slice(0, 6),
+    food: arr(f?.food).map((p: any) => ({ name: str(p?.name, 70), price_pp: posNum(p?.price_pp, 2000), includes: arr(p?.includes).map((x: unknown) => str(x, 90)).filter(Boolean).slice(0, 8) })).filter((p: FnPkg) => p.name).slice(0, 9),
+    drinks: arr(f?.drinks).map((p: any) => ({ name: str(p?.name, 70), price_pp: posNum(p?.price_pp, 1000) })).filter((p: any) => p.name).slice(0, 6),
+    extras: arr(f?.extras).map((p: any) => ({ name: str(p?.name, 70), price: posNum(p?.price, 50000), per_guest: !!p?.per_guest })).filter((p: any) => p.name).slice(0, 12),
+  };
+}
+const FN_READ_TOOL = {
+  name: "save_function",
+  description: "Return the function rooms, food packages, drinks packages and extras readable in the photos.",
+  input_schema: {
+    type: "object",
+    properties: {
+      rooms: { type: "array", items: { type: "object", properties: {
+        name: { type: "string", description: "Room name as printed." },
+        seated: { type: "number", description: "Seated (banquet) capacity, only if printed." },
+        cocktail: { type: "number", description: "Cocktail/standing capacity, only if printed." },
+        theatre: { type: "number", description: "Theatre capacity, only if printed." },
+        note: { type: "string", description: "One short factual line about the room from the photos/brochure, or empty." } }, required: ["name"] } },
+      food: { type: "array", description: "Food / function packages.", items: { type: "object", properties: {
+        name: { type: "string", description: "Package name as printed." },
+        price_pp: { type: "number", description: "Price per guest as printed (number only). Leave out if not printed." },
+        includes: { type: "array", items: { type: "string" }, description: "What the package includes, copied as printed, short lines (courses, canapés, cake, etc.)." } }, required: ["name", "includes"] } },
+      drinks: { type: "array", items: { type: "object", properties: { name: { type: "string" }, price_pp: { type: "number", description: "Per guest, only if printed." } }, required: ["name"] } },
+      extras: { type: "array", items: { type: "object", properties: { name: { type: "string" }, price: { type: "number", description: "Only if printed." }, per_guest: { type: "boolean" } }, required: ["name"] } },
+    },
+    required: ["rooms", "food", "drinks", "extras"],
+  },
+};
+async function readFunction(files: any[], venuePhotos: any[], v: Record<string, string>) {
+  const input = await claude({
+    model: MODEL, max_tokens: 8000,
+    system: "You read photos of a function centre's package brochures, menus and price lists (and room signs), and return their rooms, food packages, drinks packages and extras. Copy names, inclusions and prices exactly as printed; never invent rooms, capacities or prices. If something isn't shown, leave it out.",
+    tools: [FN_READ_TOOL], tool_choice: { type: "tool", name: "save_function" },
+    messages: [{ role: "user", content: [...imgBlocks(files, "Brochure/menu page"), ...imgBlocks(venuePhotos.slice(0, 2), "Venue photo"), { type: "text", text: `Venue: ${v.business || "?"}${v.suburb ? " (" + v.suburb + ")" : ""}\nRead the rooms and packages by calling save_function.` }] }],
+  });
+  if (!input) throw new Error("Couldn't read the packages in those photos. Try closer, straight-on photos.");
+  return cleanFn(input);
+}
+const FN_COPY_TOOL = {
+  name: "write_site",
+  description: "Write the short website wording for this function centre.",
+  input_schema: {
+    type: "object",
+    properties: {
+      kind: { type: "string", description: "Short type, e.g. 'Function centre', 'Reception venue', 'Events venue'." },
+      hero_heading: { type: "string", description: "2–6 words, may use one <br>. No claims like 'best'." },
+      hero_text: { type: "string", description: "One or two inviting sentences from the facts and photos." },
+      ticker: { type: "array", items: { type: "string" }, description: "4 very short phrases (2–3 words) from the packages/rooms, e.g. 'Weddings', 'Canapés on arrival'." },
+      statement: { type: "string", description: "One warm factual sentence about the venue." },
+      about_label: { type: "string", description: "1–3 words, e.g. 'About us' or 'The venue'." },
+      about_heading: { type: "string", description: "2–4 words, at most 22 characters." },
+      about_text: { type: "string", description: "Two or three sentences (at most 260 characters) from the facts given." },
+      rooms_heading: { type: "string", description: "3–6 words." },
+      packages_heading: { type: "string", description: "3–6 words." },
+      estimate_heading: { type: "string", description: "3–6 words, e.g. 'Price your function'." },
+      gallery_heading: { type: "string", description: "3–6 words." },
+      bento_heading: { type: "string", description: "3–5 words." },
+      card1_title: { type: "string", description: "1–2 words, at most 14 characters." }, card1_text: { type: "string" },
+      card2_title: { type: "string", description: "Very short, at most 9 characters (a number of guests, rooms or packages that is true from the facts, or e.g. 'Weddings')." }, card2_text: { type: "string" },
+      card3_title: { type: "string" }, card3_text: { type: "string" },
+      description: { type: "string", description: "One-sentence site description." },
+    },
+    required: ["kind", "hero_heading", "hero_text", "ticker", "statement", "about_heading", "about_text", "rooms_heading", "packages_heading", "estimate_heading", "gallery_heading", "bento_heading", "card1_title", "card1_text", "card2_title", "card2_text", "card3_title", "card3_text", "description"],
+  },
+};
+async function writeFnCopy(v: Record<string, string>, fn: FnData, photos: any[]) {
+  const facts = [
+    fn.rooms.length ? "Rooms: " + fn.rooms.map((r) => `${r.name}${r.seated ? ` (${r.seated} seated)` : ""}${r.cocktail ? ` (${r.cocktail} cocktail)` : ""}`).join("; ") : "",
+    fn.food.length ? "Packages: " + fn.food.map((p) => `${p.name}${p.price_pp ? ` $${p.price_pp} pp` : ""}: ${p.includes.slice(0, 4).join(", ")}`).join(" | ") : "",
+    fn.drinks.length ? "Drinks: " + fn.drinks.map((p) => p.name).join(", ") : "",
+  ].filter(Boolean).join("\n").slice(0, 3000);
+  const input = await claude({
+    model: MODEL, max_tokens: 3000,
+    system: `You write short, warm, factual wording for a preview website of a real Australian function centre, made by a web designer to show the owner what their website could look like.
+Rules: Australian English. Base everything on the photos, rooms, packages and facts given. Never invent awards, reviews, ratings, years in business, names, history or capacities. No "best in town". Keep each piece short.`,
+    tools: [FN_COPY_TOOL], tool_choice: { type: "tool", name: "write_site" },
+    messages: [{ role: "user", content: [...imgBlocks(photos, "Venue photo"), { type: "text", text: `Venue: ${v.business}\nSuburb: ${v.suburb || "?"}\nWhat we found: ${v.summary || "-"}\n${aboutFacts(v)}${facts}\n\nWrite the wording by calling write_site.` }] }],
+  });
+  if (!input) throw new Error("The AI didn't write the wording. Try again.");
+  return input;
+}
+const FN_TYPES = "Wedding\nEngagement\nCorporate event\nChristening\nFormal or debutante ball\nBirthday\nSports presentation night\nCultural celebration";
+const FN_HOLS = "2027-01-01 New Year’s Day\n2027-01-26 Australia Day\n2027-03-26 Good Friday\n2027-03-27 Easter Saturday\n2027-03-28 Easter Sunday\n2027-03-29 Easter Monday\n2027-04-25 Anzac Day\n2027-06-14 King’s Birthday\n2027-10-04 Labour Day\n2027-12-25 Christmas Day\n2027-12-27 Christmas (additional)\n2027-12-28 Boxing Day (additional)";
+// the Function estimate filled with the venue's own rooms and packages (room hire "to confirm": we don't know it)
+function fnQuoteCfg(fn: FnData, name: string) {
+  const zero = { wd: 0, fri: 0, sat: 0, sun: 0 };
+  const rooms = (fn.rooms.length ? fn.rooms : [{ name, seated: null, cocktail: null, theatre: null, note: "" }]).map((r) => {
+    const none = !r.seated && !r.cocktail && !r.theatre;
+    return { name: r.name, cap: { banquet: none ? 1000 : r.seated || 0, cocktail: none ? 1000 : r.cocktail || 0, theatre: r.theatre || 0, boardroom: 0 }, hire: { ...zero }, min: { ...zero } };
+  });
+  const pkg = (p: { name: string; price_pp: number | null }, tail = "") => `${p.name}${p.price_pp ? "" : " (price on request)"}${tail} | ${p.price_pp || 0}`;
+  const food = fn.food.length ? fn.food.map((p) => pkg(p)).join("\n") : "Food package (price to confirm) | 0";
+  const drinks = ["Bar tab on consumption | 0", ...fn.drinks.map((p) => pkg(p))].join("\n");
+  const extras = fn.extras.filter((x) => x.price).map((x) => `${x.name} | ${x.price}${x.per_guest ? " | guest" : ""}`).join("\n");
+  const anyTheatre = fn.rooms.some((r) => r.theatre);
+  return {
+    kind: "func", rooms, types: FN_TYPES, food, drinks, extras, layouts: ["banquet", "cocktail", ...(anyTheatre ? ["theatre"] : [])],
+    dayLabel: "Day (11am – 4pm)", eveLabel: "Evening (6pm – midnight)", dayHire: 100, dayMin: 100, sunday: 0, holiday: 0, holidays: FN_HOLS,
+    deposit: 0, depositMin: 0, spreadLow: 5, spreadHigh: 10, styling: true, guests: 100, hireTbc: true,
+    btn: "Send my enquiry", success: "Thank you! Our events coordinator will be in touch to talk about your function.",
+    note: `Preview: prices come from ${name}’s packages. Room hire, styling and the final quote are confirmed by the venue.`,
+  };
+}
+const fnEl = (id: string, t: string, x: number, y: number, w: number, h: number, s: any, c: any, delay = 0) => ({ id, t, x, y, w, h, z: 2, m: null, a: { type: "fadeUp", dur: 0.9, delay }, s, c });
+const fnEyebrow = (id: string, text: string, y: number) => fnEl(id, "text", 300, y, 600, 26, { ls: 4, size: 13, align: "center", color: "@accent", upper: true, weight: 600 }, escH(text));
+const fnTitle = (id: string, text: string, y: number) => fnEl(id, "heading", 150, y, 900, 64, { lh: 1.1, tag: "h2", font: "head", size: 50, align: "center", color: "@text", weight: 600 }, escH(text), 0.1);
+const capLine = (r: FnRoom) => [r.seated ? `${r.seated} seated` : "", r.cocktail ? `${r.cocktail} cocktail` : "", r.theatre ? `${r.theatre} theatre` : ""].filter(Boolean).join(" · ") || "Capacity on request";
+function fnRoomsSec(fn: FnData, heading: string, ph: (i: number) => string) {
+  const rooms = fn.rooms.length ? fn.rooms : [];
+  const els: any[] = [fnEyebrow("efrmeypv", "Our rooms", 80), fnTitle("efrmttpv", heading || "A room for every celebration", 116)];
+  const rows = Math.max(1, Math.ceil(rooms.length / 3));
+  rooms.forEach((r, i) => {
+    const row = Math.floor(i / 3), inRow = Math.min(3, rooms.length - row * 3), col = i % 3;
+    const x0 = (1200 - (inRow * 320 + (inRow - 1) * 40)) / 2, x = x0 + col * 360, y = 228 + row * 620, d = 0.1 * col;
+    els.push(fnEl(`efrm${i}cpv`, "shape", x, y, 320, 580, { bg: "@bg", radius: 22, shadow: "soft" }, "", d));
+    els.push(fnEl(`efrm${i}ipv`, "image", x, y, 320, 240, { radius: 22, hover: "zoom", lb: true }, { alt: r.name, src: ph(i + 1) }, d));
+    els.push(fnEl(`efrm${i}npv`, "heading", x + 28, y + 262, 264, 40, { font: "head", size: 28, weight: 600, lh: 1.2, color: "@text", tag: "h3" }, escH(r.name), d + 0.05));
+    els.push(fnEl(`efrm${i}kpv`, "text", x + 28, y + 308, 264, 24, { size: 13, weight: 600, upper: true, ls: 1.5, color: "@accent" }, escH(capLine(r)), d + 0.08));
+    if (r.note) els.push(fnEl(`efrm${i}tpv`, "text", x + 28, y + 344, 264, 120, { size: 15, lh: 1.6, color: "@muted" }, escH(r.note), d + 0.1));
+    els.push(fnEl(`efrm${i}bpv`, "button", x + 28, y + 494, 190, 50, { href: "#estimate", size: 15, hover: "fill", style: "outline", weight: 600, bg: "@accent" }, "Get an estimate", d + 0.12));
+  });
+  return { id: "sfnroomspv", name: "Rooms", anchor: "rooms", h: 228 + rows * 620 + 30, mh: null, mcustom: false, bg: { type: "color", color: "@surface" }, els };
+}
+function fnPackagesSec(fn: FnData, heading: string) {
+  const els: any[] = [fnEyebrow("efpkeypv", "Packages & menus", 80), fnTitle("efpkttpv", heading || "Packages for every occasion", 116)];
+  const list = fn.food; let y = 228;
+  for (let row = 0; row * 3 < list.length; row++) {
+    const items = list.slice(row * 3, row * 3 + 3), n = items.length, x0 = (1200 - (n * 340 + (n - 1) * 30)) / 2;
+    const hgt = 150 + Math.max(...items.map((p) => Math.max(1, p.includes.length))) * 26 + 30;
+    items.forEach((p, j) => {
+      const i = row * 3 + j, x = x0 + j * 370, d = 0.1 * j;
+      els.push(fnEl(`efpk${i}cpv`, "shape", x, y, 340, hgt, { bg: "@bg", radius: 22, shadow: "soft" }, "", d));
+      els.push(fnEl(`efpk${i}npv`, "heading", x + 28, y + 26, 284, 40, { font: "head", size: 26, weight: 600, lh: 1.2, color: "@text", tag: "h3" }, escH(p.name), d + 0.05));
+      els.push(fnEl(`efpk${i}ppv`, "text", x + 28, y + 76, 284, 26, { size: 15, weight: 700, color: "@accent" }, p.price_pp ? `$${p.price_pp} per guest` : "Price on request", d + 0.08));
+      els.push(fnEl(`efpk${i}tpv`, "text", x + 28, y + 116, 284, Math.max(1, p.includes.length) * 26, { size: 15, lh: 1.7, color: "@muted" }, p.includes.map((t) => "· " + escH(t)).join("<br>") || "Details on request", d + 0.1));
+    });
+    y += hgt + 30;
+  }
+  if (fn.drinks.length) {
+    els.push(fnEl("efpkdrpv", "text", 150, y + 10, 900, 56, { size: 16, lh: 1.6, align: "center", color: "@muted" },
+      "<b>Drinks:</b> " + fn.drinks.map((p) => escH(p.name) + (p.price_pp ? ` ($${p.price_pp} per guest)` : "")).join(" · "), 0.1));
+    y += 80;
+  }
+  els.push(fnEl("efpkbtpv", "button", 480, y + 14, 240, 54, { href: "#estimate", size: 15, hover: "lift", style: "solid", weight: 600 }, "Price your function", 0.15));
+  return { id: "sfnpackpv", name: "Packages & menus", anchor: "packages", h: y + 110, mh: null, mcustom: false, bg: { type: "color", color: "@bg" }, els };
+}
+function fnEstimateSec(fn: FnData, name: string, heading: string) {
+  return { id: "sfnestpv", name: "Function estimate", anchor: "estimate", h: 1700, mh: null, mcustom: false, bg: { type: "color", color: "@surface" }, els: [
+    fnEyebrow("efesteypv", "Instant estimate", 70), fnTitle("efestttpv", heading || "Estimate your function", 104),
+    fnEl("efesttxpv", "text", 220, 180, 760, 60, { size: 17, lh: 1.7, color: "@muted", align: "center" }, "Pick your date, guests, layout and packages for a guide price in under a minute. The final quote is confirmed at your consultation.", 0.1),
+    fnEl("efestqpv", "quote", 50, 270, 1100, 1380, {}, fnQuoteCfg(fn, name), 0.15),
+  ] };
+}
+function fnNavItems(d: any, ph: (i: number) => string, v: Record<string, string>) {
+  const fn: FnData = d.settings?.preview?.fn || { rooms: [], food: [], drinks: [], extras: [] };
+  const phone = (v.phone || "").replace(/[^\d+]/g, "");
+  const items: any[] = [{ href: "page:", icon: "home", label: "Home" }];
+  if (fn.rooms.length) items.push({ href: "#rooms", icon: "image", label: "Rooms", kids: fn.rooms.slice(0, 4).map((r, i) => ({ label: r.name, href: "#rooms", img: ph(i + 1), desc: capLine(r) })) });
+  items.push({ href: "#packages", icon: "menu", label: "Packages", kids: (fn.food.length ? fn.food.slice(0, 4) : [{ name: "Our packages", price_pp: null, includes: [] }]).map((p, i) => ({ label: p.name, href: "#packages", img: ph(i + 2), desc: p.price_pp ? `$${p.price_pp} per guest` : "Price on request" })),
+    promo: "Price your function in a minute", promoTag: "Instant estimate", promoHref: "#estimate", promoImg: ph(0) });
+  items.push({ href: "#estimate", icon: "cal", label: "Estimate" });
+  items.push({ href: "#gallery", icon: "image", label: "Gallery" });
+  items.push({ href: "#contact", icon: "pin", label: "Contact", kids: [
+    { label: "Visit the venue", href: "#contact", icon: "pin", desc: [v.address, v.suburb].filter(Boolean).join(", ").slice(0, 70) || "Address and map", img: ph(4) },
+    ...(phone ? [{ label: "Call us", href: "tel:" + phone, icon: "phone", desc: v.phone, img: ph(5) }] : []),
+  ] });
+  return items;
+}
+function buildFnDraft(tpl: any, p: { name: string; v: Record<string, string>; copy: any; photos: string[]; fn: FnData }) {
+  const { name, v, copy, photos, fn } = p;
+  // start from the restaurant build (same sections, banner, footer, contact), with no menu demo
+  const base = buildDraft(tpl, { name, v, copy: { ...copy, cuisine: copy.kind, hours_known: false, kitchen_label: copy.about_label, kitchen_heading: copy.about_heading, kitchen_text: copy.about_text, menu_heading: "" }, photos, demo: "", guest: "#estimate", staff: "#estimate", qr: null });
+  const d = base.draft, ph = (i: number) => photos[i % photos.length];
+  d.settings.biz = { ...d.settings.biz, type: "EventVenue", cuisine: str(copy.kind, 60) };
+  d.settings.description = str(copy.description, 200) || `${name}: function rooms, packages and an instant estimate.`;
+  d.settings.preview = { ...d.settings.preview, kind: "function", fn };
+  const page = d.pages[0];
+  page.sections = page.sections.filter((x: any) => !FN_DROP.has(x.id));
+  const S = (id: string) => page.sections.find((x: any) => x.id === id);
+  const hero = S("sc1688kok3c");
+  if (hero) {
+    dropEl(hero, "egpfrccok3b");
+    setEl(hero, "exhfdsjok3c", (e) => { e.c = "Get an estimate"; e.s = { ...(e.s || {}), href: "#estimate" }; });
+    setEl(hero, "eagr94xok3c", (e) => { e.c = fn.rooms.length ? "See our rooms" : "See our packages"; e.s = { ...(e.s || {}), href: fn.rooms.length ? "#rooms" : "#packages" }; });
+  }
+  const about = S("sot2qa6ok3c"); if (about) about.anchor = "about";
+  setEl(S("sxlq974ok3d"), "eh4gdtjok3d", (e) => { e.c = "Get an estimate"; e.s = { ...(e.s || {}), href: "#estimate" }; });
+  const con = S("sxmk9fiok3e");
+  setEl(con, "e9dg82hok3e", (e) => e.c = "Come and see the rooms");
+  setEl(con, "e3b9d16ok3e", (e) => e.c = "Planning a function?");
+  const at = (id: string) => page.sections.findIndex((x: any) => x.id === id);
+  const ins = (afterId: string, sec: any) => { const i = at(afterId); page.sections.splice(i < 0 ? page.sections.length - 1 : i + 1, 0, sec); };
+  if (fn.rooms.length) ins("sot2qa6ok3c", fnRoomsSec(fn, str(copy.rooms_heading, 60), ph));
+  if (fn.food.length) ins("s8v44vjok3c", fnPackagesSec(fn, str(copy.packages_heading, 60)));
+  ins(fn.food.length ? "sfnpackpv" : "s8v44vjok3c", fnEstimateSec(fn, name, str(copy.estimate_heading, 60)));
+  const nav = (d.header?.els || []).find((e: any) => e.t === "nav");
+  if (nav) nav.c.cta = { ...(nav.c.cta || {}), href: "#estimate", label: "Plan your function" };
+  if (nav) nav.c.items = [{ href: "page:", icon: "home", label: "Home" }, ...(fn.rooms.length ? [{ href: "#rooms", icon: "image", label: "Rooms" }] : []), { href: "#packages", icon: "menu", label: "Packages" }, { href: "#estimate", icon: "cal", label: "Estimate" }, { href: "#gallery", icon: "image", label: "Gallery" }, { href: "#contact", icon: "pin", label: "Contact" }];
+  return { draft: d };
+}
+const fnCats = (fn: FnData): Cat[] => fn.food.map((p) => ({ title: p.name, dishes: p.includes.length ? p.includes : [p.price_pp ? `$${p.price_pp} per guest` : "Price on request"] }));
+
+// a function centre preview: no menu demo or QR; rooms, packages and their own instant estimate
+async function makeFunctionSite(a: { body: any; v: Record<string, string>; name: string; photos: any[]; tpl: any; owner: string; look: string; navKey: string; galKey: string }) {
+  const { body, v, name, photos, tpl, owner, navKey, galKey } = a;
+  let look = a.look;
+  const fn = cleanFn(body.fn);
+  const stamp = Date.now().toString(36);
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "venue";
+  const photoJob = Promise.all(photos.map((f: any, i: number) => upload(`${owner}/preview-${base}-${stamp}-${i + 1}.jpg`, b64(f.data), "image/jpeg")));
+  const aiJob = look === "ai" ? aiStyle(body.ai, name, "function centre").catch(() => null) : Promise.resolve(null);
+  const [photoUrls, copy, aiSt] = await Promise.all([photoJob, writeFnCopy(v, fn, photos), aiJob]);
+  if (look === "ai" && !aiSt) look = "modern";
+  const built = buildFnDraft(tpl.draft, { name, v, copy, photos: photoUrls as string[], fn });
+  const draft = applyNav(applyLook(applyGallery(built.draft, galKey, tpl.draft, fnCats(fn)), look, body.own, aiSt), navKey, [], v);
+  let slug = `${base.slice(0, 32)}-preview`.replace(/-+/g, "-");
+  for (let i = 0; i < 5; i++) {
+    const ex = await rest(`builder_sites?select=id&slug=eq.${slug}&limit=1`);
+    if (!ex?.length) break;
+    slug = `${base.slice(0, 28)}-preview-${Math.random().toString(36).slice(2, 6)}`.replace(/-+/g, "-");
+  }
+  let siteId = "";
+  try {
+    const ins = await rest("builder_sites", { method: "POST", body: JSON.stringify({ owner, slug, name: `${name} (preview)`, draft, published: draft, published_at: new Date().toISOString() }) });
+    siteId = ins?.[0]?.id || "";
+  } catch (e) {
+    if (/limit/i.test(String((e as Error).message || e))) throw new Error("The builder account is full (site limit reached). Delete an old preview, or raise the limit.");
+    throw e;
+  }
+  const site_url = `${SITE}/sites/?s=${slug}`;
+  const snapId = str(body.snap_id, 60);
+  if (/^[0-9a-f-]{36}$/i.test(snapId)) {
+    await rest(`crm_venue_snaps?id=eq.${snapId}`, { method: "PATCH", body: JSON.stringify({ site_slug: slug }) }).catch(() => null);
+    try {
+      const pid = (await rest(`crm_venue_snaps?select=prospect_id&id=eq.${snapId}&limit=1`))?.[0]?.prospect_id;
+      const p = pid ? (await rest(`crm_prospects?select=crm_notes&id=eq.${pid}&limit=1`))?.[0] : null;
+      if (p) {
+        const day = new Date().toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric" });
+        const note = `🌐 ${day}: function centre website preview made (rooms, packages and instant estimate): ${site_url}`;
+        await rest(`crm_prospects?id=eq.${pid}`, { method: "PATCH", body: JSON.stringify({ crm_notes: [p.crm_notes, note].filter(Boolean).join("\n"), crm_updated_at: new Date().toISOString() }), headers: { Prefer: "return=minimal" } });
+      }
+    } catch (_) { /* the website is made either way */ }
+  }
+  return { ok: true, kind: "function", site_slug: slug, site_url, estimate_url: site_url + "#estimate", demo_slug: "", guest_url: "", items: fn.food.length, rooms: fn.rooms.length, skipped: 0, hours_known: false,
+    look, ai: aiSt || null, ai_failed: body.look === "ai" && !aiSt, nav: navKey, gallery: galKey, site_id: siteId };
+}
+
 /* ---------- main ---------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -723,7 +985,7 @@ Deno.serve(async (req) => {
       if (gk === "grid") tplD = (await rest(`builder_sites?select=draft&slug=eq.${TEMPLATE_SLUG}&limit=1`))?.[0]?.draft;
       if (nk || gk) {
         const lm = (row.draft.pages?.[0]?.sections || []).flatMap((x: any) => x.els || []).find((e: any) => e.t === "livemenu");
-        cats = await menuCats(String(lm?.c?.venue || ""));
+        cats = row.draft.settings?.preview?.kind === "function" ? fnCats(cleanFn(row.draft.settings.preview.fn)) : await menuCats(String(lm?.c?.venue || ""));
         const b = row.draft.settings?.biz || {};
         vv = { phone: b.phone || "", address: b.street || "", suburb: b.suburb || "" };
       }
@@ -738,6 +1000,13 @@ Deno.serve(async (req) => {
       const nd = fix(row.draft), np = row.published ? fix(row.published) : null;
       await rest(`builder_sites?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify({ draft: nd, ...(np ? { published: np, published_at: new Date().toISOString() } : {}) }) });
       return json({ ok: true, site_slug: sslug, look: nd.settings.preview.look || "modern", ai: nd.settings.preview.ai || null, nav: nd.settings.preview.nav || "", gallery: nd.settings.preview.gallery || "grid", site_url: `${SITE}/sites/?s=${sslug}` });
+    }
+    if (body.action === "read_function") {
+      const files = Array.isArray(body.menu) ? body.menu.slice(0, 8) : [];
+      if (!files.length) return json({ error: "Add photos of their packages, menus or brochure." }, 400);
+      const vin = body.venue || {};
+      const fn = await readFunction(files, Array.isArray(body.photos) ? body.photos : [], { business: str(vin.business, 80), suburb: str(vin.suburb, 80) });
+      return json({ ok: true, fn });
     }
     if (body.action === "stats") {
       // opens and "I'd like this website" taps for the previews on screen, plus everyone who said yes lately
@@ -869,7 +1138,10 @@ Deno.serve(async (req) => {
     if (!photos.length) return json({ error: "Add at least one photo of the venue." }, 400);
     const menuPhotos = Array.isArray(body.menu) ? body.menu.slice(0, 6) : [];
     let demo = str(body.demo_slug, 60);
-    if (!demo && !menuPhotos.length) return json({ error: "Add a photo of their menu (or make the menu demo first)." }, 400);
+    const isFn = body.kind === "function";
+    const fnIn = isFn ? cleanFn(body.fn) : null;
+    if (isFn && !fnIn!.food.length && !fnIn!.rooms.length) return json({ error: "Read their packages first (or add a room or package)." }, 400);
+    if (!isFn && !demo && !menuPhotos.length) return json({ error: "Add a photo of their menu (or make the menu demo first)." }, 400);
 
     // template + owner
     const tplRows = await rest(`builder_sites?select=owner,draft&slug=eq.${TEMPLATE_SLUG}&limit=1`);
@@ -877,6 +1149,7 @@ Deno.serve(async (req) => {
     if (!tpl?.draft) return json({ error: "The showcase template is missing." }, 500);
     const owner = tpl.owner;
 
+    if (isFn) return json(await makeFunctionSite({ body, v, name, photos, tpl, owner, look, navKey, galKey }));
     // 1) menu -> demo restaurant (or reuse), and the wording (in parallel)
     let menu: any = null, items = 0, skipped = 0, tables: any[] = [];
     const menuJob = (async () => {
