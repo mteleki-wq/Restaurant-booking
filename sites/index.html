@@ -505,6 +505,20 @@ body{min-height:100vh}
   };
   WB.SOCIAL = Object.keys(SOCIAL);
 
+  /* "See it on your table" button on a photo that has an AR dish attached (added in the Site Builder). */
+  const arUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'<>()\\]+$/i.test(u) ? u : '');
+  function arBadge(c, ctx) {
+    const ar = c && typeof c === 'object' && c.ar; if (!ar || !arUrl(ar.glb)) return null;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wb-ar';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span></span>';
+    b.lastChild.textContent = (typeof ar.label === 'string' && ar.label.trim().slice(0, 40)) || 'See it on your table';
+    if (ctx.editor) { b.tabIndex = -1; b.style.pointerEvents = 'none'; return b; }
+    const open = () => window.WBAR.open({ glb: arUrl(ar.glb), usdz: arUrl(ar.usdz), name: ar.name || c.alt || '' });
+    // loaded as the page opens, so that iPhone's AR viewer starts straight from the tap
+    if (!window.WBAR && !document.querySelector('script[data-wbar]')) { const s = document.createElement('script'); s.src = 'https://webescapade.com/builder/ar.js'; s.async = true; s.dataset.wbar = '1'; document.head.appendChild(s); }
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (window.WBAR) open(); else { const s = document.querySelector('script[data-wbar]'); if (s) s.addEventListener('load', open, { once: true }); } });
+    return b;
+  }
   function renderEl(el, ctx, L) {
     const s = el.s || {};
     const w = document.createElement('div');
@@ -1081,6 +1095,7 @@ body{min-height:100vh}
     if (op < 1) c.style.opacity = op;
     if (s.rot) c.style.transform = 'rotate(' + num(s.rot, -180, 180, 0) + 'deg)';
     w.appendChild(c);
+    if (el.t === 'image' && !ctx.thumb) { const ab = arBadge(el.c, ctx); if (ab) w.appendChild(ab); }
     const a = el.a || {};
     if (!ctx.editor && a.type && a.type !== 'none' && ANIMS.indexOf(a.type) >= 0) {
       w.classList.add('wb-anim', 'wb-a-' + a.type);
@@ -2318,6 +2333,8 @@ body{min-height:100vh}
 .wb-tilt-sheen{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--sx,50%) var(--sy,50%),rgba(255,255,255,.38),transparent 55%);opacity:0;transition:opacity .4s;mix-blend-mode:soft-light}
 .wb-tilting .wb-tilt-sheen{opacity:1}
 .wb-img[data-lb]{cursor:zoom-in}
+.wb-ar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:inline-flex;align-items:center;gap:9px;min-height:46px;width:max-content;max-width:calc(100% - 24px);padding:0 20px;border:0;border-radius:99px;background:#fff;color:#15110f;font:700 15px/1.2 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
+.wb-ar svg{flex:none}.wb-ar:focus-visible{outline:3px solid #15110f;outline-offset:3px}
 .wb-lb{position:fixed;inset:0;z-index:2147483000;background:rgba(10,9,14,.94);display:flex;align-items:center;justify-content:center;animation:wbLbIn .22s ease both;-webkit-user-select:none;user-select:none}
 .wb-lb-out{animation:wbLbOut .2s ease both}
 @keyframes wbLbIn{from{opacity:0}}@keyframes wbLbOut{to{opacity:0}}

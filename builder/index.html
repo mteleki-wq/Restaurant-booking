@@ -1323,6 +1323,20 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
   };
   WB.SOCIAL = Object.keys(SOCIAL);
 
+  /* "See it on your table" button on a photo that has an AR dish attached (added in the Site Builder). */
+  const arUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'<>()\\]+$/i.test(u) ? u : '');
+  function arBadge(c, ctx) {
+    const ar = c && typeof c === 'object' && c.ar; if (!ar || !arUrl(ar.glb)) return null;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wb-ar';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span></span>';
+    b.lastChild.textContent = (typeof ar.label === 'string' && ar.label.trim().slice(0, 40)) || 'See it on your table';
+    if (ctx.editor) { b.tabIndex = -1; b.style.pointerEvents = 'none'; return b; }
+    const open = () => window.WBAR.open({ glb: arUrl(ar.glb), usdz: arUrl(ar.usdz), name: ar.name || c.alt || '' });
+    // loaded as the page opens, so that iPhone's AR viewer starts straight from the tap
+    if (!window.WBAR && !document.querySelector('script[data-wbar]')) { const s = document.createElement('script'); s.src = 'https://webescapade.com/builder/ar.js'; s.async = true; s.dataset.wbar = '1'; document.head.appendChild(s); }
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (window.WBAR) open(); else { const s = document.querySelector('script[data-wbar]'); if (s) s.addEventListener('load', open, { once: true }); } });
+    return b;
+  }
   function renderEl(el, ctx, L) {
     const s = el.s || {};
     const w = document.createElement('div');
@@ -1899,6 +1913,7 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
     if (op < 1) c.style.opacity = op;
     if (s.rot) c.style.transform = 'rotate(' + num(s.rot, -180, 180, 0) + 'deg)';
     w.appendChild(c);
+    if (el.t === 'image' && !ctx.thumb) { const ab = arBadge(el.c, ctx); if (ab) w.appendChild(ab); }
     const a = el.a || {};
     if (!ctx.editor && a.type && a.type !== 'none' && ANIMS.indexOf(a.type) >= 0) {
       w.classList.add('wb-anim', 'wb-a-' + a.type);
@@ -3134,6 +3149,8 @@ html.fd-open #wbh-b,html.fd-open #wbh{display:none!important}
 .wb-tilt-sheen{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--sx,50%) var(--sy,50%),rgba(255,255,255,.38),transparent 55%);opacity:0;transition:opacity .4s;mix-blend-mode:soft-light}
 .wb-tilting .wb-tilt-sheen{opacity:1}
 .wb-img[data-lb]{cursor:zoom-in}
+.wb-ar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:inline-flex;align-items:center;gap:9px;min-height:46px;width:max-content;max-width:calc(100% - 24px);padding:0 20px;border:0;border-radius:99px;background:#fff;color:#15110f;font:700 15px/1.2 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
+.wb-ar svg{flex:none}.wb-ar:focus-visible{outline:3px solid #15110f;outline-offset:3px}
 .wb-lb{position:fixed;inset:0;z-index:2147483000;background:rgba(10,9,14,.94);display:flex;align-items:center;justify-content:center;animation:wbLbIn .22s ease both;-webkit-user-select:none;user-select:none}
 .wb-lb-out{animation:wbLbOut .2s ease both}
 @keyframes wbLbIn{from{opacity:0}}@keyframes wbLbOut{to{opacity:0}}
@@ -7210,6 +7227,19 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
 
   /* ---------- Showcase: Apple-style product moments that play as visitors scroll ---------- */
   const DARK = '#0b0b10', LIGHT = '#f5f5f7';
+  /* AR: only accounts on the ar_studio_users list see this section for now (mine: true). */
+  WB.AR_SAMPLE = { name: 'Char-grilled steak', glb: 'https://webescapade.com/builder/samples/ar/steak.glb', usdz: 'https://webescapade.com/builder/samples/ar/steak.usdz', photo: 'https://webescapade.com/builder/samples/ar/steak.jpg', w: 28 };
+  L.ar_dish = { label: 'Signature dish in AR', group: 'Showcase ✨', mine: true, make: (o) => {
+    o = o || {};
+    const S0 = WB.AR_SAMPLE, ph = img(560, 90, 560, 480, { radius: 28, hover: 'none', shadow: 'strong' }, A('fadeUp', 0.1), S0.name);
+    ph.c = { src: S0.photo, alt: S0.name, ar: { name: S0.name, glb: S0.glb, usdz: S0.usdz } };
+    return sec('Signature dish in AR', 660, { type: 'color', color: '@bg' }, [
+      eyebrow(o.eyebrow || 'Our signature', 80, 186, 420, 'left', '@accent', A('fadeUp')),
+      title(o.title || 'See it on your table before you order.', 80, 222, 440, 110, 46, 'left', '@text', A('fadeUp', 0.05)),
+      para(o.text || 'Tap the button on the photo and point your phone at the table. Our char-grilled steak appears in front of you, life-size.', 80, 352, 420, 110, 'left', '@muted', A('fadeUp', 0.1), 18),
+      ph
+    ]);
+  } };
   L.show_zoom = { label: 'Product zoom reveal', group: 'Showcase ✨', make: (o) => {
     o = o || {};
     return sec('Zoom reveal', 820, { type: 'color', color: DARK }, [
@@ -10531,6 +10561,9 @@ WB.AI_DEMO_PLAN = function (a) {
   /* ---------------- storage (Supabase or this browser) ---------------- */
   const LOCAL = !(CFG.supabaseUrl && CFG.supabaseKey) || !window.supabase;
   let sb = null, user = null;
+  let arFor = '', arYes = false; // AR Studio access, asked once per signed-in account
+  const arMine = () => arYes && !!user && arFor === user.id;
+  function arCheck() { if (LOCAL || !user || arFor === user.id) return; const id = arFor = user.id; arYes = false; Store.arAllowed().then((ok) => { if (arFor === id) arYes = ok; }).catch(() => {}); }
   if (!LOCAL) sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
   const nowIso = () => new Date().toISOString();
   const blobToDataURL = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
@@ -10702,6 +10735,22 @@ WB.AI_DEMO_PLAN = function (a) {
     async media() {
       const { data, error } = await sb.rpc('builder_my_media'); if (error) throw friendly(error);
       const d = data || {}; return { limit: d.limit || 30, files: (d.files || []).map((f) => Object.assign(f, { url: sb.storage.from('builder-media').getPublicUrl(f.name).data.publicUrl })) };
+    },
+    /* AR dishes: the database decides who may add them (table ar_studio_users) */
+    async arAllowed() { const { data, error } = await sb.rpc('ar_studio_ok'); return !error && data === true; },
+    async arUpload(name, glb, usdz, photo) {
+      const b = sb.storage.from('dish-ar'), dir = 'dishes/' + Date.now().toString(36) + '-' + (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'dish');
+      const put = async (file, blob, type) => { const { error } = await b.upload(dir + '/' + file, new Blob([blob], { type }), { contentType: type, cacheControl: '31536000', upsert: false }); if (error) throw friendly(error); return b.getPublicUrl(dir + '/' + file).data.publicUrl; };
+      try {
+        const d = { name, glb: await put('dish.glb', glb, 'model/gltf-binary'), usdz: usdz ? await put('dish.usdz', usdz, 'model/vnd.usdz+zip') : '', photo: /^https:/.test(photo || '') ? photo : '', made: nowIso() };
+        await put('dish.json', JSON.stringify(d), 'application/json'); return d;
+      } catch (e) { b.remove(['dish.glb', 'dish.usdz'].map((n) => dir + '/' + n)).catch(() => {}); throw e; }
+    },
+    async arDishes() {
+      const b = sb.storage.from('dish-ar'), { data, error } = await b.list('dishes', { limit: 200, sortBy: { column: 'name', order: 'desc' } });
+      if (error) throw friendly(error);
+      const all = await Promise.all((data || []).filter((f) => !f.id).map((f) => fetch(b.getPublicUrl('dishes/' + f.name + '/dish.json').data.publicUrl, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+      return all.filter((d) => d && d.glb);
     },
     async removeMedia(name) { const { data, error } = await sb.storage.from('builder-media').remove([name]); if (error) throw friendly(error); if (!data || !data.length) throw new Error('That photo couldn’t be deleted. Please refresh the page and try again.'); },
     async bookings(row) { const { data, error } = await sb.from('builder_bookings').select('*').eq('site_id', row.id).order('bdate', { ascending: true }).order('btime', { ascending: true }).limit(1000); if (error) throw friendly(error); return data || []; },
@@ -13127,7 +13176,7 @@ WB.AI_DEMO_PLAN = function (a) {
         theme: { palette: S.site.theme.palette, fonts: S.site.theme.fonts, colors: S.site.theme.colors },
         palettes: Object.keys(WB.PALETTES), font_pairs: Object.keys(WB.FONT_PAIRS), fonts: Object.keys(WB.FONTS),
         header: secOut(S.site.header), sections: page().sections.map(secOut), footer: secOut(S.site.footer),
-        library: Object.keys(WB.LIBRARY).filter((k) => !/^(Header|Footer)$/.test(WB.LIBRARY[k].group)).map((k) => [k, WB.LIBRARY[k].label, WB.LIBRARY[k].group]).concat([['booking_salon', 'Salon booking (Platinum)', 'Business'], ['queue_salon', 'Salon walk-in queue (Platinum)', 'Business']]),
+        library: Object.keys(WB.LIBRARY).filter((k) => !WB.LIBRARY[k].mine && !/^(Header|Footer)$/.test(WB.LIBRARY[k].group)).map((k) => [k, WB.LIBRARY[k].label, WB.LIBRARY[k].group]).concat([['booking_salon', 'Salon booking (Platinum)', 'Business'], ['queue_salon', 'Salon walk-in queue (Platinum)', 'Business']]),
         nav_styles: WB.NAV_STYLES.map((x) => x[0]), nav_style: (() => { const n = S.site.header && (S.site.header.els || []).find((e) => e.t === 'nav'); return n ? ((n.c || {}).style || 'classic') : ''; })(),
         settings: { title: st.title || S.site.name, description: st.description || '', biz: st.biz || {}, reviews_url: (st.reviews || {}).url || '', booking_label: (S.site.booking || {}).label || '', chat: { name: (S.site.chat || {}).name || '', greeting: (S.site.chat || {}).greeting || '' } },
         posts: newsAll().slice(-10).map((p) => ({ id: p.id, title: p.title })), selected: sel
@@ -13346,7 +13395,7 @@ WB.AI_DEMO_PLAN = function (a) {
     }
     function libraryHTML() {
       const groups = {};
-      Object.keys(WB.LIBRARY).forEach((k) => { const g = WB.LIBRARY[k].group; (groups[g] = groups[g] || []).push(k); });
+      Object.keys(WB.LIBRARY).filter((k) => !WB.LIBRARY[k].mine || arMine()).forEach((k) => { const g = WB.LIBRARY[k].group; (groups[g] = groups[g] || []).push(k); });
       return Object.keys(groups).map((g) => '<h4>' + esc(g) + '</h4><div class="lib-list">' + groups[g].map((k) => '<button data-lib="' + k + '">' + esc(WB.LIBRARY[k].label) + (g === 'Header' || g === 'Footer' ? '<em>all pages</em>' : '<em>+</em>') + '</button>').join('') + '</div>').join('');
     }
     function openLibraryPopover(anchor, after) {
@@ -14134,6 +14183,8 @@ WB.AI_DEMO_PLAN = function (a) {
       if (a === 'bklist') return WB.openBookings(S.row);
       if (a === 'desk') return WB.openDesk(S.row);
       if (a === 'img' && f) return replaceImage(f.el.id);
+      if (a === 'arclear' && f) return change(() => { const c = Object.assign({}, f.el.c); delete c.ar; f.el.c = c; });
+      if (a === 'arpick' && f) return pickArDish(f.el.id);
       if (a === 'imgclear' && f) return change(() => { f.el.c = Object.assign({}, f.el.c, { src: '' }); });
       if (a === 'bgcut' && f) return cutBackground(f.el.id);
       if (a === 'enhance' && f) return enhancePhoto(f.el.id);
@@ -14302,6 +14353,12 @@ WB.AI_DEMO_PLAN = function (a) {
           (s.hover === 'tilt' ? '<div class="i-note" style="margin-top:0">The photo leans towards the mouse with a soft shine, like a card in your hand. On phones it stays still.</div>' : '') +
           (s.hover === 'color' ? '<div class="i-note" style="margin-top:0">Black &amp; white until the mouse goes over it. On phones it turns to colour as it scrolls into view.' + (s.filter === 'duo' ? ' With Duotone, it changes from your two colours to full colour.' : '') + '</div>' : '') +
           row('Link to', C.link('el', 's.href', s.href)) + (s.href ? '' : C.chk('el', 's.lb', !!s.lb, 'Tap to open full screen')) + (s.lb && !s.href ? '<div class="i-note" style="margin-top:0">Visitors tap the photo to see it big, swipe (or use the arrows) through every photo on this page that has this ticked, and pinch or double-tap to zoom. Turn it on for all photos on the page with <button type="button" class="btn sm ghost" data-ia="lball" style="display:inline-flex;padding:2px 8px">Tick them all</button>.</div>' : '') + C.chk('el', 's.lock', s.lock, 'Keep proportions when resizing'));
+      }
+      if (t === 'image' && (arMine() || (el.c && el.c.ar))) {
+        const ar = el.c && el.c.ar;
+        h += grp('ar', 'AR: see it on your table', ar
+          ? '<div class="i-note" style="margin-top:0"><b>' + esc(ar.name || 'AR dish') + '</b> is attached to this photo.</div>' + row('Button text', C.text('el', 'c.ar.label', ar.label, 'See it on your table')) + '<div class="i-acts">' + (arMine() ? '<button class="btn sm pri" data-ia="arpick">Change dish</button>' : '') + '<button class="btn sm" data-ia="arclear">Remove AR</button></div><div class="i-note">Press Preview to try the button. On a phone, it opens the camera with the dish on the table.</div>'
+          : '<div class="i-acts"><button class="btn sm pri" data-ia="arpick">Upload AR file</button></div><div class="i-note">Let customers see this dish on their own table. Only you can see this option.</div>');
       }
       if (t === 'image' && el.c && el.c.src) {
         const lv = s.live || 'none';
@@ -15009,6 +15066,51 @@ WB.AI_DEMO_PLAN = function (a) {
     }
 
     /* ---------- publish ---------- */
+    async function pickArDish(id) {
+      const LBL = 'display:grid;gap:6px;font-weight:600;font-size:14px;margin-bottom:12px', INP = 'font-family:inherit;font-weight:400;font-size:16px;min-height:46px;width:100%;max-width:100%;padding:10px 12px;border-radius:10px;border:1px solid #8886;background:#ffffff12;color:inherit';
+      const m = modal('<h2>Add AR to this photo</h2><p class="muted">Your photo stays as it is, with a “See it on your table” button on top.</p>' +
+        '<form data-up style="border:1px solid var(--line,#8884);border-radius:14px;padding:16px;margin-bottom:18px"><label style="' + LBL + '">Dish name<input type="text" data-nm maxlength="60" style="' + INP + '"></label>' +
+        '<label style="' + LBL + '">AR files: choose the .glb and the .usdz together<input type="file" data-fl multiple style="' + INP + '"></label>' +
+        '<p class="muted" data-st role="status" style="margin:0 0 12px">GLB is for Android and computers. USDZ is for iPhone and iPad.</p><button class="btn pri" data-go disabled>' + I('image') + 'Upload AR file</button></form>' +
+        '<h3 style="margin:0 0 10px;font-size:16px">Or use a dish you already uploaded</h3><div data-l style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px">Loading…</div><div class="acts"><button class="btn ghost" data-x>Cancel</button></div>', { wide: true });
+      const f0 = findEl(id), c0 = (f0 && f0.el.c) || {}, st = $('[data-st]', m), go = $('[data-go]', m), nm = $('[data-nm]', m), fl = $('[data-fl]', m);
+      const tell = (t, bad) => { st.textContent = t; st.style.color = bad ? 'var(--bad,#e5484d)' : ''; };
+      nm.value = (c0.ar && c0.ar.name) || c0.alt || '';
+      $('[data-x]', m).onclick = () => m.close();
+      const attach = (d) => {
+        const f = findEl(id); if (!f) { m.close(); return toast('That photo is no longer on the page. The dish is saved in your list.', 'bad', 6000); }
+        const name = d.name.replace(/ \(sample\)$/, '');
+        change(() => { const c = Object.assign({}, f.el.c), old = c.ar || {}; c.ar = { name, glb: d.glb, usdz: d.usdz || '' }; if (old.label) c.ar.label = old.label; if (!c.src && d.photo) { c.src = d.photo; c.alt = c.alt || name; } f.el.c = c; });
+        m.close(); toast('AR added to this photo. Press Publish when you’re ready.', 'ok');
+      };
+      // read the first bytes, so a renamed or wrong file is caught here and not on a customer's phone
+      let glb = null, usdz = null;
+      fl.onchange = async () => {
+        glb = usdz = null; go.disabled = true; const files = Array.from(fl.files || []), odd = [];
+        for (const f of files) {
+          const h = new Uint8Array(await f.slice(0, 4).arrayBuffer()), sig = String.fromCharCode(...h);
+          if (sig === 'glTF') glb = f; else if (sig.slice(0, 2) === 'PK' && /\.usdz$/i.test(f.name)) usdz = f; else odd.push(f.name);
+        }
+        const mb = (f) => (f.size / 1048576).toFixed(1) + ' MB';
+        if (odd.length) return tell(odd.join(', ') + ' isn’t an AR file. Choose a .glb and a .usdz.', true);
+        if ([glb, usdz].some((f) => f && f.size > 41943040)) return tell('AR files can be up to 40 MB each.', true);
+        if (!glb) return tell(usdz ? 'Add the .glb version too. Android phones and computers need it.' : 'Choose your AR files.', !!usdz);
+        go.disabled = false; const big = [glb, usdz].some((f) => f && f.size > 15728640);
+        tell('Ready: GLB ' + mb(glb) + (usdz ? ', USDZ ' + mb(usdz) + '.' : '. Without a USDZ, iPhones need an extra tap and the dish may look different.') + (big ? ' Over 15 MB is slow to open on a phone.' : ''));
+      };
+      $('[data-up]', m).onsubmit = async (e) => {
+        e.preventDefault(); if (!glb || go.disabled) return;
+        const name = nm.value.trim(); if (!name) { nm.focus(); return tell('Give the dish a name first.', true); }
+        go.disabled = fl.disabled = true; tell('Uploading… keep this window open.');
+        try { attach(await Store.arUpload(name, glb, usdz, c0.src)); } catch (x) { go.disabled = fl.disabled = false; tell(x.message || 'The upload didn’t work. Please try again.', true); }
+      };
+      let list = [], bad = ''; try { list = await Store.arDishes(); } catch (e) { bad = e.message || 'Your AR dishes couldn’t be loaded.'; }
+      list = list.concat([Object.assign({}, WB.AR_SAMPLE, { name: WB.AR_SAMPLE.name + ' (sample)' })]);
+      const box = $('[data-l]', m); if (!box) return;
+      box.innerHTML = list.map((d, i) => '<button type="button" class="btn" data-d="' + i + '" style="display:block;height:auto;padding:8px;text-align:left;white-space:normal">' + (WB.safeImg(d.photo) ? '<img src="' + esc(WB.safeImg(d.photo)) + '" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px">' : '') + esc(d.name) + '</button>').join('');
+      if (bad) toast(bad, 'bad', 6000);
+      box.onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) attach(list[+b.dataset.d]); };
+    }
     async function publish() {
       exitEdit(true);
       const btn = $('[data-a="publish"]', root); btn.disabled = true;
@@ -15191,6 +15293,7 @@ WB.AI_DEMO_PLAN = function (a) {
   // tell Webescapade's CRM this person uses the Site Builder (once per account; also emails Marc for new sign-ups)
   async function registerBuilderUser() {
     if (LOCAL || !user) return;
+    arCheck();
     const k = 'wb.reg.' + user.id;
     try { if (localStorage.getItem(k)) return; } catch (x) { /* ignore */ }
     try {
