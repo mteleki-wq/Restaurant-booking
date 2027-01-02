@@ -722,6 +722,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       }catch(e){}
     }
     if(!SET.url) SET.url=DEFAULT_URL;
+    // a wrong address saved on one device (a typo, an old link) makes every call fail there: keep only a real rd-control address
+    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/rd-control\/?$/i.test(SET.url)){ SET.url=DEFAULT_URL; if(SET.remember) saveSet(); }
   })();
   function saveSet(){ if(SET.remember) store.set(K_SET,JSON.stringify({url:SET.url,secret:SET.secret})); else store.del(K_SET); }
 
@@ -731,7 +733,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if(!SET.secret){ openModal(); return Promise.reject(new Error("Add the studio secret first")); }
     return fetch(SET.url,{method:"POST",headers:{"Content-Type":"application/json","x-studio-secret":SET.secret},
       body:JSON.stringify(Object.assign({action:action},payload||{}))})
-    .then(function(r){ return r.json().catch(function(){ return {error:"The function replied with something that was not JSON"}; })
+    .then(function(r){ return r.json().catch(function(){ return {error:"The CRM server could not be reached properly (reply "+r.status+" from "+String(SET.url).replace(/^https:\/\//,"").slice(0,60)+"). Tap Connect and clear the address field, then Save."}; })
       .then(function(d){ if(!r.ok||d.error) throw new Error(d.error||("HTTP "+r.status)); return d; }); })
     .catch(function(e){
       var m=(e&&e.message)||"Could not reach the function";
@@ -2090,7 +2092,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   $("#scrim").addEventListener("click",closeAll);
   document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeAll(); });
   $("#mSave").addEventListener("click",function(){
-    SET.url=$("#sUrl").value.trim()||DEFAULT_URL; SET.secret=$("#sSecret").value.trim(); SET.remember=$("#sRemember").checked;
+    SET.url=$("#sUrl").value.trim()||DEFAULT_URL; if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/rd-control\/?$/i.test(SET.url)) SET.url=DEFAULT_URL; SET.secret=$("#sSecret").value.trim(); SET.remember=$("#sRemember").checked;
     saveSet(); closeAll(); refresh(); CAL.data=null; calLoad();
   });
   $("#venueCards").addEventListener("click",function(e){ var c=e.target.closest("[data-venue]"); if(c) openDrawer(c.dataset.venue); });
