@@ -665,10 +665,23 @@ async function loadRecent(){
       const d = new Date(r.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
       return '<div class="it"><div class="h"><b>' + esc(r.business) + '</b><span class="st ' + esc(r.status) + '">' + esc(STL[r.status] || r.status) + '</span></div>' +
         '<div class="meta">' + [r.venue_type, r.suburb, d].filter(Boolean).map(esc).join(' · ') + (r.email ? '<br>' + esc(r.email) : '') + '</div>' +
-        ((ph || w || r.demo_slug || r.site_slug) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + (r.demo_slug ? '<a href="' + SITE + 'demo-staff.html?v=' + encodeURIComponent(r.demo_slug) + '" target="_blank" rel="noopener">🍽️ Their demo</a>' : '') + (r.site_slug ? '<a href="https://webescapade.com/sites/?s=' + encodeURIComponent(r.site_slug) + '" target="_blank" rel="noopener">🌐 Their website</a><a href="venue-show.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">📱 Show</a><a href="venue-flyer.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">🖨️ Flyer</a>' + (ids[r.site_slug] ? '<a href="/builder/#edit=' + encodeURIComponent(ids[r.site_slug]) + '" target="_blank" rel="noopener">✏️ Edit</a>' : '') : '') + '</div>' : '') +
+        ((ph || w || r.demo_slug || r.site_slug) ? '<div class="acts">' + (ph ? '<a href="tel:' + esc(ph) + '">📞 ' + esc(r.phone) + '</a>' : '') + (w ? '<a href="' + esc(w) + '" target="_blank" rel="noopener">Website</a>' : '') + (r.demo_slug ? '<a href="' + SITE + 'demo-staff.html?v=' + encodeURIComponent(r.demo_slug) + '" target="_blank" rel="noopener">🍽️ Their demo</a>' : '') + (r.site_slug ? '<a href="https://webescapade.com/sites/?s=' + encodeURIComponent(r.site_slug) + '" target="_blank" rel="noopener">🌐 Their website</a><a href="venue-show.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">📱 Show</a><a href="venue-flyer.html?s=' + encodeURIComponent(r.site_slug) + '&n=' + encodeURIComponent(r.business) + '" target="_blank" rel="noopener">🖨️ Flyer</a>' + '<a data-mail="' + esc(r.site_slug) + '">✉️ Email</a><a data-sms="' + esc(r.site_slug) + '">💬 Text</a>' + (ids[r.site_slug] ? '<a href="/builder/#edit=' + encodeURIComponent(ids[r.site_slug]) + '" target="_blank" rel="noopener">✏️ Edit</a>' : '') : '') + '</div>' : '') +
         (r.site_slug && stats[r.site_slug] ? '<div class="meta">' + (stats[r.site_slug].interested ? '🔥 <b>Said yes</b> · ' : '') + '👀 Opened ' + stats[r.site_slug].views + (stats[r.site_slug].views === 1 ? ' time' : ' times') + (stats[r.site_slug].last_view ? ', last ' + new Date(stats[r.site_slug].last_view).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '') + '</div>' : (r.site_slug ? '<div class="meta">👀 Not opened yet</div>' : '')) +
         '</div>';
     }).join('') : '<p class="hint">Nothing yet. Your snaps will show here.</p>';
+    // email/text drafts for older previews: ask each preview website what it was made as (restaurant, function, service, trade)
+    s.filter((r) => r.site_slug).forEach(async (r) => {
+      let k = 'restaurant', queue = false;
+      try {
+        const x = await fetch(SB_URL + '/rest/v1/rpc/get_published_site', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: r.site_slug }) });
+        const st = (await x.json() || {}).site || {}, pv = (st.settings && st.settings.preview) || {};
+        if (pv.kind) k = pv.kind;
+        queue = JSON.stringify(st.pages || []).includes('"queue"');
+      } catch (_){}
+      const dr = ownerDrafts({ slug: r.site_slug, name: r.business, kind: k, email: r.email, phone: r.phone, queue });
+      document.querySelectorAll('#recent [data-mail="' + r.site_slug + '"]').forEach((el) => el.href = dr.mail);
+      document.querySelectorAll('#recent [data-sms="' + r.site_slug + '"]').forEach((el) => el.href = dr.sms);
+    });
   } catch (e){ $('#recent').innerHTML = '<p class="status bad">' + esc(e.message) + '</p>'; }
 }
 $('#refBtn').onclick = loadRecent;
@@ -1174,11 +1187,8 @@ async function makeClaim(slug, name, email, phone, st){
     st.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(j.url); toast('Link copied'); } catch (_){ toast('Couldn\u2019t copy: press and hold the link instead'); } };
   } catch (e){ st.className = 'status bad'; st.textContent = e.message; }
 }
-function ownerLinks(o){
+function ownerDrafts(o){
   const site = 'https://webescapade.com/sites/?s=' + encodeURIComponent(o.slug);
-  const fk = o.kind && o.kind !== 'restaurant' ? '&k=' + o.kind : '';
-  $('#oShow').href = 'venue-show.html?s=' + encodeURIComponent(o.slug) + '&g=' + encodeURIComponent(o.guest || '') + '&n=' + encodeURIComponent(o.name) + fk;
-  $('#oFlyer').href = 'venue-flyer.html?s=' + encodeURIComponent(o.slug) + '&n=' + encodeURIComponent(o.name) + fk;
   const what = o.kind === 'function' ? 'with your rooms, your packages and an instant estimate your couples and clients can try'
     : o.kind === 'service' ? 'with your services and prices and online booking' + (o.queue ? ', plus a walk-in queue' : '')
     : o.kind === 'trade' ? 'with your services, an instant price estimate (sample prices for now) and online job booking'
@@ -1188,10 +1198,18 @@ function ownerLinks(o){
   const vurl = VV[vk] ? 'https://webescapade.com/v/?s=' + encodeURIComponent(o.slug) + (vk !== 'restaurant' ? '&k=' + vk : '') : '';
   const body = 'Hi ' + o.name + ' team,\n\n' + (o.kind === 'trade' ? 'We saw ' + o.name + ' out and about' : 'We walked past ' + o.name) + ' and made a quick preview of what your website could look like, ' + what + ':\n' + site +
     (vurl ? '\n\nWatch how it works' + (VL[vk] ? ' (' + VL[vk] + ')' : '') + ': ' + vurl : '') + '\n\nIt\u2019s only a preview (not live, not on Google) and it costs nothing to have a look. If you like it, reply to this email or tap \u201cI\u2019d like this website\u201d on the page.\n\nWebescapade\nWeb design with extensive experience in business and hospitality\nsales@webescapade.com \u00b7 0413 872 994\n\nIf you\u2019d rather not hear from us, just reply \u201cno thanks\u201d and we won\u2019t contact you again.';
-  $('#oMail').href = 'mailto:' + encodeURIComponent(o.email || '') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
   const sms = 'Hi, it\u2019s Webescapade. We made a free preview of a website for ' + o.name + ', ' + ({ function: 'with your rooms, packages and an instant estimate', service: 'with your services, prices and online booking', trade: 'with your services, an instant estimate and online job booking' }[o.kind] || 'with your menu and ordering from the table') + ': ' + site + (vurl ? ' How it works (short video): ' + vurl + '.' : '') + ' Reply STOP and we won\u2019t message again.';
   const ph = String(o.phone || '').replace(/[^\d+]/g, '');
-  $('#oText').href = 'sms:' + (/^(\+?61|0)4/.test(ph) ? ph : '') + '?&body=' + encodeURIComponent(sms);
+  return { mail: 'mailto:' + encodeURIComponent(o.email || '') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body), sms: 'sms:' + (/^(\+?61|0)4/.test(ph) ? ph : '') + '?&body=' + encodeURIComponent(sms) };
+}
+function ownerLinks(o){
+  const site = 'https://webescapade.com/sites/?s=' + encodeURIComponent(o.slug);
+  const fk = o.kind && o.kind !== 'restaurant' ? '&k=' + o.kind : '';
+  $('#oShow').href = 'venue-show.html?s=' + encodeURIComponent(o.slug) + '&g=' + encodeURIComponent(o.guest || '') + '&n=' + encodeURIComponent(o.name) + fk;
+  $('#oFlyer').href = 'venue-flyer.html?s=' + encodeURIComponent(o.slug) + '&n=' + encodeURIComponent(o.name) + fk;
+  const dr = ownerDrafts(o);
+  $('#oMail').href = dr.mail;
+  $('#oText').href = dr.sms;
   $('#oEdit').href = o.id ? '/builder/#edit=' + encodeURIComponent(o.id) : '/builder/';
   $('#oClaim').onclick = () => makeClaim(o.slug, o.name, o.email, o.phone, $('#oClaimSt'));
   $('#oClaimSt').textContent = '';
