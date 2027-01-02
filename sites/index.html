@@ -6467,6 +6467,24 @@ a.wb-nsrch-r:hover,a.wb-nsrch-r.on{background:color-mix(in srgb,var(--n-acc,#7c5
       btn.style.boxShadow = '0 0 0 2px rgba(255,255,255,.55),0 8px 28px rgba(0,0,0,.35)';
     } catch (e) {}
     document.body.appendChild(btn);
+    // "Watch how it works": the owner video for this kind of preview (through /v/, so the CRM sees the watch)
+    if (!localId) {
+      const vs = document.createElement('script'); vs.src = '/v/videos.js';
+      vs.onload = () => {
+        const vk = pv.kind || 'restaurant', V = window.WE_OWNER_VIDEOS || {};
+        if (!V[vk]) return;
+        const a = document.createElement('a');
+        a.className = 'wb-pv-vid'; a.target = '_blank'; a.rel = 'noopener';
+        a.href = '/v/?s=' + encodeURIComponent(slug) + (vk !== 'restaurant' ? '&k=' + vk : '');
+        a.textContent = '▶ Watch how it works';
+        document.body.appendChild(a);
+      };
+      document.head.appendChild(vs);
+      const vc = document.createElement('style');
+      vc.textContent = '.wb-pv-vid{position:fixed;left:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9990;border-radius:999px;padding:10px 16px;font:600 14px/1.1 system-ui,-apple-system,sans-serif;background:rgba(17,17,17,.88);color:#fff;text-decoration:none;box-shadow:0 0 0 2px rgba(255,255,255,.45),0 8px 24px rgba(0,0,0,.3)}' +
+        '.wb-dockon .wb-pv-vid{bottom:calc(154px + env(safe-area-inset-bottom))}';
+      document.head.appendChild(vc);
+    }
     btn.onclick = () => {
       const bg = document.createElement('div');
       bg.className = 'wb-pv-bg';

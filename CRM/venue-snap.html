@@ -13,6 +13,7 @@
 <meta name="theme-color" content="#0d0d16">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/v/videos.js"></script>
 <style>
 :root{--bg:#0d0d16;--p:#14141f;--p2:#1b1b29;--line:#2a2a3c;--t:#ececf6;--m:#9a99b4;--a:#8b5cf6;--a2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--grad:linear-gradient(120deg,#8b5cf6,#3b82f6 55%,#22d3ee)}
 *{box-sizing:border-box}
@@ -1183,10 +1184,12 @@ function ownerLinks(o){
     : o.kind === 'trade' ? 'with your services, an instant price estimate (sample prices for now) and online job booking'
     : 'with your own menu and ordering from the table';
   const subj = 'A website preview we made for ' + o.name;
+  const vk = o.kind || 'restaurant', VV = window.WE_OWNER_VIDEOS || {}, VL = window.WE_OWNER_VIDEO_LEN || {};
+  const vurl = VV[vk] ? 'https://webescapade.com/v/?s=' + encodeURIComponent(o.slug) + (vk !== 'restaurant' ? '&k=' + vk : '') : '';
   const body = 'Hi ' + o.name + ' team,\n\n' + (o.kind === 'trade' ? 'We saw ' + o.name + ' out and about' : 'We walked past ' + o.name) + ' and made a quick preview of what your website could look like, ' + what + ':\n' + site +
-    '\n\nIt\u2019s only a preview (not live, not on Google) and it costs nothing to have a look. If you like it, reply to this email or tap \u201cI\u2019d like this website\u201d on the page.\n\nWebescapade\nWeb design with extensive experience in business and hospitality\nsales@webescapade.com \u00b7 0413 872 994\n\nIf you\u2019d rather not hear from us, just reply \u201cno thanks\u201d and we won\u2019t contact you again.';
+    (vurl ? '\n\nWatch how it works' + (VL[vk] ? ' (' + VL[vk] + ')' : '') + ': ' + vurl : '') + '\n\nIt\u2019s only a preview (not live, not on Google) and it costs nothing to have a look. If you like it, reply to this email or tap \u201cI\u2019d like this website\u201d on the page.\n\nWebescapade\nWeb design with extensive experience in business and hospitality\nsales@webescapade.com \u00b7 0413 872 994\n\nIf you\u2019d rather not hear from us, just reply \u201cno thanks\u201d and we won\u2019t contact you again.';
   $('#oMail').href = 'mailto:' + encodeURIComponent(o.email || '') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
-  const sms = 'Hi, it\u2019s Webescapade. We made a free preview of a website for ' + o.name + ', ' + ({ function: 'with your rooms, packages and an instant estimate', service: 'with your services, prices and online booking', trade: 'with your services, an instant estimate and online job booking' }[o.kind] || 'with your menu and ordering from the table') + ': ' + site + ' Reply STOP and we won\u2019t message again.';
+  const sms = 'Hi, it\u2019s Webescapade. We made a free preview of a website for ' + o.name + ', ' + ({ function: 'with your rooms, packages and an instant estimate', service: 'with your services, prices and online booking', trade: 'with your services, an instant estimate and online job booking' }[o.kind] || 'with your menu and ordering from the table') + ': ' + site + (vurl ? ' How it works (short video): ' + vurl + '.' : '') + ' Reply STOP and we won\u2019t message again.';
   const ph = String(o.phone || '').replace(/[^\d+]/g, '');
   $('#oText').href = 'sms:' + (/^(\+?61|0)4/.test(ph) ? ph : '') + '?&body=' + encodeURIComponent(sms);
   $('#oEdit').href = o.id ? '/builder/#edit=' + encodeURIComponent(o.id) : '/builder/';

@@ -7,6 +7,8 @@
 //        When it comes from the preview online (not "in person" with Marc), Marc gets an email alert. Nothing goes to the owner.
 //   { action:"estimate", slug, summary } -> the owner tried the function estimate (what they picked and the price range);
 //     the first try each day is noted on the lead, with a follow-up date the next day (if none is set)
+//   { action:"video", slug } -> the owner opened the "how your preview works" video; the first watch is noted on the lead
+//     (follow-up the next day if none is set)
 //   The first open of a preview is noted on the venue's lead too, with a follow-up date 2 days later (if none is set).
 // Only works for websites made as previews (settings.preview), so it can't be used on other sites.
 
@@ -104,6 +106,18 @@ Deno.serve(async (req) => {
       if (!(before || []).length) { // the very first open: note it on the venue's lead
         const pid = await leadFor(slug);
         if (pid) await addNote(pid, `👀 ${today()}: opened the website preview for the first time (webescapade.com/sites/?s=${slug}).`, 2).catch(() => null);
+      }
+      return json({ ok: true });
+    }
+
+    if (action === "video") { // the owner opened the "how your preview works" video (webescapade.com/v/)
+      const recent = await rest(`preview_events?select=id&site_slug=eq.${slug}&kind=eq.video&created_at=gt.${since}&limit=21`);
+      if ((recent || []).length >= 20) return json({ ok: true });
+      const before = await rest(`preview_events?select=id&site_slug=eq.${slug}&kind=eq.video&limit=1`);
+      await rest("preview_events", { method: "POST", body: JSON.stringify({ site_slug: slug, kind: "video", source: "online" }), headers: { Prefer: "return=minimal" } });
+      if (!(before || []).length) { // the first watch: note it on the lead, with a follow-up tomorrow if none is set
+        const pid = await leadFor(slug);
+        if (pid) await addNote(pid, `▶ ${today()}: watched the “how your preview works” video (webescapade.com/sites/?s=${slug}).`, 1).catch(() => null);
       }
       return json({ ok: true });
     }

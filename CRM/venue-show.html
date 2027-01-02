@@ -10,6 +10,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0d0d16">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/v/videos.js"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#0d0d16;color:#ececf6;font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
@@ -31,7 +32,7 @@ input:focus,textarea:focus{border-color:#8b5cf6}
 .yes{width:100%;border:0;border-radius:16px;padding:18px;font:700 19px Inter,system-ui,sans-serif;color:#fff;background:linear-gradient(120deg,#ef4444,#f97316);box-shadow:0 10px 30px rgba(239,68,68,.35);cursor:pointer}
 .yes:disabled{opacity:.6}
 .st{min-height:22px;font-size:14px;margin-top:10px;color:#9a99b4}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#0d0d16;border-top:1px solid #2a2a3c}
+nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#0d0d16;border-top:1px solid #2a2a3c}
 nav button{border:0;background:none;color:#9a99b4;font:600 12px/1.2 Inter,system-ui,sans-serif;padding:8px 2px;border-radius:12px;cursor:pointer}
 nav button span{display:block;font-size:22px;margin-bottom:3px}
 nav button.on{color:#fff;background:#1b1b29}
@@ -64,6 +65,7 @@ nav button.hot{color:#fff;background:linear-gradient(120deg,#ef4444,#f97316)}
 <nav>
   <button type="button" data-t="site" class="on"><span>🌐</span>Website</button>
   <button type="button" data-t="order" id="tOrder"><span>📱</span>Order demo</button>
+  <button type="button" data-t="vid" id="tVid" hidden><span>▶️</span>Video</button>
   <button type="button" data-t="scan"><span>🔳</span>Scan</button>
   <button type="button" data-t="yes" class="hot"><span>❤️</span>I want it</button>
 </nav>
@@ -76,6 +78,10 @@ const q = new URLSearchParams(location.search);
 const slug = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
 let name = q.get('n') || '', guest = q.get('g') || '';
 const TAB = { function: '<span>🧮</span>Estimate', service: '<span>📅</span>Book', trade: '<span>🧮</span>Estimate' };
+const VIDS = window.WE_OWNER_VIDEOS || {};
+let vKind = q.get('k') || 'restaurant';
+const vidOn = () => { $('#tVid').hidden = !VIDS[vKind]; };
+vidOn();
 if (TAB[q.get('k')]) $('#tOrder').innerHTML = TAB[q.get('k')]; // function centres and tradies: their instant estimate; services: their online booking (instead of the order demo)
 try { localStorage.setItem('we.staff', '1'); } catch (_){} // showing it in person isn't counted as the owner opening it
 const site = 'https://webescapade.com/sites/?s=' + encodeURIComponent(slug);
@@ -96,6 +102,7 @@ async function findGuest(){
     const b = els.find((e) => e.id === 'ejwo5usok3f') || els.find((e) => e.s && /table-order\.html/.test(String(e.s.href || '')));
     guest = (b && b.s && b.s.href) || '';
     const pk = s && s.settings && s.settings.preview && s.settings.preview.kind;
+    if (!q.get('k') && pk) { vKind = pk; vidOn(); }
     if (!guest && TAB[pk]) { guest = site + (pk === 'service' ? '#book' : '#estimate'); $('#tOrder').innerHTML = TAB[pk]; }
   } catch (_){}
   return guest;
@@ -104,6 +111,7 @@ async function findGuest(){
 document.querySelectorAll('nav button').forEach((b) => b.onclick = async () => {
   document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b && b.dataset.t !== 'yes'));
   const t = b.dataset.t;
+  if (t === 'vid') { if (VIDS[vKind]) window.open(VIDS[vKind], '_blank', 'noopener'); return; }
   $('#fSite').style.display = t === 'site' ? '' : 'none';
   $('#fOrder').style.display = t === 'order' ? '' : 'none';
   $('#pScan').classList.toggle('on', t === 'scan');

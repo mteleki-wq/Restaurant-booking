@@ -32,11 +32,12 @@ async function previewStats() {
   for (const s of snaps) {
     if (out[s.prospect_id]) continue; // newest preview per lead
     const es = by[s.site_slug] || [], k = (t: string) => es.filter((e) => e.kind === t);
-    const v = k("view"), y = k("interest"), q = k("estimate");
+    const v = k("view"), y = k("interest"), q = k("estimate"), w = k("video");
     out[s.prospect_id] = { id: s.prospect_id, slug: s.site_slug, made: made[s.site_slug] || s.created_at, opens: v.length,
       first_open: v.length ? v[v.length - 1].created_at : null, last_open: v.length ? v[0].created_at : null,
       yes: y.length, last_yes: y.length ? y[0].created_at : null,
-      estimates: q.length, last_estimate: q.length ? q[0].created_at : null, estimate_tries: q.slice(0, 3).map((e) => e.message || "") };
+      estimates: q.length, last_estimate: q.length ? q[0].created_at : null, estimate_tries: q.slice(0, 3).map((e) => e.message || ""),
+      videos: w.length, last_video: w.length ? w[0].created_at : null };
   }
   const previews = Object.values(out);
   const nudged = await nudgeUnopened(previews).catch((e) => { console.error("[crm-prep] nudge", e); return []; });
@@ -45,7 +46,7 @@ async function previewStats() {
 
 // A preview nobody has opened 3 days after it was made: put the lead on "Follow-up due" with a note, once.
 async function nudgeUnopened(previews: any[]) {
-  const late = previews.filter((p) => !p.opens && !p.yes && Date.now() - Date.parse(p.made) > 3 * 864e5);
+  const late = previews.filter((p) => !p.opens && !p.yes && !p.videos && Date.now() - Date.parse(p.made) > 3 * 864e5);
   if (!late.length) return [];
   const rows = await db(`crm_prospects?select=id,crm_status,follow_up_at,crm_notes&id=in.(${late.map((p) => p.id).join(",")})`) || [];
   const day = new Date().toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", year: "numeric" });

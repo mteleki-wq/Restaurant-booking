@@ -1185,7 +1185,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if(q){ var hay=[p.restaurant,p.name,p.suburb,p.venue_type,p.email].join(" ").toLowerCase(); if(hay.indexOf(q)<0) return false; }
       return true;
     }).sort(function(a,b){
-      if(PF.prev){ var ha=(a.preview.yes?1e6:0)+(a.preview.estimates?1e4:0)+a.preview.opens, hb=(b.preview.yes?1e6:0)+(b.preview.estimates?1e4:0)+b.preview.opens; if(ha!==hb) return hb-ha; return String(b.preview.last_open||"").localeCompare(String(a.preview.last_open||"")); }
+      if(PF.prev){ var ha=(a.preview.yes?1e6:0)+(a.preview.estimates?1e4:0)+(a.preview.videos?5e3:0)+a.preview.opens, hb=(b.preview.yes?1e6:0)+(b.preview.estimates?1e4:0)+(b.preview.videos?5e3:0)+b.preview.opens; if(ha!==hb) return hb-ha; return String(b.preview.last_open||"").localeCompare(String(a.preview.last_open||"")); }
       var da=a.follow_up_at?Date.parse(a.follow_up_at):Infinity, db=b.follow_up_at?Date.parse(b.follow_up_at):Infinity;
       if(da!==db) return da-db;
       return prio(a.priority).localeCompare(prio(b.priority)) || String(a.restaurant||"").localeCompare(String(b.restaurant||""));
@@ -1315,6 +1315,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   /* Snap a venue website preview: how interested the owner looks */
   function prevTag(p){
     var v=p.preview; if(!v) return "";
+    var vid=v.videos?'<span class="sitetag hot" title="Opened the “how your preview works” video '+esc(ago(v.last_video))+'">▶ Watched the video'+(v.videos>1?' '+v.videos+'×':'')+'</span>':'';
+    return prevTag0(p,v)+vid;
+  }
+  function prevTag0(p,v){
     var t='Website preview: webescapade.com/sites/?s='+v.slug+' (made '+ago(v.made)+')';
     if(v.yes) return '<span class="sitetag hot" title="'+esc(t)+'">🔥 Said yes to the preview · '+esc(ago(v.last_yes))+'</span>';
     if(v.estimates) return '<span class="sitetag hot" title="'+esc(t+(v.estimate_tries&&v.estimate_tries[0]?'. Last try: '+v.estimate_tries[0]:''))+'">🧮 Tried the estimate'+(v.estimates>1?' '+v.estimates+' times':'')+' · '+esc(ago(v.last_estimate))+'</span>';
@@ -1378,6 +1382,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var pv=p.preview;
     if(pv && pv.yes) return {t:"Call today: they said yes to their website preview "+ago(pv.last_yes)+".",d:1};
     if(pv && pv.estimates) return {t:"Call today: they tried the estimate on their preview "+ago(pv.last_estimate)+".",d:2};
+    if(pv && pv.videos) return {t:"Call today: they watched the “how your preview works” video "+ago(pv.last_video)+".",d:2};
     if(pv && pv.opens>=2) return {t:"Call: they’ve opened their website preview "+pv.opens+" times, last "+ago(pv.last_open)+".",d:3};
     if(pv && pv.opens) return {t:"Call: they opened their website preview "+ago(pv.last_open)+". Ask what they thought.",d:3};
     if(pv && Date.now()-Date.parse(pv.made)>3*864e5) return {t:"Their website preview hasn’t been opened yet. Call to check they got it, or resend it.",d:3};
@@ -1419,7 +1424,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var pv=p.preview, purl=pv?"https://webescapade.com/sites/?s="+pv.slug:"", venue=p.restaurant||"your venue";
     if(pv){
       var madeD=new Date(pv.made).toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"short"});
-      opener = pv.opens||pv.yes||pv.estimates ?
+      opener = pv.opens||pv.yes||pv.estimates||pv.videos ?
         "Hi"+(first?" "+first:"")+", it’s Marc from Webescapade here in Sydney. I put together a sample website for "+venue+" and I can see you had a look. Have I caught you at a bad time?\n\n(If OK) What did you think of it? Is there anything you’d change?"+(pv.estimates?"\n\nI noticed you tried the price estimate too. Would it help if your guests could do that on your own website?":"") :
         "Hi"+(first?" "+first:"")+", it’s Marc from Webescapade here in Sydney. I put together a free sample website for "+venue+" and sent it through on "+madeD+". Did it reach you? Have I caught you at a bad time?\n\n(If OK) I can text you the link now. It takes a minute to look at on your phone.";
     }
@@ -1433,11 +1438,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       var facts=[ "Made "+ago(pv.made),
         pv.opens?"Opened "+(pv.opens===1?"once":pv.opens+" times")+" (first "+ago(pv.first_open)+", last "+ago(pv.last_open)+")":"Not opened yet",
         pv.estimates?"Tried the estimate "+(pv.estimates===1?"once":pv.estimates+" times")+", last "+ago(pv.last_estimate):"",
+        pv.videos?"Watched the video "+(pv.videos===1?"once":pv.videos+" times")+", last "+ago(pv.last_video):"",
         pv.yes?"Said “I’d like this website” "+ago(pv.last_yes):"" ].filter(Boolean);
       var talk=[];
       if(pv.yes) talk.push("They already said yes: skip the pitch. Ask what they’d like changed and book a time to go through it together.");
       else if(pv.opens) talk.push("Ask what they liked first, then what they’d change. Let them talk.");
       else talk.push("Check the link reached the right person. Offer to text it while you’re on the phone.");
+      if(pv.videos && !pv.yes) talk.push("They watched the video, so they know what the preview does: ask which part they’d use first, and offer a walkthrough of the CRM and tools.");
       if(pv.estimates) talk.push("They played with the instant estimate: guests could do the same on their own website, any time, with their real prices.");
       if(bizOf(p)==="func") talk.push("Point out the rooms, packages and instant estimate are built from their own menus. Prices are samples until they check them.");
       talk.push("If they like it, they can take it over from the preview themselves (free to start), or we set it up with them.");

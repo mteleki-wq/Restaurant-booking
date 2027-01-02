@@ -57,3 +57,7 @@ create trigger preview_paid_to_won after insert or update of sub_status on publi
   for each row execute function public.preview_paid_to_won();
 revoke all on function public.preview_claim_to_trial() from public, anon, authenticated;
 revoke all on function public.preview_paid_to_won() from public, anon, authenticated;
+
+-- 2 Jan 2027: preview_events can also record "video" (the owner opened the "how your preview works" video from /v/)
+alter table public.preview_events drop constraint if exists preview_events_kind_check;
+alter table public.preview_events add constraint preview_events_kind_check check (kind = any (array['view'::text, 'interest'::text, 'estimate'::text, 'video'::text]));

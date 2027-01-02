@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>How your website preview works · Webescapade</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0d0c;color:#f5efe6;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px;box-sizing:border-box}
+  .c{max-width:440px;text-align:center}
+  h1{font-size:22px;margin:0 0 10px}
+  p{color:#b9b0a3;margin:0 0 18px}
+  a.b{display:inline-block;background:#d4af37;color:#111;font-weight:700;text-decoration:none;padding:13px 22px;border-radius:999px;margin:4px}
+  a.o{background:none;color:#f5efe6;border:1px solid #6b6255}
+  .spin{width:28px;height:28px;border:3px solid #3a342c;border-top-color:#d4af37;border-radius:50%;margin:0 auto 14px;animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+<script src="videos.js"></script>
+</head>
+<body>
+<div class="c" id="box"><div class="spin"></div><p>Opening the video…</p></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var slug = (q.get('s') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80);
+  var kind = q.get('k') || 'restaurant';
+  var V = window.WE_OWNER_VIDEOS || {};
+  if (!Object.prototype.hasOwnProperty.call(V, kind)) kind = 'restaurant';
+  var url = /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(V[kind] || '') ? V[kind] : '';
+  var site = slug ? '/sites/?s=' + slug : '/';
+  var staff = false; try { staff = localStorage.getItem('we.staff') === '1'; } catch (e) {}
+  function go() {
+    if (url) { location.replace(url); return; }
+    document.getElementById('box').innerHTML = '<h1>The video is on its way</h1><p>In the meantime, have a look at your website preview and try it the way your customers would. Nothing is charged, booked or sent.</p>' +
+      (slug ? '<a class="b" href="' + site + '">Open your preview</a>' : '') + '<a class="b o" href="https://webescapade.com">Webescapade</a>';
+  }
+  // note the watch on the business's lead in the CRM (never for Marc's own browser), then open YouTube
+  if (slug && !staff && url) {
+    var done = false, t = setTimeout(function () { if (!done) { done = true; go(); } }, 1500);
+    try {
+      fetch('https://tehxobdokbvqtwtgqzrh.supabase.co/functions/v1/preview-public', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'video', slug: slug }) })
+        .catch(function () {}).then(function () { if (!done) { done = true; clearTimeout(t); go(); } });
+    } catch (e) { done = true; clearTimeout(t); go(); }
+  } else go();
+})();
+</script>
+</body>
+</html>

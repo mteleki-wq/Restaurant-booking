@@ -7,6 +7,7 @@
 <title>Leave-behind page · Webescapade</title>
 <meta name="robots" content="noindex,nofollow">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/v/videos.js"></script>
 <style>
 /* low ink: white paper, black text and thin lines, no fills */
 @page{size:A5 portrait;margin:0}
@@ -49,6 +50,14 @@ li i{font-style:normal;font:700 10pt system-ui,sans-serif;width:6mm;height:6mm;b
       <div class="url" id="url"></div>
     </div>
   </div>
+  <div class="qrbox" id="vidBox" style="display:none">
+    <div class="qr" id="qr2"></div>
+    <div>
+      <p><b>Watch how it works</b> <span id="vidLen"></span></p>
+      <p>A short video that walks you through your preview and what you can do with it.</p>
+      <div class="url" id="url2"></div>
+    </div>
+  </div>
   <ul>
     <li><i>1</i><span>Open the preview and scroll through your website.</span></li>
     <li><i>2</i><span id="s2">Try ordering from a table, the way your guests would.</span></li>
@@ -81,6 +90,15 @@ li i{font-style:normal;font:700 10pt system-ui,sans-serif;width:6mm;height:6mm;b
   if (name) { document.getElementById('nm').textContent = name; document.title = 'Leave-behind · ' + name; }
   document.getElementById('url').textContent = site.replace('https://', '');
   if (window.QRCode) new QRCode(document.getElementById('qr'), { text: site, width: 700, height: 700, correctLevel: QRCode.CorrectLevel.M });
+  // the "how your preview works" video, through webescapade.com/v/ so the CRM knows they watched it
+  const vk = q.get('k') || 'restaurant', V = window.WE_OWNER_VIDEOS || {}, VL = window.WE_OWNER_VIDEO_LEN || {};
+  if (V[vk] && slug) {
+    const vurl = 'https://webescapade.com/v/?s=' + encodeURIComponent(slug) + (vk !== 'restaurant' ? '&k=' + vk : '');
+    document.getElementById('vidBox').style.display = '';
+    document.getElementById('url2').textContent = vurl.replace('https://', '');
+    if (VL[vk]) document.getElementById('vidLen').textContent = '(' + VL[vk] + ')';
+    if (window.QRCode) new QRCode(document.getElementById('qr2'), { text: vurl, width: 700, height: 700, correctLevel: QRCode.CorrectLevel.M });
+  }
 })();
 </script>
 </body>
