@@ -629,7 +629,9 @@
   <h3 id="mTitle" style="margin:6px 0 4px;font-size:20px">Connect the Venue CRM</h3>
   <p class="help" style="margin-bottom:14px">Uses the same studio secret as the Email Studio. If the studio already remembers it on this device, it's filled in for you.</p>
   <div class="field"><label for="sUrl">Function URL</label><input type="url" id="sUrl" autocomplete="off"></div>
-  <div class="field"><label for="sSecret">Studio secret</label><input type="password" id="sSecret" autocomplete="off"></div>
+  <div class="field"><label for="sSecret">Studio secret</label><input type="password" id="sSecret" autocomplete="off">
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="sShow" type="button">👁 Show</button><button class="btn" id="sCopy" type="button">📋 Copy</button></div>
+    <p class="help" style="margin-top:6px">To set up your other iPhone or iPad: tap Copy here, then paste into this box on the other device. With the same Apple ID it pastes across.</p></div>
   <label style="display:flex;gap:10px;align-items:center;font-size:13.5px;margin:4px 0 16px"><input type="checkbox" id="sRemember"> Remember on this device</label>
   <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
     <button class="btn" id="mCancel" type="button">Cancel</button>
@@ -2091,6 +2093,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   $("#mCancel").addEventListener("click",closeAll);
   $("#scrim").addEventListener("click",closeAll);
   document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeAll(); });
+  (function(){
+    var sh=$("#sShow"), cp=$("#sCopy"), f=$("#sSecret");
+    if(sh) sh.onclick=function(){ var on=f.type==="password"; f.type=on?"text":"password"; sh.textContent=on?"🙈 Hide":"👁 Show"; };
+    if(cp) cp.onclick=function(){ var v=f.value.trim(); if(!v){ toast("No secret on this device to copy"); return; }
+      (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(v):Promise.reject()).then(function(){ toast("Secret copied. Paste it on the other device."); },
+        function(){ f.type="text"; f.focus(); f.select(); toast("Select the secret and copy it"); }); };
+  })();
+
   $("#mSave").addEventListener("click",function(){
     SET.url=$("#sUrl").value.trim()||DEFAULT_URL; if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/rd-control\/?$/i.test(SET.url)) SET.url=DEFAULT_URL; SET.secret=$("#sSecret").value.trim(); SET.remember=$("#sRemember").checked;
     saveSet(); closeAll(); refresh(); CAL.data=null; calLoad();
